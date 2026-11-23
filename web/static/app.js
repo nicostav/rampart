@@ -178,9 +178,7 @@ function init() {
   // sidebar section nav: point links at the current hash target
   $$("#section-nav a").forEach(a => a.addEventListener("click", e => {
     e.preventDefault();
-    const h = parseHash();
-    if (h) location.hash = `#${h.mode}=${h.ids}/${a.dataset.section}`; // hashchange -> selectSection
-    else selectSection(a.dataset.section);                               // static/CLI mode
+    goSection(a.dataset.section);
   }));
   selectView(views[0]);
   const h0 = parseHash();
@@ -200,6 +198,23 @@ function selectSection(sec) {
     else if (state.section === "objects") renderObjects($("#o-search").value.trim().toLowerCase());
     else if (state.section === "vpn") renderVpn();
     window.dispatchEvent(new Event("resize"));
+  }
+}
+
+// Switch section programmatically (sidebar links, flow clicks, policy links).
+// In server mode the URL hash is kept in sync: assigning the hash the value it
+// already has fires no hashchange, which previously left the view stuck (e.g.
+// a flow click switched to Policies but left the hash at #fw=<id>/map, so the
+// next "Network" click was a no-op). LOADED_TARGET moves along so the hashchange
+// handler does not reload the page.
+function goSection(sec) {
+  selectSection(sec);
+  const h = parseHash();
+  if (!h) return;                                   // static/CLI mode: no hash to sync
+  const want = `#${h.mode}=${h.ids}/${sec}`;
+  if (location.hash !== want) {
+    LOADED_TARGET = `#${h.mode}=${h.ids}`;
+    location.hash = want;                           // hashchange -> selectSection (idempotent)
   }
 }
 
@@ -223,6 +238,18 @@ function selectView(v) {
       (m.counters ? " · hit counters attached" : "");
     $("#map-title").textContent = `Network derived from policies (${DATA.zones.length} zones)`;
     selectSection(state.section);
+  }
+  // server mode: keep the URL hash in sync when a site view is selected
+  // programmatically (top-bar tab click, policy link from the overview) —
+  // otherwise later section-nav clicks would write a stale #review=… hash
+  // which the hashchange handler ignores (mode !== "fw")
+  const h = parseHash();
+  if (h && v !== "overview") {
+    const want = `#fw=${v}/${state.section}`;
+    if (location.hash !== want) {
+      LOADED_TARGET = `#fw=${v}`;
+      location.hash = want;
+    }
   }
   window.dispatchEvent(new Event("resize"));
 }
@@ -460,8 +487,7 @@ function bindFlowHandlers(container) {
       $("#f-from").value = from; $("#f-to").value = to;
       updateZoneSelection();
       renderMap();
-      selectSection("policies");
-      renderPolicies();
+      goSection("policies");
     });
     t.addEventListener("pointerenter", () => {
       $$(".edge-group", container).forEach(g => g.classList.toggle("dim", g.querySelector("[data-flow]").dataset.flow !== t.dataset.flow));
@@ -1026,7 +1052,7 @@ function polRefCell(ref) {
   a.addEventListener("click", e => {
     e.preventDefault();
     selectView(ref.site);
-    selectSection("policies");
+    goSection("policies");
     renderPolicies(ref.id);
   });
   d.append(a, el("span", "muted", `services: ${ref.services.join(", ")} · log: ${ref.log}${ref.bytes ? ` · ${ref.bytes}` : ""}`));
