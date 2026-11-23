@@ -64,9 +64,37 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		}
 	}
 
+	// WireGuard interfaces (become zones of kind "wireguard" when used in rules,
+	// directly or via an interface list that consists only of WireGuard interfaces)
+	wgIfaces := map[string]bool{}
+	for _, e := range mtSec(tree, "interface", "wireguard").Entries {
+		if e["disabled"] != "yes" && e["name"] != "" {
+			wgIfaces[e["name"]] = true
+		}
+	}
+	wgOnlyLists := map[string]bool{}
+	for list, members := range ifLists {
+		if len(members) == 0 {
+			continue
+		}
+		all := true
+		for _, m := range members {
+			if !wgIfaces[m] {
+				all = false
+				break
+			}
+		}
+		if all {
+			wgOnlyLists[list] = true
+		}
+	}
+
 	kindOf := func(z string) string {
 		if strings.HasPrefix(z, "ipsec:") {
 			return "ipsec"
+		}
+		if wgIfaces[z] || wgOnlyLists[z] {
+			return "wireguard"
 		}
 		if strings.Contains(strings.ToLower(z), "wan") || wanLists[z] || wanIfaces[z] {
 			return "wan"
@@ -110,6 +138,114 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			}
 		}
 		vpnIPsec = append(vpnIPsec, model.IPsec{Name: pname, Settings: mtSettings(peer), Phase2: p2})
+	}
+
+	// ---- WireGuard (/interface wireguard + /interface wireguard peer) ----
+	var wireguard []model.Wireguard
+	wgIdx := map[string]int{}
+	for _, e := range mtSec(tree, "interface", "wireguard").Entries {
+		if e["disabled"] == "yes" || e["name"] == "" {
+			continue
+		}
+		s := mtSettings(e)
+		redactSecretKeys(s, "private-key")
+		wgIdx[e["name"]] = len(wireguard)
+		wireguard = append(wireguard, model.Wireguard{Name: e["name"], Settings: s, Peers: []model.WireguardPeer{}})
+	}
+	// RouterOS exports print the peer submenu as both "peer" and "peers"
+	for _, sec := range []*mtNode{mtSec(tree, "interface", "wireguard", "peer"), mtSec(tree, "interface", "wireguard", "peers")} {
+		for _, e := range sec.Entries {
+			if e["disabled"] == "yes" {
+				continue
+			}
+			iface := e["interface"]
+			i, ok := wgIdx[iface]
+			if !ok {
+				// peer whose interface has no enabled entry — still show it
+				wgIdx[iface] = len(wireguard)
+				wireguard = append(wireguard, model.Wireguard{Name: iface, Settings: map[string]any{}, Peers: []model.WireguardPeer{}})
+				i = wgIdx[iface]
+			}
+			s := mtSettings(e)
+			redactSecretKeys(s, "preshared-key")
+			pname := e["name"]
+			if pname == "" {
+				pname = e["comment"]
+			}
+			if pname == "" {
+				pname = e["public-key"]
+			}
+			if pname == "" {
+				pname = "peer"
+			}
+			wireguard[i].Peers = append(wireguard[i].Peers, model.WireguardPeer{Name: pname, Settings: s})
+		}
+	}
+
+	// ---- IPsec dialup: mode-configs + their identities (+ template policies) ----
+	var dialup []model.IPsec
+	modeCfgIdx := map[string]int{}
+	for _, e := range mtSec(tree, "ip", "ipsec", "mode-config").Entries {
+		if e["disabled"] == "yes" {
+			continue
+		}
+		name := e["name"]
+		if name == "" {
+			name = "mode-config"
+		}
+		s := mtSettings(e)
+		redactSecretKeys(s, "secret", "password", "preshared-key")
+		modeCfgIdx[name] = len(dialup)
+		dialup = append(dialup, model.IPsec{Name: name, Settings: s, Phase2: []model.NamedSettings{}})
+	}
+	tmplByGroup := map[string][]model.NamedSettings{}
+	for i, e := range ipsecPolicies {
+		if e["disabled"] == "yes" || e["template"] != "yes" {
+			continue
+		}
+		g := e["group"]
+		if g == "" {
+			continue
+		}
+		name := e["name"]
+		if name == "" {
+			name = fmt.Sprintf("policy%d", i)
+		}
+		tmplByGroup[g] = append(tmplByGroup[g], model.NamedSettings{Name: name, Settings: mtSettings(e)})
+	}
+	for _, e := range mtSec(tree, "ip", "ipsec", "identity").Entries {
+		if e["disabled"] == "yes" {
+			continue
+		}
+		mc := e["mode-config"]
+		if mc == "" {
+			continue // site-to-site identity; the peer entry covers it
+		}
+		i, ok := modeCfgIdx[mc]
+		if !ok {
+			modeCfgIdx[mc] = len(dialup)
+			dialup = append(dialup, model.IPsec{Name: mc, Settings: map[string]any{}, Phase2: []model.NamedSettings{}})
+			i = modeCfgIdx[mc]
+		}
+		s := mtSettings(e)
+		redactSecretKeys(s, "secret", "password", "preshared-key")
+		idName := e["remote-id"]
+		if idName == "" {
+			idName = e["my-id"]
+		}
+		if idName == "" {
+			idName = e["certificate"]
+		}
+		if idName == "" {
+			idName = e["comment"]
+		}
+		if idName == "" {
+			idName = "(unnamed)"
+		}
+		dialup[i].Identities = append(dialup[i].Identities, model.NamedSettings{Name: idName, Settings: s})
+		if ptg := e["policy-template-group"]; ptg != "" {
+			dialup[i].Phase2 = append(dialup[i].Phase2, tmplByGroup[ptg]...)
+		}
 	}
 
 	for _, e := range ipsecPolicies {
@@ -758,6 +894,12 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			AuthRules: []map[string]any{},
 			Portals:   []model.NamedSettings{},
 		},
+	}
+	if len(dialup) > 0 {
+		vpn.Dialup = dialup
+	}
+	if len(wireguard) > 0 {
+		vpn.Wireguard = wireguard
 	}
 	if len(ipsecProps) > 0 {
 		var props []model.NamedSettings

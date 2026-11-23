@@ -4,7 +4,10 @@ Multi-user web app (Go rewrite on `feature/go-upload-server`) that parses firewa
 config exports (multi-vendor), derives zones/flows, and serves a review UI.
 **Status: the Go rewrite is complete** (plan phases 0–6 done: model/fwanalysis →
 vendor parsers → server → UI → Python removal → Docker; the Python app is deleted).
-Next work = improvements on top of this. Branch `feature/go-upload-server`, do not push.
+Next work = improvements on top of this. **Branching rule: never commit directly to
+`main`** — each improvement lands on its own new feature branch off the current tip
+(the Go rewrite itself landed via `feature/go-upload-server`, since merged into `main`).
+Do not push.
 The **app runs only inside the Docker container** (see Dockerfile/docker-compose.yml) —
 do not run the Go binary on the host; use `docker build --network=host` (sandbox) /
 `docker compose build` (server) and `docker run`/`docker compose up` for verification.
@@ -57,7 +60,7 @@ The server sends `Cache-Control: no-store` plus `X-Content-Type-Options`/`X-Fram
 - `internal/model` — the **data contract**: the normalized JSON schema the frontend renders (field tags match the Python reference `vendors/base.py`, kept for the golden tests).
 - `internal/fwanalysis` — cross-site analysis: `link_sites`, tunnel matching, end-to-end `compute_paths` (Go port of `vendors/base.py`), plus network math (`nets.go`).
 - `internal/vendors/<name>.go` — per-vendor parsers with `Build(files, counters)` + `Sniff(text)`, registered via `vendors.Register` in `init()` (`registry.go`); `mtree.go`/`fgtree.go` are the config-text tree readers.
-  - MikroTik specifics: zones = interface(-list) names + `ipsec:<peer>` pseudo-zones; `!LIST` negations are expanded to the concrete zone set (raw kept in `srcintf_raw`); services synthesized from protocol/dst-port; missing interface sides are inferred from address objects (no local match ⇒ WAN).
+  - MikroTik specifics: zones = interface(-list) names + `ipsec:<peer>` pseudo-zones; `!LIST` negations are expanded to the concrete zone set (raw kept in `srcintf_raw`); services synthesized from protocol/dst-port; missing interface sides are inferred from address objects (no local match ⇒ WAN). `/interface wireguard` interfaces — and interface lists consisting only of them — are zones of kind `wireguard`. The VPN tab shows `vpn.ipsec` + `vpn.ipsec_proposals` + `vpn.dialup` (mode-configs with their `/ip ipsec identity` clients + template policies) + `vpn.wireguard` (peers from `/interface wireguard peer` **and** `peers` — exports print both). FortiGate: dynamic/mode-cfg phase1-interfaces go to `vpn.dialup`, `config vpn ipsec mode-cfg` to `vpn.ipsec_modecfg` (nested blocks flattened, e.g. key `ipv4/subnet`). Secret values (`private-key`, `preshared-key`, `secret`, `psksecret`) are redacted to `[redacted]` in the JSON. Dialup/WireGuard are display-only — only IPsec phase-2 selectors join `LinkSites`.
 - `internal/project` — the per-site loop (`BuildSpecs`/`BuildProject`) producing the top-level data.json payload shared by the CLI and the HTTP server.
 - `internal/server` — auth (sessions, rate-limited login, admin bootstrap), firewall CRUD, upload API, parse cache, audit log; serves the static UI from `web/`.
 - **Adding a vendor** = new `internal/vendors/<name>.go` with `Build()` + `Sniff()` + `Register` in `init()`. Keep the data.json schema unchanged, or update `web/static/app.js` in the same change.

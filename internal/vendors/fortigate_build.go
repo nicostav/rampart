@@ -137,7 +137,7 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	p2 := tree.section("vpn ipsec phase2-interface").entriesInOrder()
 	ssl := tree.section("vpn ssl settings")
 	portals := tree.section("vpn ssl web portal").entriesInOrder()
-	var ipsec []model.IPsec
+	var ipsec, dialup []model.IPsec
 	p1names := map[string]bool{}
 	for _, e := range p1 {
 		p1names[e.Name] = true
@@ -147,7 +147,19 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 				phase2 = append(phase2, model.NamedSettings{Name: e2.Name, Settings: fgSettings(e2.Node.Settings)})
 			}
 		}
-		ipsec = append(ipsec, model.IPsec{Name: e.Name, Settings: fgSettings(e.Node.Settings), Phase2: phase2})
+		s := fgSettings(e.Node.Settings)
+		redactSecretKeys(s, "psksecret")
+		entry := model.IPsec{Name: e.Name, Settings: s, Phase2: phase2}
+		// dynamic / mode-cfg phase1 = client-to-site (dialup), not site-to-site
+		if fgFirst(e.Node.Settings, "type") == "dynamic" || slices.Contains(e.Node.Settings["mode-cfg"], "enable") {
+			dialup = append(dialup, entry)
+		} else {
+			ipsec = append(ipsec, entry)
+		}
+	}
+	var modeCfg []model.NamedSettings
+	for _, e := range tree.section("vpn ipsec mode-cfg").entriesInOrder() {
+		modeCfg = append(modeCfg, model.NamedSettings{Name: e.Name, Settings: fgSettingsDeep(e.Node)})
 	}
 	var authRules []map[string]any
 	if ar := ssl.subGet("authentication-rule"); ar != nil {
@@ -166,6 +178,12 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	vpn := model.VPN{
 		IPsec: ipsec,
 		SSL:   model.SSL{Settings: fgSettings(ssl.Settings), AuthRules: authRules, Portals: portalList},
+	}
+	if len(dialup) > 0 {
+		vpn.Dialup = dialup
+	}
+	if len(modeCfg) > 0 {
+		vpn.IPsecModeCfg = modeCfg
 	}
 
 	// ---- zones ----
@@ -281,6 +299,17 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 				zb.z.SubnetSource = "phase 2 remote selector " + dst
 			}
 		}
+	}
+
+	// dialup (client-to-site) zone info
+	for _, t := range dialup {
+		zb, ok := zoneIdx[t.Name]
+		if !ok {
+			continue
+		}
+		zb.z.Info = append(zb.z.Info,
+			fmt.Sprintf("IPsec dialup (client-to-site) on %s", fgFirstAnyDefault(t.Settings, "interface", "?")),
+			fmt.Sprintf("IKE version: %s", fgFirstAnyDefault(t.Settings, "ike-version", "1 (default)")))
 	}
 
 	// sslvpn + wan zone info

@@ -2,6 +2,7 @@ package vendors
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -206,6 +207,37 @@ func fgSettings(s map[string][]string) map[string]any {
 	out := make(map[string]any, len(s))
 	for k, v := range s {
 		out[k] = v
+	}
+	return out
+}
+
+// fgFlatten joins a settings map into one deterministic "k=v k=v" string.
+func fgFlatten(s map[string][]string) string {
+	keys := make([]string, 0, len(s))
+	for k := range s {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	parts := make([]string, 0, len(keys))
+	for _, k := range keys {
+		parts = append(parts, k+"="+strings.Join(s[k], " "))
+	}
+	return strings.Join(parts, " ")
+}
+
+// fgSettingsDeep flattens a node's own settings plus nested `config` sub-blocks
+// into one map: sub-block entries become "subpath/editname" -> "k=v ..." strings.
+// Used for sections with nested blocks, e.g. `vpn ipsec mode-cfg` → `config ipv4`.
+func fgSettingsDeep(n *fgNode) map[string]any {
+	out := fgSettings(n.Settings)
+	for _, sp := range n.subOrder {
+		sub := n.sub[sp]
+		if flat := fgFlatten(sub.Settings); flat != "" {
+			out[sp] = flat
+		}
+		for _, e := range sub.entriesInOrder() {
+			out[sp+"/"+e.Name] = fgFlatten(e.Node.Settings)
+		}
 	}
 	return out
 }

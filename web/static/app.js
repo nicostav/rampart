@@ -27,7 +27,7 @@ const fmtBytes = n => {
   return `${n.toFixed(i ? 2 : 0)} ${u[i]}`;
 };
 
-const KIND_LABEL = { internal: "internal", wan: "WAN", ipsec: "IPsec tunnel", sslvpn: "SSL-VPN" };
+const KIND_LABEL = { internal: "internal", wan: "WAN", ipsec: "IPsec tunnel", sslvpn: "SSL-VPN", wireguard: "WireGuard" };
 const FLAG_META = {
   "all-service": ["sev-serious", "ALL services"],
   "any-source": ["sev-critical", "any source from internet"],
@@ -323,7 +323,7 @@ function renderNetwork() {
   if (boxes) {
     const top = $("#row-top"), bottom = $("#row-bottom");
     top.replaceChildren(); bottom.replaceChildren();
-    const order = { sslvpn: 0, wan: 1, ipsec: 2 };
+    const order = { sslvpn: 0, wan: 1, wireguard: 2, ipsec: 2 };
     DATA.zones.filter(z => z.kind !== "internal").sort((a, b) => (order[a.kind] ?? 3) - (order[b.kind] ?? 3))
       .forEach(z => top.append(zoneBox(z)));
     DATA.zones.filter(z => z.kind === "internal").forEach(z => bottom.append(zoneBox(z)));
@@ -488,7 +488,7 @@ function renderSankey() {
 
   const hasBytes = flows.some(f => f.bytes_num > 0);
   const val = f => (hasBytes ? (f.bytes_num || 0) : 0) || f.policies.length || 1;
-  const kindRank = { sslvpn: 0, wan: 1, ipsec: 2, internal: 3 };
+  const kindRank = { sslvpn: 0, wan: 1, wireguard: 2, ipsec: 2, internal: 3 };
   const zord = z => kindRank[DATA.zones.find(x => x.name === z)?.kind] ?? 3;
   const byZone = (a, b) => zord(a) - zord(b) || a.localeCompare(b);
   const srcs = [...new Set(flows.map(f => f.from))].sort(byZone);
@@ -591,7 +591,7 @@ function renderMatrix() {
   if (!root || !DATA) return;
   root.replaceChildren();
   const flows = visibleFlows();
-  const kindRank = { sslvpn: 0, wan: 1, ipsec: 2, internal: 3 };
+  const kindRank = { sslvpn: 0, wan: 1, wireguard: 2, ipsec: 2, internal: 3 };
   const zones = [...DATA.zones].sort((a, b) => (kindRank[a.kind] ?? 3) - (kindRank[b.kind] ?? 3) || a.name.localeCompare(b.name));
   const names = zones.map(z => z.name);
   const hasBytes = flows.some(f => f.bytes_num > 0);
@@ -839,6 +839,23 @@ function kvTable(settings, skip = new Set()) {
   }
   return dl;
 }
+const settingsLine = s => Object.entries(s || {})
+  .map(([k, v]) => { const val = Array.isArray(v) ? v.join(" ") : v; return val === "" || val === undefined ? k : `${k}=${val}`; })
+  .join(" ");
+function namedTable(items, firstHeader) {
+  const tb = el("table");
+  const thead = el("thead");
+  thead.append(...[firstHeader, "Settings"].map(h => el("th", null, h)));
+  tb.append(thead);
+  const body = el("tbody");
+  items.forEach(it => {
+    const tr = el("tr");
+    tr.append(el("td", null, it.name), el("td", null, settingsLine(it.settings)));
+    body.append(tr);
+  });
+  tb.append(body);
+  return tb;
+}
 function renderVpn() {
   const root = $("#vpn-content");
   root.replaceChildren();
@@ -848,22 +865,16 @@ function renderVpn() {
     const card = el("div");
     card.append(el("h3", null, `IPsec tunnel: ${t.name}`));
     card.append(kvTable(t.settings));
-    if (t.phase2 && t.phase2.length) {
-      const tb = el("table");
-      const thead = el("thead");
-      thead.append(...["Phase 2", "Settings"].map(h => el("th", null, h)));
-      tb.append(thead);
-      const body = el("tbody");
-      t.phase2.forEach(p2 => {
-        const tr = el("tr");
-        tr.append(el("td", null, p2.name), el("td", null, Object.entries(p2.settings || {})
-          .map(([k, v]) => `${k}=${Array.isArray(v) ? v.join(" ") : v}`).join(" ")));
-        body.append(tr);
-      });
-      tb.append(body);
-      card.append(tb);
-    }
+    if (t.phase2 && t.phase2.length) card.append(namedTable(t.phase2, "Phase 2"));
     if (t.local) card.append(el("p", "muted", `local: ${t.local.map(x => x.name).join(", ")} · remote: ${t.remote.map(x => x.name).join(", ")}`));
+    root.append(card);
+  });
+  (vpn.dialup || []).forEach(t => {
+    const card = el("div");
+    card.append(el("h3", null, `IPsec dialup (client-to-site): ${t.name}`));
+    card.append(kvTable(t.settings));
+    if (t.identities && t.identities.length) card.append(namedTable(t.identities, "Identity"));
+    if (t.phase2 && t.phase2.length) card.append(namedTable(t.phase2, "Phase 2 / template"));
     root.append(card);
   });
   (vpn.ipsec_proposals || []).forEach(pr => {
@@ -872,12 +883,25 @@ function renderVpn() {
     card.append(kvTable(pr.settings));
     root.append(card);
   });
+  if ((vpn.ipsec_modecfg || []).length) {
+    const card = el("div");
+    card.append(el("h3", null, "IPsec mode-config address pools"));
+    vpn.ipsec_modecfg.forEach(m => card.append(el("p", "muted", `${m.name}: ${settingsLine(m.settings)}`)));
+    root.append(card);
+  }
+  (vpn.wireguard || []).forEach(w => {
+    const card = el("div");
+    card.append(el("h3", null, `WireGuard: ${w.name}`));
+    card.append(kvTable(w.settings));
+    if (w.peers && w.peers.length) card.append(namedTable(w.peers, "Peer"));
+    root.append(card);
+  });
   if (vpn.ssl && (Object.keys(vpn.ssl.settings || {}).length || (vpn.ssl.portals || []).length || (vpn.ssl.auth_rules || []).length)) {
     const card = el("div");
     card.append(el("h3", null, "SSL-VPN / remote access"));
     card.append(kvTable(vpn.ssl.settings));
     (vpn.ssl.auth_rules || []).forEach(r => card.append(el("p", "muted", `auth rule ${r.id}: ${Object.entries(r).filter(([k]) => k !== "id").map(([k, v]) => `${k}=${v}`).join(" ")}`)));
-    (vpn.ssl.portals || []).forEach(p => card.append(el("p", null, `portal ${p.name}: ${Object.entries(p.settings || {}).map(([k, v]) => `${k}=${Array.isArray(v) ? v.join(" ") : v}`).join(" ")}`)));
+    (vpn.ssl.portals || []).forEach(p => card.append(el("p", null, `portal ${p.name}: ${settingsLine(p.settings)}`)));
     root.append(card);
   }
   if (!root.children.length) root.append(el("p", "muted", "No VPN configuration in the export."));

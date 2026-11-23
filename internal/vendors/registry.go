@@ -70,3 +70,18 @@ func ErrNoVendors(vendor string) error {
 	return fmt.Errorf("vendor %q has no parser registered yet (registered: [%s]) — vendor parsers land in phase 2",
 		vendor, strings.Join(Names(), ", "))
 }
+
+// redacted is the placeholder written instead of secret values in the JSON
+// output (the review UI and any exported data.json must never carry keys).
+const redacted = "[redacted]"
+
+// redactSecretKeys replaces the values of the given keys in a settings map
+// (as produced by mtSettings / fgSettings) with "[redacted]" when present.
+// The key stays visible so the review shows that a secret is configured.
+func redactSecretKeys(settings map[string]any, keys ...string) {
+	for _, k := range keys {
+		if _, ok := settings[k]; ok {
+			settings[k] = redacted
+		}
+	}
+}

@@ -28,6 +28,10 @@ func TestGolden(t *testing.T) {
 		{"fgt_single", nil, []string{"../../testdata/samples/fgt_hq.txt"}},
 		{"mt_two_site", [][]string{{"HQ", "../../testdata/samples/mt_hq.rsc"}, {"BR", "../../testdata/samples/mt_branch.rsc"}}, nil},
 		{"mixed_pair", [][]string{{"HQ", "../../testdata/samples/fgt_hq.txt"}, {"BR", "../../testdata/samples/mt_branch.rsc"}}, nil},
+		// mt_anon has no Python reference (redacted real-world export added after
+		// the Python removal) — its fixture is a Go CLI capture, see
+		// testdata/golden/README.md. Guards the wireguard/dialup parsing.
+		{"mt_anon", nil, []string{"../../testdata/samples/mikrotik-anon.rsc"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

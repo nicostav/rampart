@@ -15,3 +15,12 @@ go run ./cmd/fwreview parse -c testdata/samples/fgt_hq.txt --build-only         
 go run ./cmd/fwreview parse -s HQ testdata/samples/mt_hq.rsc -s BR testdata/samples/mt_branch.rsc --build-only   && cp web/static/data.json testdata/golden/mt_two_site.json
 go run ./cmd/fwreview parse -s HQ testdata/samples/fgt_hq.txt -s BR testdata/samples/mt_branch.rsc --build-only  && cp web/static/data.json testdata/golden/mixed_pair.json
 ```
+
+`mt_anon.json` is different: `testdata/samples/mikrotik-anon.rsc` is a redacted
+real-world RouterOS export added **after** the Python removal, so there is no
+Python reference for it. Its fixture was captured once with the Go CLI and is
+now a Go-parser regression baseline (it covers the WireGuard parsing):
+
+```bash
+go run ./cmd/fwreview parse -c testdata/samples/mikrotik-anon.rsc --build-only && cp web/static/data.json testdata/golden/mt_anon.json
+```

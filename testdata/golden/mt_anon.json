@@ -1,0 +1,3578 @@
+{
+ "generated": "2026-11-23T17:55:13",
+ "sites": [
+  {
+   "meta": {
+    "hostname": "router",
+    "vendor": "mikrotik",
+    "sources": [
+     "mikrotik-anon.rsc"
+    ],
+    "generated": "2026-11-23T17:55:13",
+    "counters": false,
+    "warnings": []
+   },
+   "zones": [
+    {
+     "name": "(any)",
+     "kind": "internal",
+     "info": [],
+     "subnet_source": "",
+     "subnets": [],
+     "objects": [],
+     "mismatch": {}
+    },
+    {
+     "name": "router",
+     "kind": "internal",
+     "info": [],
+     "subnet_source": "",
+     "subnets": [],
+     "objects": [
+      "127.0.0.1"
+     ],
+     "mismatch": {}
+    },
+    {
+     "name": "WAN",
+     "kind": "wan",
+     "info": [
+      "Internet / untrusted"
+     ],
+     "subnet_source": "",
+     "subnets": [],
+     "objects": [
+      "ca-tools",
+      "ipam_internet",
+      "os-updates",
+      "pip",
+      "registry"
+     ],
+     "mismatch": {}
+    },
+    {
+     "name": "VPN",
+     "kind": "wireguard",
+     "info": [],
+     "subnet_source": "/ip address on wireguard-client",
+     "subnets": [
+      {
+       "name": "wireguard-client-subnet",
+       "values": [
+        "10.0.200.0/24 (subnet of interface wireguard-client)"
+       ]
+      }
+     ],
+     "objects": [],
+     "mismatch": {}
+    },
+    {
+     "name": "SRV",
+     "kind": "internal",
+     "info": [],
+     "subnet_source": "/ip address on vlan10",
+     "subnets": [
+      {
+       "name": "vlan10-subnet",
+       "values": [
+        "10.0.10.0/24 (subnet of interface vlan10)"
+       ]
+      }
+     ],
+     "objects": [
+      "backup.internal",
+      "docs.internal",
+      "hypervisor.internal",
+      "ipam.internal",
+      "logserver.internal",
+      "pki.internal"
+     ],
+     "mismatch": {}
+    },
+    {
+     "name": "DMZ",
+     "kind": "internal",
+     "info": [],
+     "subnet_source": "/ip address on vlan30",
+     "subnets": [
+      {
+       "name": "vlan30-subnet",
+       "values": [
+        "10.0.30.0/24 (subnet of interface vlan30)"
+       ]
+      }
+     ],
+     "objects": [
+      "List_Storage",
+      "ci.internal",
+      "nas01.internal"
+     ],
+     "mismatch": {}
+    },
+    {
+     "name": "CLIENT",
+     "kind": "internal",
+     "info": [],
+     "subnet_source": "/ip address on vlan20",
+     "subnets": [
+      {
+       "name": "vlan20-subnet",
+       "values": [
+        "10.0.20.0/24 (subnet of interface vlan20)"
+       ]
+      }
+     ],
+     "objects": [],
+     "mismatch": {}
+    },
+    {
+     "name": "CRYPTO",
+     "kind": "internal",
+     "info": [],
+     "subnet_source": "/ip address on vlan99",
+     "subnets": [
+      {
+       "name": "vlan99-subnet",
+       "values": [
+        "10.99.50.0/29 (subnet of interface vlan99)"
+       ]
+      }
+     ],
+     "objects": [],
+     "mismatch": {}
+    },
+    {
+     "name": "PENTEST",
+     "kind": "internal",
+     "info": [],
+     "subnet_source": "/ip address on vlan40",
+     "subnets": [
+      {
+       "name": "vlan40-subnet",
+       "values": [
+        "10.0.40.0/24 (subnet of interface vlan40)"
+       ]
+      }
+     ],
+     "objects": [],
+     "mismatch": {}
+    },
+    {
+     "name": "STORAGE",
+     "kind": "internal",
+     "info": [],
+     "subnet_source": "/ip address on vlan60",
+     "subnets": [
+      {
+       "name": "vlan60-subnet",
+       "values": [
+        "10.0.60.0/24 (subnet of interface vlan60)"
+       ]
+      }
+     ],
+     "objects": [],
+     "mismatch": {}
+    }
+   ],
+   "policies": [
+    {
+     "seq": 1,
+     "id": "1",
+     "name": "defconf: accept established,related,untracked",
+     "chain": "input",
+     "srcintf": [
+      "(any)"
+     ],
+     "dstintf": [
+      "router"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "defconf: accept established,related,untracked",
+     "flags": [
+      {
+       "key": "all-service",
+       "text": "Allows ALL services"
+      },
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in (any) to reach any address in router on any service."
+    },
+    {
+     "seq": 2,
+     "id": "2",
+     "name": "defconf: accept to local loopback (for CAPsMAN)",
+     "chain": "input",
+     "srcintf": [
+      "(any)"
+     ],
+     "dstintf": [
+      "router"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "127.0.0.1"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "defconf: accept to local loopback (for CAPsMAN)",
+     "flags": [
+      {
+       "key": "all-service",
+       "text": "Allows ALL services"
+      },
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in (any) to reach 127.0.0.1 in router on any service."
+    },
+    {
+     "seq": 3,
+     "id": "3",
+     "name": "ACCEPT Return Traffic",
+     "chain": "forward",
+     "srcintf": [
+      "(any)"
+     ],
+     "dstintf": [
+      "(any)"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "ACCEPT Return Traffic",
+     "flags": [
+      {
+       "key": "all-service",
+       "text": "Allows ALL services"
+      },
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in (any) to reach any address in (any) on any service."
+    },
+    {
+     "seq": 4,
+     "id": "4",
+     "name": "DROP Invalid Traffic",
+     "chain": "forward",
+     "srcintf": [
+      "(any)"
+     ],
+     "dstintf": [
+      "(any)"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "deny",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "DROP Invalid Traffic",
+     "flags": [],
+     "summary": "Deny any address in (any) to reach any address in (any) on any service."
+    },
+    {
+     "seq": 5,
+     "id": "5",
+     "name": "WAN - Allow Reverse Proxy Port",
+     "chain": "input",
+     "srcintf": [
+      "WAN"
+     ],
+     "dstintf": [
+      "router"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "TCP 80,443"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "WAN - Allow Reverse Proxy Port",
+     "flags": [
+      {
+       "key": "any-source",
+       "text": "Any source from the internet"
+      },
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in WAN to reach any address in router on TCP 80,443."
+    },
+    {
+     "seq": 6,
+     "id": "6",
+     "name": "WAN - Allow Wireguard Connection",
+     "chain": "input",
+     "srcintf": [
+      "WAN"
+     ],
+     "dstintf": [
+      "router"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "UDP 51820"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "WAN - Allow Wireguard Connection",
+     "flags": [
+      {
+       "key": "any-source",
+       "text": "Any source from the internet"
+      },
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in WAN to reach any address in router on UDP 51820."
+    },
+    {
+     "seq": 7,
+     "id": "7",
+     "name": "WAN - Drop Rest",
+     "chain": "input",
+     "srcintf": [
+      "WAN"
+     ],
+     "dstintf": [
+      "router"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "deny",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "WAN - Drop Rest",
+     "flags": [],
+     "summary": "Deny any address in WAN to reach any address in router on any service."
+    },
+    {
+     "seq": 8,
+     "id": "8",
+     "name": "FW - accept ICMP",
+     "chain": "input",
+     "srcintf": [
+      "VPN",
+      "SRV",
+      "DMZ",
+      "CLIENT",
+      "CRYPTO",
+      "PENTEST",
+      "STORAGE"
+     ],
+     "dstintf": [
+      "router"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ICMP"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "FW - accept ICMP",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in !WAN to reach any address in router on ICMP.",
+     "srcintf_raw": [
+      "!WAN"
+     ]
+    },
+    {
+     "seq": 9,
+     "id": "9",
+     "name": "FW - DHCP and Services",
+     "chain": "input",
+     "srcintf": [
+      "VPN",
+      "SRV",
+      "DMZ",
+      "CLIENT",
+      "CRYPTO",
+      "PENTEST",
+      "STORAGE"
+     ],
+     "dstintf": [
+      "router"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "UDP 53,67,68,123"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "FW - DHCP and Services",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in !WAN to reach any address in router on UDP 53,67,68,123.",
+     "srcintf_raw": [
+      "!WAN"
+     ]
+    },
+    {
+     "seq": 10,
+     "id": "10",
+     "name": "FW - Allow Management from VPN",
+     "chain": "input",
+     "srcintf": [
+      "VPN"
+     ],
+     "dstintf": [
+      "router"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "TCP 222,444"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "FW - Allow Management from VPN",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in VPN to reach any address in router on TCP 222,444."
+    },
+    {
+     "seq": 11,
+     "id": "11",
+     "name": "FW - Drop All Not Client",
+     "chain": "input",
+     "srcintf": [
+      "WAN",
+      "VPN",
+      "SRV",
+      "DMZ",
+      "CRYPTO",
+      "PENTEST",
+      "STORAGE"
+     ],
+     "dstintf": [
+      "router"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "deny",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "FW - Drop All Not Client",
+     "flags": [],
+     "summary": "Deny any address in !CLIENT to reach any address in router on any service.",
+     "srcintf_raw": [
+      "!CLIENT"
+     ]
+    },
+    {
+     "seq": 12,
+     "id": "12",
+     "name": "MIXED - ICMP Everywhere",
+     "chain": "forward",
+     "srcintf": [
+      "VPN",
+      "SRV",
+      "DMZ",
+      "CLIENT",
+      "CRYPTO",
+      "PENTEST",
+      "STORAGE"
+     ],
+     "dstintf": [
+      "(any)"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ICMP"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "MIXED - ICMP Everywhere",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in !WAN to reach any address in (any) on ICMP.",
+     "srcintf_raw": [
+      "!WAN"
+     ]
+    },
+    {
+     "seq": 13,
+     "id": "13",
+     "name": "SRV - Backup to Storage",
+     "chain": "forward",
+     "srcintf": [
+      "SRV"
+     ],
+     "dstintf": [
+      "DMZ"
+     ],
+     "srcaddr": [
+      "backup.internal"
+     ],
+     "dstaddr": [
+      "nas01.internal"
+     ],
+     "service": [
+      "TCP 2049"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "SRV - Backup to Storage",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow backup.internal in SRV to reach nas01.internal in DMZ on TCP 2049."
+    },
+    {
+     "seq": 14,
+     "id": "14",
+     "name": "SRV - OS Updates",
+     "chain": "forward",
+     "srcintf": [
+      "SRV"
+     ],
+     "dstintf": [
+      "WAN"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "os-updates"
+     ],
+     "service": [
+      "TCP"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "SRV - OS Updates",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in SRV to reach os-updates in WAN on TCP."
+    },
+    {
+     "seq": 15,
+     "id": "15",
+     "name": "SRV - Registry Required",
+     "chain": "forward",
+     "srcintf": [
+      "SRV"
+     ],
+     "dstintf": [
+      "WAN"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "registry"
+     ],
+     "service": [
+      "TCP"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "SRV - Registry Required",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in SRV to reach registry in WAN on TCP."
+    },
+    {
+     "seq": 16,
+     "id": "16",
+     "name": "SRV - CA Tools Required",
+     "chain": "forward",
+     "srcintf": [
+      "SRV"
+     ],
+     "dstintf": [
+      "WAN"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "ca-tools"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "SRV - CA Tools Required",
+     "flags": [
+      {
+       "key": "all-service",
+       "text": "Allows ALL services"
+      },
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in SRV to reach ca-tools in WAN on any service."
+    },
+    {
+     "seq": 17,
+     "id": "17",
+     "name": "SRV - Python Pip",
+     "chain": "forward",
+     "srcintf": [
+      "SRV"
+     ],
+     "dstintf": [
+      "WAN"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "pip"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "SRV - Python Pip",
+     "flags": [
+      {
+       "key": "all-service",
+       "text": "Allows ALL services"
+      },
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in SRV to reach pip in WAN on any service."
+    },
+    {
+     "seq": 18,
+     "id": "18",
+     "name": "SRV - IPAM to Internet",
+     "chain": "forward",
+     "srcintf": [
+      "SRV"
+     ],
+     "dstintf": [
+      "WAN"
+     ],
+     "srcaddr": [
+      "ipam.internal"
+     ],
+     "dstaddr": [
+      "ipam_internet"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "SRV - IPAM to Internet",
+     "flags": [
+      {
+       "key": "all-service",
+       "text": "Allows ALL services"
+      },
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow ipam.internal in SRV to reach ipam_internet in WAN on any service."
+    },
+    {
+     "seq": 19,
+     "id": "19",
+     "name": "SRV - Drop Rest",
+     "chain": "forward",
+     "srcintf": [
+      "SRV"
+     ],
+     "dstintf": [
+      "(any)"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "deny",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "all",
+     "comments": "SRV - Drop Rest",
+     "flags": [],
+     "summary": "Deny any address in SRV to reach any address in (any) on any service."
+    },
+    {
+     "seq": 20,
+     "id": "20",
+     "name": "DMZ - Storage to Syslog",
+     "chain": "forward",
+     "srcintf": [
+      "DMZ"
+     ],
+     "dstintf": [
+      "SRV"
+     ],
+     "srcaddr": [
+      "List_Storage"
+     ],
+     "dstaddr": [
+      "logserver.internal"
+     ],
+     "service": [
+      "UDP 5140"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "DMZ - Storage to Syslog",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow List_Storage in DMZ to reach logserver.internal in SRV on UDP 5140."
+    },
+    {
+     "seq": 21,
+     "id": "21",
+     "name": "DMZ - To DNS",
+     "chain": "forward",
+     "srcintf": [
+      "DMZ"
+     ],
+     "dstintf": [
+      "(any)"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "UDP 67"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "DMZ - To DNS",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in DMZ to reach any address in (any) on UDP 67."
+    },
+    {
+     "seq": 22,
+     "id": "22",
+     "name": "DMZ - Storage to Internet",
+     "chain": "forward",
+     "srcintf": [
+      "DMZ"
+     ],
+     "dstintf": [
+      "WAN"
+     ],
+     "srcaddr": [
+      "List_Storage"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "TCP"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "DMZ - Storage to Internet",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow List_Storage in DMZ to reach any address in WAN on TCP."
+    },
+    {
+     "seq": 23,
+     "id": "23",
+     "name": "DMZ - CI to Internet",
+     "chain": "forward",
+     "srcintf": [
+      "DMZ"
+     ],
+     "dstintf": [
+      "WAN"
+     ],
+     "srcaddr": [
+      "ci.internal"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "TCP"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "DMZ - CI to Internet",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow ci.internal in DMZ to reach any address in WAN on TCP."
+    },
+    {
+     "seq": 24,
+     "id": "24",
+     "name": "DMZ - Drop Rest",
+     "chain": "forward",
+     "srcintf": [
+      "DMZ"
+     ],
+     "dstintf": [
+      "(any)"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "deny",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "all",
+     "comments": "DMZ - Drop Rest",
+     "flags": [],
+     "summary": "Deny any address in DMZ to reach any address in (any) on any service."
+    },
+    {
+     "seq": 25,
+     "id": "25",
+     "name": "CLIENT - Allow to Storage",
+     "chain": "forward",
+     "srcintf": [
+      "CLIENT"
+     ],
+     "dstintf": [
+      "DMZ"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "TCP 5011,6002,6690,8001"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "all",
+     "comments": "CLIENT - Allow to Storage",
+     "flags": [],
+     "summary": "Allow any address in CLIENT to reach any address in DMZ on TCP 5011,6002,6690,8001."
+    },
+    {
+     "seq": 26,
+     "id": "26",
+     "name": "CLIENT - SSH to Server",
+     "chain": "forward",
+     "srcintf": [
+      "CLIENT"
+     ],
+     "dstintf": [
+      "SRV"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "TCP 22"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "CLIENT - SSH to Server",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in CLIENT to reach any address in SRV on TCP 22."
+    },
+    {
+     "seq": 27,
+     "id": "27",
+     "name": "CLIENT - SSH to DMZ",
+     "chain": "forward",
+     "srcintf": [
+      "CLIENT"
+     ],
+     "dstintf": [
+      "DMZ"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "TCP 22"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "CLIENT - SSH to DMZ",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in CLIENT to reach any address in DMZ on TCP 22."
+    },
+    {
+     "seq": 28,
+     "id": "28",
+     "name": "CLIENT - Hypervisor Access",
+     "chain": "forward",
+     "srcintf": [
+      "CLIENT"
+     ],
+     "dstintf": [
+      "SRV"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "hypervisor.internal"
+     ],
+     "service": [
+      "TCP 8006,8007"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "CLIENT - Hypervisor Access",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in CLIENT to reach hypervisor.internal in SRV on TCP 8006,8007."
+    },
+    {
+     "seq": 29,
+     "id": "29",
+     "name": "CLIENT - SSH to Crypto",
+     "chain": "forward",
+     "srcintf": [
+      "CLIENT"
+     ],
+     "dstintf": [
+      "CRYPTO"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "TCP 22"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "CLIENT - SSH to Crypto",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in CLIENT to reach any address in CRYPTO on TCP 22."
+    },
+    {
+     "seq": 30,
+     "id": "30",
+     "name": "CLIENT - PKI Access",
+     "chain": "forward",
+     "srcintf": [
+      "CLIENT"
+     ],
+     "dstintf": [
+      "SRV"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "pki.internal"
+     ],
+     "service": [
+      "TCP 80,443,9000"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "CLIENT - PKI Access",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in CLIENT to reach pki.internal in SRV on TCP 80,443,9000."
+    },
+    {
+     "seq": 31,
+     "id": "31",
+     "name": "CLIENT - Document Server Access",
+     "chain": "forward",
+     "srcintf": [
+      "CLIENT"
+     ],
+     "dstintf": [
+      "SRV"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "docs.internal"
+     ],
+     "service": [
+      "TCP 443"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "CLIENT - Document Server Access",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in CLIENT to reach docs.internal in SRV on TCP 443."
+    },
+    {
+     "seq": 32,
+     "id": "32",
+     "name": "CLIENT - IPAM Access",
+     "chain": "forward",
+     "srcintf": [
+      "CLIENT"
+     ],
+     "dstintf": [
+      "SRV"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "ipam.internal"
+     ],
+     "service": [
+      "TCP"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "CLIENT - IPAM Access",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in CLIENT to reach ipam.internal in SRV on TCP."
+    },
+    {
+     "seq": 33,
+     "id": "33",
+     "name": "CLIENT - Storage MGMT Access",
+     "chain": "forward",
+     "srcintf": [
+      "CLIENT"
+     ],
+     "dstintf": [
+      "DMZ"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "List_Storage"
+     ],
+     "service": [
+      "TCP 5011,6002"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "CLIENT - Storage MGMT Access",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in CLIENT to reach List_Storage in DMZ on TCP 5011,6002."
+    },
+    {
+     "seq": 34,
+     "id": "34",
+     "name": "CLIENT - FW MGMT Access",
+     "chain": "input",
+     "srcintf": [
+      "CLIENT"
+     ],
+     "dstintf": [
+      "router"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "CLIENT - FW MGMT Access",
+     "flags": [
+      {
+       "key": "all-service",
+       "text": "Allows ALL services"
+      },
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in CLIENT to reach any address in router on any service."
+    },
+    {
+     "seq": 35,
+     "id": "35",
+     "name": "CLIENT - Internet Access",
+     "chain": "forward",
+     "srcintf": [
+      "CLIENT"
+     ],
+     "dstintf": [
+      "WAN"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "CLIENT - Internet Access",
+     "flags": [
+      {
+       "key": "all-service",
+       "text": "Allows ALL services"
+      },
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in CLIENT to reach any address in WAN on any service."
+    },
+    {
+     "seq": 36,
+     "id": "36",
+     "name": "CLIENT - Drop Rest",
+     "chain": "forward",
+     "srcintf": [
+      "CLIENT"
+     ],
+     "dstintf": [
+      "(any)"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "deny",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "CLIENT - Drop Rest",
+     "flags": [],
+     "summary": "Deny any address in CLIENT to reach any address in (any) on any service."
+    },
+    {
+     "seq": 37,
+     "id": "37",
+     "name": "PENTEST - Internet Access",
+     "chain": "forward",
+     "srcintf": [
+      "PENTEST"
+     ],
+     "dstintf": [
+      "WAN"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "PENTEST - Internet Access",
+     "flags": [
+      {
+       "key": "all-service",
+       "text": "Allows ALL services"
+      },
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in PENTEST to reach any address in WAN on any service."
+    },
+    {
+     "seq": 38,
+     "id": "38",
+     "name": "PENTEST - Drop Rest",
+     "chain": "forward",
+     "srcintf": [
+      "PENTEST"
+     ],
+     "dstintf": [
+      "(any)"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "deny",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "all",
+     "comments": "PENTEST - Drop Rest",
+     "flags": [],
+     "summary": "Deny any address in PENTEST to reach any address in (any) on any service."
+    },
+    {
+     "seq": 39,
+     "id": "39",
+     "name": "STORAGE - Internet Access",
+     "chain": "forward",
+     "srcintf": [
+      "STORAGE"
+     ],
+     "dstintf": [
+      "WAN"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "STORAGE - Internet Access",
+     "flags": [
+      {
+       "key": "all-service",
+       "text": "Allows ALL services"
+      },
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in STORAGE to reach any address in WAN on any service."
+    },
+    {
+     "seq": 40,
+     "id": "40",
+     "name": "STORAGE - Drop Rest",
+     "chain": "forward",
+     "srcintf": [
+      "STORAGE"
+     ],
+     "dstintf": [
+      "(any)"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "deny",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "all",
+     "comments": "STORAGE - Drop Rest",
+     "flags": [],
+     "summary": "Deny any address in STORAGE to reach any address in (any) on any service."
+    },
+    {
+     "seq": 41,
+     "id": "41",
+     "name": "VPN - SSH to SRV",
+     "chain": "forward",
+     "srcintf": [
+      "VPN"
+     ],
+     "dstintf": [
+      "SRV"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "TCP 22"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "VPN - SSH to SRV",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in VPN to reach any address in SRV on TCP 22."
+    },
+    {
+     "seq": 42,
+     "id": "42",
+     "name": "VPN - To SRV",
+     "chain": "forward",
+     "srcintf": [
+      "VPN"
+     ],
+     "dstintf": [
+      "SRV"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "VPN - To SRV",
+     "flags": [
+      {
+       "key": "all-service",
+       "text": "Allows ALL services"
+      },
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in VPN to reach any address in SRV on any service."
+    },
+    {
+     "seq": 43,
+     "id": "43",
+     "name": "VPN - To DMZ",
+     "chain": "forward",
+     "srcintf": [
+      "VPN"
+     ],
+     "dstintf": [
+      "DMZ"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "VPN - To DMZ",
+     "flags": [
+      {
+       "key": "all-service",
+       "text": "Allows ALL services"
+      },
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in VPN to reach any address in DMZ on any service."
+    },
+    {
+     "seq": 44,
+     "id": "44",
+     "name": "VPN - VPN to Internet",
+     "chain": "forward",
+     "srcintf": [
+      "VPN"
+     ],
+     "dstintf": [
+      "WAN"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "TCP"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "VPN - VPN to Internet",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in VPN to reach any address in WAN on TCP."
+    },
+    {
+     "seq": 45,
+     "id": "45",
+     "name": "VPN - Drop Rest",
+     "chain": "forward",
+     "srcintf": [
+      "VPN"
+     ],
+     "dstintf": [
+      "(any)"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "deny",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "VPN - Drop Rest",
+     "flags": [],
+     "summary": "Deny any address in VPN to reach any address in (any) on any service."
+    },
+    {
+     "seq": 46,
+     "id": "46",
+     "name": "defconf: accept established,related, untracked",
+     "chain": "forward",
+     "srcintf": [
+      "(any)"
+     ],
+     "dstintf": [
+      "(any)"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "defconf: accept established,related, untracked",
+     "flags": [
+      {
+       "key": "all-service",
+       "text": "Allows ALL services"
+      },
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow any address in (any) to reach any address in (any) on any service."
+    },
+    {
+     "seq": 47,
+     "id": "47",
+     "name": "defconf: drop invalid",
+     "chain": "input",
+     "srcintf": [
+      "(any)"
+     ],
+     "dstintf": [
+      "router"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "deny",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "all",
+     "comments": "defconf: drop invalid",
+     "flags": [],
+     "summary": "Deny any address in (any) to reach any address in router on any service."
+    },
+    {
+     "seq": 48,
+     "id": "48",
+     "name": "defconf: drop invalid",
+     "chain": "forward",
+     "srcintf": [
+      "(any)"
+     ],
+     "dstintf": [
+      "(any)"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "deny",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "defconf: drop invalid",
+     "flags": [],
+     "summary": "Deny any address in (any) to reach any address in (any) on any service."
+    }
+   ],
+   "flows": [
+    {
+     "from": "(any)",
+     "to": "router",
+     "policies": [
+      "1",
+      "2",
+      "47"
+     ],
+     "all_service": true,
+     "bytes_num": 0,
+     "forward": false,
+     "router": true
+    },
+    {
+     "from": "(any)",
+     "to": "(any)",
+     "policies": [
+      "3",
+      "4",
+      "46",
+      "48"
+     ],
+     "all_service": true,
+     "bytes_num": 0,
+     "forward": true,
+     "router": false
+    },
+    {
+     "from": "WAN",
+     "to": "router",
+     "policies": [
+      "5",
+      "6",
+      "7",
+      "11"
+     ],
+     "all_service": false,
+     "bytes_num": 0,
+     "forward": false,
+     "router": true
+    },
+    {
+     "from": "VPN",
+     "to": "router",
+     "policies": [
+      "8",
+      "9",
+      "10",
+      "11"
+     ],
+     "all_service": false,
+     "bytes_num": 0,
+     "forward": false,
+     "router": true
+    },
+    {
+     "from": "SRV",
+     "to": "router",
+     "policies": [
+      "8",
+      "9",
+      "11"
+     ],
+     "all_service": false,
+     "bytes_num": 0,
+     "forward": false,
+     "router": true
+    },
+    {
+     "from": "DMZ",
+     "to": "router",
+     "policies": [
+      "8",
+      "9",
+      "11"
+     ],
+     "all_service": false,
+     "bytes_num": 0,
+     "forward": false,
+     "router": true
+    },
+    {
+     "from": "CLIENT",
+     "to": "router",
+     "policies": [
+      "8",
+      "9",
+      "34"
+     ],
+     "all_service": true,
+     "bytes_num": 0,
+     "forward": false,
+     "router": true
+    },
+    {
+     "from": "CRYPTO",
+     "to": "router",
+     "policies": [
+      "8",
+      "9",
+      "11"
+     ],
+     "all_service": false,
+     "bytes_num": 0,
+     "forward": false,
+     "router": true
+    },
+    {
+     "from": "PENTEST",
+     "to": "router",
+     "policies": [
+      "8",
+      "9",
+      "11"
+     ],
+     "all_service": false,
+     "bytes_num": 0,
+     "forward": false,
+     "router": true
+    },
+    {
+     "from": "STORAGE",
+     "to": "router",
+     "policies": [
+      "8",
+      "9",
+      "11"
+     ],
+     "all_service": false,
+     "bytes_num": 0,
+     "forward": false,
+     "router": true
+    },
+    {
+     "from": "VPN",
+     "to": "(any)",
+     "policies": [
+      "12",
+      "45"
+     ],
+     "all_service": false,
+     "bytes_num": 0,
+     "forward": true,
+     "router": false
+    },
+    {
+     "from": "SRV",
+     "to": "(any)",
+     "policies": [
+      "12",
+      "19"
+     ],
+     "all_service": false,
+     "bytes_num": 0,
+     "forward": true,
+     "router": false
+    },
+    {
+     "from": "DMZ",
+     "to": "(any)",
+     "policies": [
+      "12",
+      "21",
+      "24"
+     ],
+     "all_service": false,
+     "bytes_num": 0,
+     "forward": true,
+     "router": false
+    },
+    {
+     "from": "CLIENT",
+     "to": "(any)",
+     "policies": [
+      "12",
+      "36"
+     ],
+     "all_service": false,
+     "bytes_num": 0,
+     "forward": true,
+     "router": false
+    },
+    {
+     "from": "CRYPTO",
+     "to": "(any)",
+     "policies": [
+      "12"
+     ],
+     "all_service": false,
+     "bytes_num": 0,
+     "forward": true,
+     "router": false
+    },
+    {
+     "from": "PENTEST",
+     "to": "(any)",
+     "policies": [
+      "12",
+      "38"
+     ],
+     "all_service": false,
+     "bytes_num": 0,
+     "forward": true,
+     "router": false
+    },
+    {
+     "from": "STORAGE",
+     "to": "(any)",
+     "policies": [
+      "12",
+      "40"
+     ],
+     "all_service": false,
+     "bytes_num": 0,
+     "forward": true,
+     "router": false
+    },
+    {
+     "from": "SRV",
+     "to": "DMZ",
+     "policies": [
+      "13"
+     ],
+     "all_service": false,
+     "bytes_num": 0,
+     "forward": true,
+     "router": false
+    },
+    {
+     "from": "SRV",
+     "to": "WAN",
+     "policies": [
+      "14",
+      "15",
+      "16",
+      "17",
+      "18"
+     ],
+     "all_service": true,
+     "bytes_num": 0,
+     "forward": true,
+     "router": false
+    },
+    {
+     "from": "DMZ",
+     "to": "SRV",
+     "policies": [
+      "20"
+     ],
+     "all_service": false,
+     "bytes_num": 0,
+     "forward": true,
+     "router": false
+    },
+    {
+     "from": "DMZ",
+     "to": "WAN",
+     "policies": [
+      "22",
+      "23"
+     ],
+     "all_service": false,
+     "bytes_num": 0,
+     "forward": true,
+     "router": false
+    },
+    {
+     "from": "CLIENT",
+     "to": "DMZ",
+     "policies": [
+      "25",
+      "27",
+      "33"
+     ],
+     "all_service": false,
+     "bytes_num": 0,
+     "forward": true,
+     "router": false
+    },
+    {
+     "from": "CLIENT",
+     "to": "SRV",
+     "policies": [
+      "26",
+      "28",
+      "30",
+      "31",
+      "32"
+     ],
+     "all_service": false,
+     "bytes_num": 0,
+     "forward": true,
+     "router": false
+    },
+    {
+     "from": "CLIENT",
+     "to": "CRYPTO",
+     "policies": [
+      "29"
+     ],
+     "all_service": false,
+     "bytes_num": 0,
+     "forward": true,
+     "router": false
+    },
+    {
+     "from": "CLIENT",
+     "to": "WAN",
+     "policies": [
+      "35"
+     ],
+     "all_service": true,
+     "bytes_num": 0,
+     "forward": true,
+     "router": false
+    },
+    {
+     "from": "PENTEST",
+     "to": "WAN",
+     "policies": [
+      "37"
+     ],
+     "all_service": true,
+     "bytes_num": 0,
+     "forward": true,
+     "router": false
+    },
+    {
+     "from": "STORAGE",
+     "to": "WAN",
+     "policies": [
+      "39"
+     ],
+     "all_service": true,
+     "bytes_num": 0,
+     "forward": true,
+     "router": false
+    },
+    {
+     "from": "VPN",
+     "to": "SRV",
+     "policies": [
+      "41",
+      "42"
+     ],
+     "all_service": true,
+     "bytes_num": 0,
+     "forward": true,
+     "router": false
+    },
+    {
+     "from": "VPN",
+     "to": "DMZ",
+     "policies": [
+      "43"
+     ],
+     "all_service": true,
+     "bytes_num": 0,
+     "forward": true,
+     "router": false
+    },
+    {
+     "from": "VPN",
+     "to": "WAN",
+     "policies": [
+      "44"
+     ],
+     "all_service": false,
+     "bytes_num": 0,
+     "forward": true,
+     "router": false
+    }
+   ],
+   "addresses": {
+    "127.0.0.1": {
+     "name": "127.0.0.1",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "127.0.0.1/32 (host)"
+     ],
+     "comment": "",
+     "used_in": [
+      "2"
+     ],
+     "zones": [
+      "router"
+     ]
+    },
+    "List_Storage": {
+     "name": "List_Storage",
+     "kind": "group",
+     "type": "group",
+     "comment": "address-list",
+     "members": [
+      "List_Storage/10.0.30.50",
+      "List_Storage/10.0.30.51"
+     ],
+     "resolved": [
+      "List_Storage/10.0.30.50: 10.0.30.50/32 (host)",
+      "List_Storage/10.0.30.51: 10.0.30.51/32 (host)"
+     ],
+     "used_in": [
+      "20",
+      "22",
+      "33"
+     ],
+     "zones": [
+      "DMZ"
+     ]
+    },
+    "List_Storage/10.0.30.50": {
+     "name": "List_Storage/10.0.30.50",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.0.30.50/32 (host)"
+     ],
+     "comment": "nas01.internal",
+     "used_in": [],
+     "zones": []
+    },
+    "List_Storage/10.0.30.51": {
+     "name": "List_Storage/10.0.30.51",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.0.30.51/32 (host)"
+     ],
+     "comment": "nas02.internal",
+     "used_in": [],
+     "zones": []
+    },
+    "Pool_Client_10.0.20.0/24": {
+     "name": "Pool_Client_10.0.20.0/24",
+     "kind": "ippool",
+     "type": "ippool",
+     "values": [
+      "10.0.20.10-10.0.20.254"
+     ],
+     "comment": "",
+     "used_in": [],
+     "zones": []
+    },
+    "Pool_Crypto_10.99.50.0/29": {
+     "name": "Pool_Crypto_10.99.50.0/29",
+     "kind": "ippool",
+     "type": "ippool",
+     "values": [
+      "10.99.50.3-10.99.50.6"
+     ],
+     "comment": "",
+     "used_in": [],
+     "zones": []
+    },
+    "Pool_DMZ_10.0.30.0/24": {
+     "name": "Pool_DMZ_10.0.30.0/24",
+     "kind": "ippool",
+     "type": "ippool",
+     "values": [
+      "10.0.30.10-10.0.30.254"
+     ],
+     "comment": "",
+     "used_in": [],
+     "zones": []
+    },
+    "Pool_Pentest_10.0.40.0/24": {
+     "name": "Pool_Pentest_10.0.40.0/24",
+     "kind": "ippool",
+     "type": "ippool",
+     "values": [
+      "10.0.40.10-10.0.40.254"
+     ],
+     "comment": "",
+     "used_in": [],
+     "zones": []
+    },
+    "Pool_RevProxy_172.16.10.0/24": {
+     "name": "Pool_RevProxy_172.16.10.0/24",
+     "kind": "ippool",
+     "type": "ippool",
+     "values": [
+      "172.16.10.10-172.16.10.254"
+     ],
+     "comment": "",
+     "used_in": [],
+     "zones": []
+    },
+    "Pool_Services_10.0.50.0/24": {
+     "name": "Pool_Services_10.0.50.0/24",
+     "kind": "ippool",
+     "type": "ippool",
+     "values": [
+      "10.0.50.10-10.0.50.254"
+     ],
+     "comment": "",
+     "used_in": [],
+     "zones": []
+    },
+    "Pool_Srv_10.0.10.0/24": {
+     "name": "Pool_Srv_10.0.10.0/24",
+     "kind": "ippool",
+     "type": "ippool",
+     "values": [
+      "10.0.10.10-10.0.10.254"
+     ],
+     "comment": "",
+     "used_in": [],
+     "zones": []
+    },
+    "Pool_Storage_10.0.60.0/24": {
+     "name": "Pool_Storage_10.0.60.0/24",
+     "kind": "ippool",
+     "type": "ippool",
+     "values": [
+      "10.0.60.10-10.0.60.254"
+     ],
+     "comment": "",
+     "used_in": [],
+     "zones": []
+    },
+    "RFC1918": {
+     "name": "RFC1918",
+     "kind": "group",
+     "type": "group",
+     "comment": "address-list",
+     "members": [
+      "RFC1918/10.0.0.0/8",
+      "RFC1918/172.16.0.0/12",
+      "RFC1918/192.168.0.0/16"
+     ],
+     "resolved": [
+      "RFC1918/10.0.0.0/8: 10.0.0.0/8",
+      "RFC1918/172.16.0.0/12: 172.16.0.0/12",
+      "RFC1918/192.168.0.0/16: 192.168.0.0/16"
+     ],
+     "used_in": [],
+     "zones": []
+    },
+    "RFC1918/10.0.0.0/8": {
+     "name": "RFC1918/10.0.0.0/8",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.0.0.0/8"
+     ],
+     "comment": "RFC1918-A",
+     "used_in": [],
+     "zones": []
+    },
+    "RFC1918/172.16.0.0/12": {
+     "name": "RFC1918/172.16.0.0/12",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "172.16.0.0/12"
+     ],
+     "comment": "RFC1918-B",
+     "used_in": [],
+     "zones": []
+    },
+    "RFC1918/192.168.0.0/16": {
+     "name": "RFC1918/192.168.0.0/16",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "192.168.0.0/16"
+     ],
+     "comment": "RFC1918-C",
+     "used_in": [],
+     "zones": []
+    },
+    "all": {
+     "name": "all",
+     "kind": "builtin",
+     "type": "any",
+     "values": [
+      "0.0.0.0/0 (any)"
+     ],
+     "used_in": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "14",
+      "15",
+      "16",
+      "17",
+      "19",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "26",
+      "27",
+      "28",
+      "29",
+      "30",
+      "31",
+      "32",
+      "33",
+      "34",
+      "35",
+      "36",
+      "37",
+      "38",
+      "39",
+      "40",
+      "41",
+      "42",
+      "43",
+      "44",
+      "45",
+      "46",
+      "47",
+      "48"
+     ],
+     "zones": []
+    },
+    "backup.internal": {
+     "name": "backup.internal",
+     "kind": "group",
+     "type": "group",
+     "comment": "address-list",
+     "members": [
+      "backup.internal/10.0.10.53"
+     ],
+     "resolved": [
+      "backup.internal/10.0.10.53: 10.0.10.53/32 (host)"
+     ],
+     "used_in": [
+      "13"
+     ],
+     "zones": [
+      "SRV"
+     ]
+    },
+    "backup.internal/10.0.10.53": {
+     "name": "backup.internal/10.0.10.53",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.0.10.53/32 (host)"
+     ],
+     "comment": "Backup Server",
+     "used_in": [],
+     "zones": []
+    },
+    "bridge-subnet": {
+     "name": "bridge-subnet",
+     "kind": "address",
+     "type": "interface-subnet",
+     "values": [
+      "192.168.88.0/24 (subnet of interface bridge)"
+     ],
+     "comment": "defconf",
+     "interface": "bridge",
+     "used_in": [],
+     "zones": []
+    },
+    "ca-tools": {
+     "name": "ca-tools",
+     "kind": "group",
+     "type": "group",
+     "comment": "address-list",
+     "members": [
+      "ca-tools/packages.ca-tools.example.com"
+     ],
+     "resolved": [
+      "ca-tools/packages.ca-tools.example.com: packages.ca-tools.example.com"
+     ],
+     "used_in": [
+      "16"
+     ],
+     "zones": [
+      "WAN"
+     ]
+    },
+    "ca-tools/packages.ca-tools.example.com": {
+     "name": "ca-tools/packages.ca-tools.example.com",
+     "kind": "address",
+     "type": "fqdn",
+     "values": [
+      "packages.ca-tools.example.com"
+     ],
+     "comment": "",
+     "used_in": [],
+     "zones": []
+    },
+    "chat.localdomain": {
+     "name": "chat.localdomain",
+     "kind": "group",
+     "type": "group",
+     "comment": "address-list",
+     "members": [
+      "chat.localdomain/10.0.10.55"
+     ],
+     "resolved": [
+      "chat.localdomain/10.0.10.55: 10.0.10.55/32 (host)"
+     ],
+     "used_in": [],
+     "zones": []
+    },
+    "chat.localdomain/10.0.10.55": {
+     "name": "chat.localdomain/10.0.10.55",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.0.10.55/32 (host)"
+     ],
+     "comment": "Chat Server",
+     "used_in": [],
+     "zones": []
+    },
+    "ci.internal": {
+     "name": "ci.internal",
+     "kind": "group",
+     "type": "group",
+     "comment": "address-list",
+     "members": [
+      "ci.internal/10.0.30.52"
+     ],
+     "resolved": [
+      "ci.internal/10.0.30.52: 10.0.30.52/32 (host)"
+     ],
+     "used_in": [
+      "23"
+     ],
+     "zones": [
+      "DMZ"
+     ]
+    },
+    "ci.internal/10.0.30.52": {
+     "name": "ci.internal/10.0.30.52",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.0.30.52/32 (host)"
+     ],
+     "comment": "",
+     "used_in": [],
+     "zones": []
+    },
+    "default-dhcp": {
+     "name": "default-dhcp",
+     "kind": "ippool",
+     "type": "ippool",
+     "values": [
+      "192.168.88.10-192.168.88.254"
+     ],
+     "comment": "",
+     "used_in": [],
+     "zones": []
+    },
+    "dns.internal": {
+     "name": "dns.internal",
+     "kind": "group",
+     "type": "group",
+     "comment": "address-list",
+     "members": [
+      "dns.internal/10.0.10.54"
+     ],
+     "resolved": [
+      "dns.internal/10.0.10.54: 10.0.10.54/32 (host)"
+     ],
+     "used_in": [],
+     "zones": []
+    },
+    "dns.internal/10.0.10.54": {
+     "name": "dns.internal/10.0.10.54",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.0.10.54/32 (host)"
+     ],
+     "comment": "DNS Server",
+     "used_in": [],
+     "zones": []
+    },
+    "docs.internal": {
+     "name": "docs.internal",
+     "kind": "group",
+     "type": "group",
+     "comment": "address-list",
+     "members": [
+      "docs.internal/10.0.10.52"
+     ],
+     "resolved": [
+      "docs.internal/10.0.10.52: 10.0.10.52/32 (host)"
+     ],
+     "used_in": [
+      "31"
+     ],
+     "zones": [
+      "SRV"
+     ]
+    },
+    "docs.internal/10.0.10.52": {
+     "name": "docs.internal/10.0.10.52",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.0.10.52/32 (host)"
+     ],
+     "comment": "Document Management Server",
+     "used_in": [],
+     "zones": []
+    },
+    "hypervisor.internal": {
+     "name": "hypervisor.internal",
+     "kind": "group",
+     "type": "group",
+     "comment": "address-list",
+     "members": [
+      "hypervisor.internal/10.0.10.40"
+     ],
+     "resolved": [
+      "hypervisor.internal/10.0.10.40: 10.0.10.40/32 (host)"
+     ],
+     "used_in": [
+      "28"
+     ],
+     "zones": [
+      "SRV"
+     ]
+    },
+    "hypervisor.internal/10.0.10.40": {
+     "name": "hypervisor.internal/10.0.10.40",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.0.10.40/32 (host)"
+     ],
+     "comment": "Hypervisor",
+     "used_in": [],
+     "zones": []
+    },
+    "ipam.internal": {
+     "name": "ipam.internal",
+     "kind": "group",
+     "type": "group",
+     "comment": "address-list",
+     "members": [
+      "ipam.internal/ipam.internal"
+     ],
+     "resolved": [
+      "ipam.internal/ipam.internal: ipam.internal"
+     ],
+     "used_in": [
+      "18",
+      "32"
+     ],
+     "zones": [
+      "SRV"
+     ]
+    },
+    "ipam.internal/ipam.internal": {
+     "name": "ipam.internal/ipam.internal",
+     "kind": "address",
+     "type": "fqdn",
+     "values": [
+      "ipam.internal"
+     ],
+     "comment": "",
+     "used_in": [],
+     "zones": []
+    },
+    "ipam_internet": {
+     "name": "ipam_internet",
+     "kind": "group",
+     "type": "group",
+     "comment": "address-list",
+     "members": [
+      "ipam_internet/api.ipam.example.com"
+     ],
+     "resolved": [
+      "ipam_internet/api.ipam.example.com: api.ipam.example.com"
+     ],
+     "used_in": [
+      "18"
+     ],
+     "zones": [
+      "WAN"
+     ]
+    },
+    "ipam_internet/api.ipam.example.com": {
+     "name": "ipam_internet/api.ipam.example.com",
+     "kind": "address",
+     "type": "fqdn",
+     "values": [
+      "api.ipam.example.com"
+     ],
+     "comment": "",
+     "used_in": [],
+     "zones": []
+    },
+    "logserver.internal": {
+     "name": "logserver.internal",
+     "kind": "group",
+     "type": "group",
+     "comment": "address-list",
+     "members": [
+      "logserver.internal/10.0.10.53"
+     ],
+     "resolved": [
+      "logserver.internal/10.0.10.53: 10.0.10.53/32 (host)"
+     ],
+     "used_in": [
+      "20"
+     ],
+     "zones": [
+      "SRV"
+     ]
+    },
+    "logserver.internal/10.0.10.53": {
+     "name": "logserver.internal/10.0.10.53",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.0.10.53/32 (host)"
+     ],
+     "comment": "Syslog Server",
+     "used_in": [],
+     "zones": []
+    },
+    "nas01.internal": {
+     "name": "nas01.internal",
+     "kind": "group",
+     "type": "group",
+     "comment": "address-list",
+     "members": [
+      "nas01.internal/10.0.30.50"
+     ],
+     "resolved": [
+      "nas01.internal/10.0.30.50: 10.0.30.50/32 (host)"
+     ],
+     "used_in": [
+      "13"
+     ],
+     "zones": [
+      "DMZ"
+     ]
+    },
+    "nas01.internal/10.0.30.50": {
+     "name": "nas01.internal/10.0.30.50",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.0.30.50/32 (host)"
+     ],
+     "comment": "NAS 01",
+     "used_in": [],
+     "zones": []
+    },
+    "nas02.internal": {
+     "name": "nas02.internal",
+     "kind": "group",
+     "type": "group",
+     "comment": "address-list",
+     "members": [
+      "nas02.internal/10.0.30.51"
+     ],
+     "resolved": [
+      "nas02.internal/10.0.30.51: 10.0.30.51/32 (host)"
+     ],
+     "used_in": [],
+     "zones": []
+    },
+    "nas02.internal/10.0.30.51": {
+     "name": "nas02.internal/10.0.30.51",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.0.30.51/32 (host)"
+     ],
+     "comment": "NAS 02",
+     "used_in": [],
+     "zones": []
+    },
+    "notes.localdomain": {
+     "name": "notes.localdomain",
+     "kind": "group",
+     "type": "group",
+     "comment": "address-list",
+     "members": [
+      "notes.localdomain/10.0.30.50"
+     ],
+     "resolved": [
+      "notes.localdomain/10.0.30.50: 10.0.30.50/32 (host)"
+     ],
+     "used_in": [],
+     "zones": []
+    },
+    "notes.localdomain/10.0.30.50": {
+     "name": "notes.localdomain/10.0.30.50",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.0.30.50/32 (host)"
+     ],
+     "comment": "Notes Server",
+     "used_in": [],
+     "zones": []
+    },
+    "os-updates": {
+     "name": "os-updates",
+     "kind": "group",
+     "type": "group",
+     "comment": "address-list",
+     "members": [
+      "os-updates/archive.example.org",
+      "os-updates/security.example.org"
+     ],
+     "resolved": [
+      "os-updates/archive.example.org: archive.example.org",
+      "os-updates/security.example.org: security.example.org"
+     ],
+     "used_in": [
+      "14"
+     ],
+     "zones": [
+      "WAN"
+     ]
+    },
+    "os-updates/archive.example.org": {
+     "name": "os-updates/archive.example.org",
+     "kind": "address",
+     "type": "fqdn",
+     "values": [
+      "archive.example.org"
+     ],
+     "comment": "",
+     "used_in": [],
+     "zones": []
+    },
+    "os-updates/security.example.org": {
+     "name": "os-updates/security.example.org",
+     "kind": "address",
+     "type": "fqdn",
+     "values": [
+      "security.example.org"
+     ],
+     "comment": "",
+     "used_in": [],
+     "zones": []
+    },
+    "pip": {
+     "name": "pip",
+     "kind": "group",
+     "type": "group",
+     "comment": "address-list",
+     "members": [
+      "pip/packages.example-python.org",
+      "pip/files.example-python.org"
+     ],
+     "resolved": [
+      "pip/packages.example-python.org: packages.example-python.org",
+      "pip/files.example-python.org: files.example-python.org"
+     ],
+     "used_in": [
+      "17"
+     ],
+     "zones": [
+      "WAN"
+     ]
+    },
+    "pip/files.example-python.org": {
+     "name": "pip/files.example-python.org",
+     "kind": "address",
+     "type": "fqdn",
+     "values": [
+      "files.example-python.org"
+     ],
+     "comment": "",
+     "used_in": [],
+     "zones": []
+    },
+    "pip/packages.example-python.org": {
+     "name": "pip/packages.example-python.org",
+     "kind": "address",
+     "type": "fqdn",
+     "values": [
+      "packages.example-python.org"
+     ],
+     "comment": "",
+     "used_in": [],
+     "zones": []
+    },
+    "pki.internal": {
+     "name": "pki.internal",
+     "kind": "group",
+     "type": "group",
+     "comment": "address-list",
+     "members": [
+      "pki.internal/10.0.10.50"
+     ],
+     "resolved": [
+      "pki.internal/10.0.10.50: 10.0.10.50/32 (host)"
+     ],
+     "used_in": [
+      "30"
+     ],
+     "zones": [
+      "SRV"
+     ]
+    },
+    "pki.internal/10.0.10.50": {
+     "name": "pki.internal/10.0.10.50",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.0.10.50/32 (host)"
+     ],
+     "comment": "PKI Server",
+     "used_in": [],
+     "zones": []
+    },
+    "registry": {
+     "name": "registry",
+     "kind": "group",
+     "type": "group",
+     "comment": "address-list",
+     "members": [
+      "registry/registry-1.example.com",
+      "registry/auth.example.com",
+      "registry/production.example-cdn.com",
+      "registry/packages.example.com"
+     ],
+     "resolved": [
+      "registry/registry-1.example.com: registry-1.example.com",
+      "registry/auth.example.com: auth.example.com",
+      "registry/production.example-cdn.com: production.example-cdn.com",
+      "registry/packages.example.com: packages.example.com"
+     ],
+     "used_in": [
+      "15"
+     ],
+     "zones": [
+      "WAN"
+     ]
+    },
+    "registry/auth.example.com": {
+     "name": "registry/auth.example.com",
+     "kind": "address",
+     "type": "fqdn",
+     "values": [
+      "auth.example.com"
+     ],
+     "comment": "",
+     "used_in": [],
+     "zones": []
+    },
+    "registry/packages.example.com": {
+     "name": "registry/packages.example.com",
+     "kind": "address",
+     "type": "fqdn",
+     "values": [
+      "packages.example.com"
+     ],
+     "comment": "",
+     "used_in": [],
+     "zones": []
+    },
+    "registry/production.example-cdn.com": {
+     "name": "registry/production.example-cdn.com",
+     "kind": "address",
+     "type": "fqdn",
+     "values": [
+      "production.example-cdn.com"
+     ],
+     "comment": "",
+     "used_in": [],
+     "zones": []
+    },
+    "registry/registry-1.example.com": {
+     "name": "registry/registry-1.example.com",
+     "kind": "address",
+     "type": "fqdn",
+     "values": [
+      "registry-1.example.com"
+     ],
+     "comment": "",
+     "used_in": [],
+     "zones": []
+    },
+    "solar.internal": {
+     "name": "solar.internal",
+     "kind": "group",
+     "type": "group",
+     "comment": "address-list",
+     "members": [
+      "solar.internal/10.0.20.50"
+     ],
+     "resolved": [
+      "solar.internal/10.0.20.50: 10.0.20.50/32 (host)"
+     ],
+     "used_in": [],
+     "zones": []
+    },
+    "solar.internal/10.0.20.50": {
+     "name": "solar.internal/10.0.20.50",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.0.20.50/32 (host)"
+     ],
+     "comment": "Solar",
+     "used_in": [],
+     "zones": []
+    },
+    "vlan10-subnet": {
+     "name": "vlan10-subnet",
+     "kind": "address",
+     "type": "interface-subnet",
+     "values": [
+      "10.0.10.0/24 (subnet of interface vlan10)"
+     ],
+     "comment": "Srv - Gateway",
+     "interface": "vlan10",
+     "used_in": [],
+     "zones": []
+    },
+    "vlan20-subnet": {
+     "name": "vlan20-subnet",
+     "kind": "address",
+     "type": "interface-subnet",
+     "values": [
+      "10.0.20.0/24 (subnet of interface vlan20)"
+     ],
+     "comment": "Client - Gateway",
+     "interface": "vlan20",
+     "used_in": [],
+     "zones": []
+    },
+    "vlan30-subnet": {
+     "name": "vlan30-subnet",
+     "kind": "address",
+     "type": "interface-subnet",
+     "values": [
+      "10.0.30.0/24 (subnet of interface vlan30)"
+     ],
+     "comment": "DMZ - Gateway",
+     "interface": "vlan30",
+     "used_in": [],
+     "zones": []
+    },
+    "vlan40-subnet": {
+     "name": "vlan40-subnet",
+     "kind": "address",
+     "type": "interface-subnet",
+     "values": [
+      "10.0.40.0/24 (subnet of interface vlan40)"
+     ],
+     "comment": "Pentest - Gateway",
+     "interface": "vlan40",
+     "used_in": [],
+     "zones": []
+    },
+    "vlan50-subnet": {
+     "name": "vlan50-subnet",
+     "kind": "address",
+     "type": "interface-subnet",
+     "values": [
+      "10.0.50.0/24 (subnet of interface vlan50)"
+     ],
+     "comment": "Services - Gateway",
+     "interface": "vlan50",
+     "used_in": [],
+     "zones": []
+    },
+    "vlan60-subnet": {
+     "name": "vlan60-subnet",
+     "kind": "address",
+     "type": "interface-subnet",
+     "values": [
+      "10.0.60.0/24 (subnet of interface vlan60)"
+     ],
+     "comment": "Storage - Gateway",
+     "interface": "vlan60",
+     "used_in": [],
+     "zones": []
+    },
+    "vlan99-subnet": {
+     "name": "vlan99-subnet",
+     "kind": "address",
+     "type": "interface-subnet",
+     "values": [
+      "10.99.50.0/29 (subnet of interface vlan99)"
+     ],
+     "comment": "Crypto - Gateway",
+     "interface": "vlan99",
+     "used_in": [],
+     "zones": []
+    },
+    "wireguard-client-subnet": {
+     "name": "wireguard-client-subnet",
+     "kind": "address",
+     "type": "interface-subnet",
+     "values": [
+      "10.0.200.0/24 (subnet of interface wireguard-client)"
+     ],
+     "comment": "Wireguard Network",
+     "interface": "wireguard-client",
+     "used_in": [],
+     "zones": []
+    }
+   },
+   "services": {
+    "ALL": {
+     "name": "ALL",
+     "kind": "service",
+     "values": [
+      "Any protocol / any port"
+     ],
+     "category": "",
+     "used_in": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "7",
+      "11",
+      "16",
+      "17",
+      "18",
+      "19",
+      "24",
+      "34",
+      "35",
+      "36",
+      "37",
+      "38",
+      "39",
+      "40",
+      "42",
+      "43",
+      "45",
+      "46",
+      "47",
+      "48"
+     ]
+    },
+    "ICMP": {
+     "name": "ICMP",
+     "kind": "service",
+     "values": [
+      "ICMP type 0-255"
+     ],
+     "category": "",
+     "used_in": [
+      "8",
+      "12"
+     ]
+    },
+    "TCP": {
+     "name": "TCP",
+     "kind": "service",
+     "values": [
+      "TCP 0-65535"
+     ],
+     "category": "",
+     "used_in": [
+      "14",
+      "15",
+      "22",
+      "23",
+      "32",
+      "44"
+     ]
+    },
+    "TCP 2049": {
+     "name": "TCP 2049",
+     "kind": "service",
+     "values": [
+      "TCP 2049"
+     ],
+     "category": "",
+     "used_in": [
+      "13"
+     ]
+    },
+    "TCP 22": {
+     "name": "TCP 22",
+     "kind": "service",
+     "values": [
+      "TCP 22"
+     ],
+     "category": "",
+     "used_in": [
+      "26",
+      "27",
+      "29",
+      "41"
+     ]
+    },
+    "TCP 222,444": {
+     "name": "TCP 222,444",
+     "kind": "service",
+     "values": [
+      "TCP 222, 444"
+     ],
+     "category": "",
+     "used_in": [
+      "10"
+     ]
+    },
+    "TCP 443": {
+     "name": "TCP 443",
+     "kind": "service",
+     "values": [
+      "TCP 443"
+     ],
+     "category": "",
+     "used_in": [
+      "31"
+     ]
+    },
+    "TCP 5011,6002": {
+     "name": "TCP 5011,6002",
+     "kind": "service",
+     "values": [
+      "TCP 5011, 6002"
+     ],
+     "category": "",
+     "used_in": [
+      "33"
+     ]
+    },
+    "TCP 5011,6002,6690,8001": {
+     "name": "TCP 5011,6002,6690,8001",
+     "kind": "service",
+     "values": [
+      "TCP 5011, 6002, 6690, 8001"
+     ],
+     "category": "",
+     "used_in": [
+      "25"
+     ]
+    },
+    "TCP 80,443": {
+     "name": "TCP 80,443",
+     "kind": "service",
+     "values": [
+      "TCP 80, 443"
+     ],
+     "category": "",
+     "used_in": [
+      "5"
+     ]
+    },
+    "TCP 80,443,9000": {
+     "name": "TCP 80,443,9000",
+     "kind": "service",
+     "values": [
+      "TCP 80, 443, 9000"
+     ],
+     "category": "",
+     "used_in": [
+      "30"
+     ]
+    },
+    "TCP 8006,8007": {
+     "name": "TCP 8006,8007",
+     "kind": "service",
+     "values": [
+      "TCP 8006, 8007"
+     ],
+     "category": "",
+     "used_in": [
+      "28"
+     ]
+    },
+    "UDP 5140": {
+     "name": "UDP 5140",
+     "kind": "service",
+     "values": [
+      "UDP 5140"
+     ],
+     "category": "",
+     "used_in": [
+      "20"
+     ]
+    },
+    "UDP 51820": {
+     "name": "UDP 51820",
+     "kind": "service",
+     "values": [
+      "UDP 51820"
+     ],
+     "category": "",
+     "used_in": [
+      "6"
+     ]
+    },
+    "UDP 53,67,68,123": {
+     "name": "UDP 53,67,68,123",
+     "kind": "service",
+     "values": [
+      "UDP 53, 67, 68, 123"
+     ],
+     "category": "",
+     "used_in": [
+      "9"
+     ]
+    },
+    "UDP 67": {
+     "name": "UDP 67",
+     "kind": "service",
+     "values": [
+      "UDP 67"
+     ],
+     "category": "",
+     "used_in": [
+      "21"
+     ]
+    }
+   },
+   "vpn": {
+    "ipsec": [],
+    "ssl": {
+     "settings": {
+      "profiles": [],
+      "vpn-users": 0
+     },
+     "auth_rules": [],
+     "portals": []
+    },
+    "wireguard": [
+     {
+      "name": "wireguard-client",
+      "settings": {
+       "comment": "Wireguard for Clients",
+       "listen-port": "51820",
+       "mtu": "1420",
+       "name": "wireguard-client"
+      },
+      "peers": [
+       {
+        "name": "mobile01",
+        "settings": {
+         "!client-listen-port": "",
+         "allowed-address": "10.0.200.5/32",
+         "client-address": "10.0.200.5/32",
+         "client-dns": "10.0.200.1",
+         "client-endpoint": "vpn.example.com",
+         "endpoint-address": "10.0.200.1",
+         "endpoint-port": "51820",
+         "interface": "wireguard-client",
+         "name": "mobile01",
+         "public-key": "TW9ja1dnUHViS2V5MDAwMU1vY2tXZ1B1YktleTAwMDE="
+        }
+       },
+       {
+        "name": "server01",
+        "settings": {
+         "!client-listen-port": "",
+         "allowed-address": "10.0.200.4/32",
+         "client-address": "10.0.200.4/32",
+         "client-dns": "10.0.200.1",
+         "client-endpoint": "vpn.example.com",
+         "endpoint-address": "10.0.200.1",
+         "endpoint-port": "51820",
+         "interface": "wireguard-client",
+         "name": "server01",
+         "public-key": "TW9ja1dnUHViS2V5MDAwMk1vY2tXZ1B1YktleTAwMDI="
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "id": "router"
+  }
+ ],
+ "links": [],
+ "paths": [],
+ "one_sided": []
+}

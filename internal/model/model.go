@@ -156,6 +156,16 @@ type VPN struct {
 	IPsec          []IPsec         `json:"ipsec"`
 	SSL            SSL             `json:"ssl"`
 	IPsecProposals []NamedSettings `json:"ipsec_proposals,omitempty"` // mikrotik only
+	// Dialup lists client-to-site (remote access) IPsec: FortiGate dynamic /
+	// mode-cfg phase1-interfaces, MikroTik mode-configs with their identities.
+	// Display-only: like the rest of vpn.*, dialup does not join LinkSites.
+	Dialup []IPsec `json:"dialup,omitempty"`
+	// IPsecModeCfg lists FortiGate `config vpn ipsec mode-cfg` address pools.
+	IPsecModeCfg []NamedSettings `json:"ipsec_modecfg,omitempty"` // fortigate only
+	// Wireguard lists MikroTik `/interface wireguard` interfaces + peers.
+	// Display-only: WireGuard tunnels do not join LinkSites (only IPsec phase 2
+	// selectors are matched cross-site).
+	Wireguard []Wireguard `json:"wireguard,omitempty"`
 }
 
 type NamedSettings struct {
@@ -169,6 +179,22 @@ type IPsec struct {
 	Phase2   []NamedSettings `json:"phase2"`
 	Local    []Selector      `json:"local,omitempty"`  // fortigate only (phase 2 selector names)
 	Remote   []Selector      `json:"remote,omitempty"` // fortigate only
+	// Identities are MikroTik dialup clients (`/ip ipsec identity` entries
+	// referencing a mode-config). Secret values are redacted by the parser.
+	Identities []NamedSettings `json:"identities,omitempty"`
+}
+
+// Wireguard is one `/interface wireguard` interface with its peers.
+// private-key / preshared-key values are redacted by the parser.
+type Wireguard struct {
+	Name     string          `json:"name"`
+	Settings map[string]any  `json:"settings"`
+	Peers    []WireguardPeer `json:"peers"`
+}
+
+type WireguardPeer struct {
+	Name     string         `json:"name"` // comment, else public-key
+	Settings map[string]any `json:"settings"`
 }
 
 type SSL struct {
