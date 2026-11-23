@@ -22,4 +22,8 @@ steps:
   build:
     image: gcr.io/kaniko-project/executor:v1.23.2-debug   # debug variant has a shell
     commands:
-      - /kaniko/executor --dockerfile=Dockerfile --context=dir://${CI_WORKSPACE} --destination=rampart:ci-${CI_COMMIT_SHA} --no-push
+      # Woodpecker mounts the cloned repo into the step container. Locate it
+      # (CI_WORKSPACE if the server sets it, else the default /workspace, else
+      # search for go.mod) — an empty context is what made kaniko fail with
+      # "lstat go.mod: no such file or directory".
+      - 'CTX="${CI_WORKSPACE:-/workspace}"; [ -f "$CTX/go.mod" ] || CTX="$(dirname "$(find / -maxdepth 4 -name go.mod 2>/dev/null | head -1)")"; echo "kaniko context: $CTX"; /kaniko/executor --dockerfile=Dockerfile --context=dir://"$CTX" --destination=rampart:ci-${CI_COMMIT_SHA} --no-push'
