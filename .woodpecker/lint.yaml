@@ -5,6 +5,7 @@
 #
 # To enable: activate this repo in the Woodpecker app (ci.disroot.org) — it
 # registers the Forgejo webhook automatically.
+name: lint   # <- this name is what Forgejo shows / requires as a status check
 when:
   - event: push
   - event: pull_request

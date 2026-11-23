@@ -40,9 +40,9 @@ go run ./cmd/fwreview parse -s HQ samples/mt_hq.rsc -s BR samples/mt_branch.rsc 
 ```
 
 CI: Woodpecker pipelines in `.woodpecker/` (lint.yaml = gofmt/vet/build/test + `node --check`,
-docker-build.yaml = image build via Docker-in-Docker). Enable the repo once in the Woodpecker
-app on git.disroot.org; the docker-build pipeline needs a privileged agent. Keep `gofmt -l .`
-empty — it is enforced in CI.
+docker-build.yaml = image build via kaniko, no privileged mode needed). Enable the repo once in
+the Woodpecker app on git.disroot.org; in Forgejo protect branches by requiring the status
+checks `lint` and `docker-build`. Keep `gofmt -l .` empty — it is enforced in CI.
 
 Golden fixtures (`testdata/golden/*.json`, captured from the Python app) are the frozen
 reference — re-baseline only deliberately via the Go CLI, see `testdata/golden/README.md`.

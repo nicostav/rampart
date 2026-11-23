@@ -1,31 +1,25 @@
 # Image-build pipeline — proves the Dockerfile still builds (it runs
-# `go test ./...` at image build time, so this re-runs the Go tests inside
-# the image build as well). Builds in Docker-in-Docker, so it needs a
-# Woodpecker agent with privileged mode enabled.
+# `go test ./...` at image build time, so the Go tests re-run inside the
+# image build too).
 #
-# This only BUILDS the image to verify it. Deployment stays as-is:
-# `docker compose up -d` on the server builds from this checkout's context.
-# To also publish images (e.g. on git tags) to the Forgejo registry
-# (git.disroot.org/nicostav/rampart), add `repo:` + registry secrets here.
+# Uses kaniko instead of a privileged Docker-in-Docker service: kaniko builds
+# from the Dockerfile directly and does NOT need privileged mode, so this
+# pipeline works on untrusted repos and agents that disallow privileged
+# containers (the dind variant failed with "Insufficient trust level to use
+# privileged mode"). Build-only: --no-push, nothing is published.
+#
+# Deployment stays as-is: `docker compose up -d` on the server builds from the
+# checkout. To publish images on tags instead, add --destination with your
+# registry + registry secrets (requires the repo to be marked trusted).
+name: docker-build   # <- this name is what Forgejo shows / requires as a status check
 when:
   - event: push
   - event: pull_request
 
 platform: linux/amd64
 
-services:
-  docker:
-    image: docker:29-dind
-    privileged: true
-    environment:
-      DOCKER_TLS_CERTDIR: ""    # plain TCP, no TLS certs needed inside CI
-    commands: ["--host=tcp://0.0.0.0:2375"]
-
 steps:
   build:
-    image: docker:29-cli
-    environment:
-      DOCKER_HOST: tcp://docker:2375
+    image: gcr.io/kaniko-project/executor:v1.23.2-debug   # debug variant has a shell
     commands:
-      - docker version
-      - docker build -t "rampart:ci-${CI_COMMIT_SHA}" .
+      - /kaniko/executor --dockerfile=Dockerfile --context=dir://${CI_WORKSPACE} --destination=rampart:ci-${CI_COMMIT_SHA} --no-push

@@ -78,12 +78,13 @@ Woodpecker app (ci.disroot.org); it registers the Forgejo webhook automatically.
 - `lint.yaml` — `gofmt -l .` (must be empty), `go vet ./...`, `go build ./...`,
   `go test ./...` (golden tests included) in `golang:1.27-alpine`, plus
   `node --check` on the vanilla JS in `node:22-alpine`.
-- `docker-build.yaml` — builds the Docker image in Docker-in-Docker to prove the
-  Dockerfile (which runs `go test ./...` at image build time) still works; needs a
-  Woodpecker agent with privileged mode enabled. It only builds — deployment is
-  unchanged: `docker compose up -d` on the server builds from the checkout. To publish
-  images to the Forgejo registry on tags instead, add `repo: git.disroot.org/nicostav/rampart`
-  plus registry secrets to that pipeline.
+- `docker-build.yaml` — builds the Docker image with **kaniko** (no privileged
+  Docker-in-Docker service needed, so it works on untrusted repos) to prove the
+  Dockerfile (which runs `go test ./...` at image build time) still works. It only
+  builds (`--no-push`) — deployment is unchanged: `docker compose up -d` on the server
+  builds from the checkout. To publish images to the Forgejo registry on tags instead,
+  push to `git.disroot.org/nicostav/rampart` with registry secrets (that variant needs
+  the repo marked trusted in Woodpecker).
 
 ## What you get
 
