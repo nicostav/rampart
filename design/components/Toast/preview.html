@@ -1,0 +1,15 @@
+<!-- @dsCard group="Feedback" height=120 subtitle="Elev-3 surface, status-coloured left edge" -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Toast — preview</title>
+<style>body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-display);padding:20px 24px}#root{display:flex;flex-direction:column;gap:12px;align-items:flex-start}</style></head>
+<body>
+<div id="root"></div>
+<script>
+var N = window.NorthgridDesignSystem_b9d65c, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(h(React.Fragment, null,
+  h(N.Toast, { tone: 'success' }, 'Deployment live at nodath.app'),
+  h(N.Toast, { tone: 'error' }, 'Build failed — see logs')));
+</script>
+</body>
+</html>

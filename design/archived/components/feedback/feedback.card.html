@@ -1,0 +1,13 @@
+<!-- @dsCard group="Components" viewport="700x220" name="Toast / Tooltip / Dialog" subtitle="Feedback surfaces" -->
+<html><head><link rel="stylesheet" href="../../styles.css"><script src="https://unpkg.com/react@18.3.1/umd/react.development.js"></script><script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js"></script><script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js"></script><script src="../../_ds_bundle.js"></script>
+<style>body{margin:0;background:var(--bg);padding:20px 24px;font-family:var(--font-display)}#r{display:flex;flex-direction:column;gap:16px;align-items:flex-start}</style></head>
+<body><div id="r"></div>
+<script type="text/babel">
+const { Toast, Tooltip, Dialog, Button } = window.NorthgridDesignSystem_b9d65c;
+ReactDOM.render(<>
+<Toast tone="success">Deployment live at nodath.app</Toast>
+<Toast tone="error">Build failed — see logs</Toast>
+<Tooltip label="Copy to clipboard"><Button variant="ghost">Copy</Button></Tooltip>
+<Dialog open title="Delete project?"><p style={{color:'var(--text-light)',fontSize:14,margin:'0 0 16px'}}>This can't be undone.</p><Button variant="primary">Confirm</Button></Dialog>
+</>, document.getElementById('r'));
+</script></body></html>

@@ -1,0 +1,55 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nodath Design System</title>
+<style>
+  html, body { margin:0; height:100%; }
+  body { background:var(--bg); color:var(--text-strong); font-family:var(--font-display); overflow:hidden; }
+  .cover { position:relative; width:960px; height:288px; overflow:hidden; }
+  .band { position:absolute; top:0; left:0; width:960px; height:112px; }
+  .band svg { display:block; width:960px; height:112px; }
+  .brand { fill:var(--brand); }
+  .teal { fill:var(--logo-teal); }
+  .ever { fill:var(--logo-evergreen); }
+  .tint { fill:var(--text-light); }
+  .blk { rx:var(--radius-lg); }
+  .chip { rx:var(--radius-sm); }
+  /* pill: 64 tall, rx = half the short side = space-5 */
+  .pill { rx:var(--space-5); }
+  /* dot: space-1 square, rx = half its side, read as a dot */
+  .dot { fill:var(--brand); rx:calc(var(--space-1) / 2); }
+  .words { position:absolute; left:var(--space-6); right:var(--space-6); bottom:var(--space-6); }
+  .name { margin:0; font-size:64px; line-height:.95; font-weight:700; letter-spacing:-.02em; color:var(--text-strong); white-space:nowrap; }
+  .tag { margin:var(--space-2) 0 0 2px; font-size:14px; line-height:20px; color:var(--text-light); max-width:440px; }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="band" aria-hidden="true">
+<svg viewBox="0 0 960 112" width="960" height="112">
+<!--
+  blocks      brand pill 288×64 (the CTA shape) · logo-teal slab 384×128 bled off the top · logo-evergreen 224×96 bled off top and right · text-light chip 48×16 for relief — ≈28% of 960×288
+  arrangement top-band skeleton (the name is too wide for its 440px zone even at 64px): one strip of unequal blocks, pill left, slab centre, evergreen bleeding right
+  pattern     dot grid, from "precise, technical, mono, a 4px grid" — the README's 8px scale, mono labels and hairline-only depth: space-1 dots at a space-5 pitch in brand, on the teal slab and evergreen block
+  scales      sides in space multiples (space-8 ×3 / ×4, space-7, space-3); gutters space-3; pitch space-5; corners radius-lg, chip radius-sm, pill rx space-5 (half its height)
+-->
+<rect class="brand pill" x="48" y="24" width="288" height="64" rx="32"/>
+<rect class="teal blk" x="352" y="-16" width="384" height="128" rx="16"/>
+<rect class="ever blk" x="752" y="-16" width="224" height="96" rx="16"/>
+<rect class="tint chip" x="752" y="96" width="48" height="16" rx="6"/>
+<rect class="dot" x="382" y="14" width="4" height="4"/><rect class="dot" x="414" y="14" width="4" height="4"/><rect class="dot" x="446" y="14" width="4" height="4"/><rect class="dot" x="478" y="14" width="4" height="4"/><rect class="dot" x="510" y="14" width="4" height="4"/><rect class="dot" x="542" y="14" width="4" height="4"/><rect class="dot" x="574" y="14" width="4" height="4"/><rect class="dot" x="606" y="14" width="4" height="4"/><rect class="dot" x="638" y="14" width="4" height="4"/><rect class="dot" x="670" y="14" width="4" height="4"/><rect class="dot" x="702" y="14" width="4" height="4"/>
+<rect class="dot" x="382" y="46" width="4" height="4"/><rect class="dot" x="414" y="46" width="4" height="4"/><rect class="dot" x="446" y="46" width="4" height="4"/><rect class="dot" x="478" y="46" width="4" height="4"/><rect class="dot" x="510" y="46" width="4" height="4"/><rect class="dot" x="542" y="46" width="4" height="4"/><rect class="dot" x="574" y="46" width="4" height="4"/>
+<rect class="dot" x="382" y="78" width="4" height="4"/><rect class="dot" x="414" y="78" width="4" height="4"/><rect class="dot" x="446" y="78" width="4" height="4"/>
+<rect class="dot" x="798" y="14" width="4" height="4"/><rect class="dot" x="830" y="14" width="4" height="4"/><rect class="dot" x="862" y="14" width="4" height="4"/><rect class="dot" x="894" y="14" width="4" height="4"/><rect class="dot" x="926" y="14" width="4" height="4"/>
+<rect class="dot" x="862" y="46" width="4" height="4"/><rect class="dot" x="894" y="46" width="4" height="4"/><rect class="dot" x="926" y="46" width="4" height="4"/>
+</svg>
+</div>
+<div class="words">
+<h1 class="name">Nodath Design System</h1>
+<p class="tag">Cold, precise, infrastructural.</p>
+</div>
+</div>
+</body>
+</html>

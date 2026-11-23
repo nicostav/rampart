@@ -1,0 +1,58 @@
+FGT-HQ #
+config firewall address
+    edit "LAN_NET"
+        set type ipmask
+        set subnet 10.10.0.0 255.255.255.0
+    next
+    edit "REMOTE_NET"
+        set type ipmask
+        set subnet 10.20.0.0 255.255.0.0
+    next
+end
+config vpn ipsec phase1-interface
+    edit "vpn1"
+        set interface "wan1"
+        set remote-gw 198.51.100.20
+        set proposal aes256-sha256
+    next
+end
+config vpn ipsec phase2-interface
+    edit "p2"
+        set phase1name "vpn1"
+        set src-name "LAN_NET"
+        set dst-name "REMOTE_NET"
+    next
+end
+config firewall policy
+    edit 1
+        set name "lan-to-vpn"
+        set srcintf "lan"
+        set dstintf "vpn1"
+        set srcaddr "LAN_NET"
+        set dstaddr "REMOTE_NET"
+        set action accept
+        set service "ALL"
+        set logtraffic all
+    next
+    edit 2
+        set name "vpn-to-lan"
+        set srcintf "vpn1"
+        set dstintf "lan"
+        set srcaddr "REMOTE_NET"
+        set dstaddr "LAN_NET"
+        set action accept
+        set service "ALL"
+        set logtraffic all
+    next
+    edit 3
+        set name "lan-to-wan"
+        set srcintf "lan"
+        set dstintf "wan1"
+        set srcaddr "LAN_NET"
+        set dstaddr "all"
+        set action accept
+        set service "ALL"
+        set nat enable
+        set logtraffic utm
+    next
+end

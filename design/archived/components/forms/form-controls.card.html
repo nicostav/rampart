@@ -1,0 +1,18 @@
+<!-- @dsCard group="Components" viewport="700x260" name="Form Controls" subtitle="Input, Select, Checkbox, Radio, Switch" -->
+<html><head><link rel="stylesheet" href="../../styles.css"><script src="https://unpkg.com/react@18.3.1/umd/react.development.js"></script><script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js"></script><script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js"></script><script src="../../_ds_bundle.js"></script>
+<style>body{margin:0;background:var(--bg);padding:20px 24px;font-family:var(--font-display)}#r{display:flex;flex-direction:column;gap:16px}.row{display:flex;gap:16px;align-items:center}</style></head>
+<body><div id="r"></div>
+<script type="text/babel">
+const { Input, Select, Checkbox, Radio, Switch } = window.NorthgridDesignSystem_b9d65c;
+function Demo(){
+  const [c,setC]=React.useState(true);
+  const [r,setR]=React.useState('prod');
+  const [s,setS]=React.useState(true);
+  return <>
+  <div className="row"><Input label="Project name" placeholder="my-app" /><Input label="API key" mono placeholder="sk_live_..." /></div>
+  <div className="row"><Select label="Region" options={["us-east-1","eu-west-1"]} /></div>
+  <div className="row"><Checkbox label="Auto-deploy" checked={c} onChange={setC} /><Radio label="Production" checked={r==='prod'} onChange={()=>setR('prod')} /><Radio label="Staging" checked={r==='stg'} onChange={()=>setR('stg')} /><Switch checked={s} onChange={setS} /></div>
+  </>;
+}
+ReactDOM.render(<Demo/>, document.getElementById('r'));
+</script></body></html>

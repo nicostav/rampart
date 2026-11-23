@@ -1,0 +1,10 @@
+.git
+__pycache__/
+*.pyc
+.env            # secrets stay out of the build context (compose injects them at runtime)
+.woodpecker/
+data/
+design/
+samples/
+web/static/data.json
+*.log

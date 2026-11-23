@@ -1,0 +1,14 @@
+<!-- @dsCard group="Components" viewport="700x200" name="Badge / Tag / Card" subtitle="Status pills, chips, surface container" -->
+<html><head><link rel="stylesheet" href="../../styles.css"><script src="https://unpkg.com/react@18.3.1/umd/react.development.js"></script><script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js"></script><script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js"></script><script src="../../_ds_bundle.js"></script>
+<style>body{margin:0;background:var(--bg);padding:20px 24px;font-family:var(--font-display)}#r{display:flex;flex-direction:column;gap:14px}.row{display:flex;gap:10px;align-items:center}</style></head>
+<body><div id="r"></div>
+<script type="text/babel">
+const { Badge, Tag, Card } = window.NorthgridDesignSystem_b9d65c;
+ReactDOM.render(<>
+<div className="row">
+<Badge tone="success">DEPLOYED</Badge><Badge tone="warning">BUILDING</Badge><Badge tone="error">FAILED</Badge><Badge tone="brand">PRO</Badge>
+<Tag onRemove={()=>{}}>postgres</Tag><Tag onRemove={()=>{}}>edge</Tag>
+</div>
+<Card title="Deployment" subtitle="main@a3f9c1" interactive>12s build time</Card>
+</>, document.getElementById('r'));
+</script></body></html>

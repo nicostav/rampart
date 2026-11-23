@@ -1,0 +1,238 @@
+// Package model defines the JSON data contract shared by every vendor parser
+// and the web frontend. It is the Go port of the schema documented in
+// vendors/base.py (Python reference implementation): every field tag matches
+// the key the Python code emits in static/data.json, so the Go output is
+// byte-compatible (modulo formatting and the "generated" timestamps).
+package model
+
+import "encoding/json"
+
+// TopLevel is the root of data.json.
+type TopLevel struct {
+	Generated string     `json:"generated"`
+	Sites     []Site     `json:"sites"`
+	Links     []Link     `json:"links"`
+	Paths     []Path     `json:"paths"`
+	OneSided  []OneSided `json:"one_sided"`
+}
+
+// Site is one firewall's normalized "data" dict (plus "id", appended by the
+// caller after build, so it serializes last like in Python).
+type Site struct {
+	Meta      Meta               `json:"meta"`
+	Zones     []*Zone            `json:"zones"`
+	Policies  []Policy           `json:"policies"`
+	Flows     []Flow             `json:"flows"`
+	Addresses map[string]Address `json:"addresses"`
+	Services  map[string]Service `json:"services"`
+	VPN       VPN                `json:"vpn"`
+	ID        string             `json:"id"`
+}
+
+type Meta struct {
+	Hostname  string   `json:"hostname"`
+	Vendor    string   `json:"vendor"`
+	Sources   []string `json:"sources"`
+	Generated string   `json:"generated"`
+	Counters  bool     `json:"counters"`
+	Warnings  []string `json:"warnings"`
+}
+
+type Zone struct {
+	Name         string         `json:"name"`
+	Kind         string         `json:"kind"` // internal | wan | ipsec | sslvpn
+	Info         []string       `json:"info"`
+	SubnetSource string         `json:"subnet_source"`
+	Subnets      []ZoneSubnet   `json:"subnets"`
+	Objects      []string       `json:"objects"`
+	Mismatch     map[string]any `json:"mismatch"`
+}
+
+// ZoneSubnet is a subnet entry in the serialized zone ("nets" exists only in
+// the internal ctx, not in the JSON).
+type ZoneSubnet struct {
+	Name   string   `json:"name"`
+	Values []string `json:"values"`
+}
+
+type Flag struct {
+	Key  string `json:"key"`
+	Text string `json:"text"`
+}
+
+// Maybe is a tri-state JSON value used where Python emits a key only sometimes
+// but possibly with null/empty content: nil pointer + omitempty = absent,
+// &Maybe{} = null, &Maybe{Val: x} = value.
+type Maybe struct {
+	Val any // nil => null
+}
+
+func (m *Maybe) MarshalJSON() ([]byte, error) {
+	if m == nil || m.Val == nil {
+		return []byte("null"), nil
+	}
+	return json.Marshal(m.Val)
+}
+
+// BytesNumVal returns the numeric counter and whether it was attached.
+func (p *Policy) BytesNumVal() (float64, bool) {
+	if p.BytesNum == nil {
+		return 0, false
+	}
+	f, ok := p.BytesNum.Val.(float64)
+	return f, ok
+}
+
+type Policy struct {
+	Seq        int      `json:"seq"`
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	Chain      string   `json:"chain,omitempty"` // mikrotik only
+	Srcintf    []string `json:"srcintf"`
+	Dstintf    []string `json:"dstintf"`
+	Srcaddr    []string `json:"srcaddr"`
+	Dstaddr    []string `json:"dstaddr"`
+	Service    []string `json:"service"`
+	Action     string   `json:"action"` // accept | deny
+	Status     string   `json:"status"` // enable | disable
+	Schedule   string   `json:"schedule"`
+	Groups     []string `json:"groups"`
+	Users      []string `json:"users"`
+	Nat        string   `json:"nat"`
+	Poolname   []string `json:"poolname"`
+	Logtraffic string   `json:"logtraffic"`
+	UTMStatus  *string  `json:"utm_status,omitempty"` // fortigate only, always present there (may be "disable")
+	Comments   string   `json:"comments"`
+	Flags      []Flag   `json:"flags"`
+	Summary    string   `json:"summary"`
+	// optional (counters / vendor specific)
+	Bytes      *Maybe   `json:"bytes,omitempty"`
+	BytesNum   *Maybe   `json:"bytes_num,omitempty"`
+	Profiles   *Maybe   `json:"profiles,omitempty"`
+	Implicit   bool     `json:"implicit,omitempty"`
+	GuiName    string   `json:"gui_name,omitempty"`    // fortigate counters only
+	Tunnel     bool     `json:"tunnel,omitempty"`      // mikrotik synthesized tunnel policies
+	SrcintfRaw []string `json:"srcintf_raw,omitempty"` // mikrotik negated-list raw value
+	DstintfRaw []string `json:"dstintf_raw,omitempty"`
+}
+
+type Flow struct {
+	From       string   `json:"from"`
+	To         string   `json:"to"`
+	Policies   []string `json:"policies"`
+	AllService bool     `json:"all_service"`
+	BytesNum   float64  `json:"bytes_num"`
+	Forward    *bool    `json:"forward,omitempty"` // mikrotik only, always present there
+	Router     *bool    `json:"router,omitempty"`  // mikrotik only, always present there
+}
+
+// Address is one entry of the "addresses" map. Optional keys (interface,
+// is_network, members, resolved) appear only for some kinds.
+type Address struct {
+	Name      string   `json:"name"`
+	Kind      string   `json:"kind"`                // address | group | ippool | builtin | unknown
+	Type      string   `json:"type"`                // ipmask | fqdn | group | ippool | interface-subnet | any | unknown
+	Values    []string `json:"values,omitempty"`    // absent for groups (Python omits the key)
+	Comment   *string  `json:"comment,omitempty"`   // present (maybe "") where the vendor sets it, absent for builtin/unknown/vip/pool
+	Interface *string  `json:"interface,omitempty"` // fortigate address entries always have it (maybe ""), mikrotik only for interface-subnets
+	IsNetwork *bool    `json:"is_network,omitempty"`
+	Members   []string `json:"members,omitempty"`
+	Resolved  []string `json:"resolved,omitempty"`
+	UsedIn    []string `json:"used_in"`
+	Zones     []string `json:"zones"`
+}
+
+// Service is one entry of the "services" map.
+type Service struct {
+	Name     string   `json:"name"`
+	Kind     string   `json:"kind"` // service | group | unknown
+	Values   []string `json:"values"`
+	Members  []string `json:"members,omitempty"`  // groups only
+	Category *string  `json:"category,omitempty"` // present (maybe "") for defined services, absent for unknown
+	UsedIn   []string `json:"used_in"`
+}
+
+type VPN struct {
+	IPsec          []IPsec         `json:"ipsec"`
+	SSL            SSL             `json:"ssl"`
+	IPsecProposals []NamedSettings `json:"ipsec_proposals,omitempty"` // mikrotik only
+}
+
+type NamedSettings struct {
+	Name     string         `json:"name"`
+	Settings map[string]any `json:"settings"`
+}
+
+type IPsec struct {
+	Name     string          `json:"name"`
+	Settings map[string]any  `json:"settings"`
+	Phase2   []NamedSettings `json:"phase2"`
+	Local    []Selector      `json:"local,omitempty"`  // fortigate only (phase 2 selector names)
+	Remote   []Selector      `json:"remote,omitempty"` // fortigate only
+}
+
+type SSL struct {
+	Settings  map[string]any   `json:"settings"`
+	AuthRules []map[string]any `json:"auth_rules"`
+	Portals   []NamedSettings  `json:"portals"`
+}
+
+// Selector is a named address selection (phase 2 selectors, tunnel links).
+type Selector struct {
+	Name   string   `json:"name"`
+	Values []string `json:"values"`
+}
+
+// ---- cross-site analysis output (link_sites / compute_paths) ----
+
+type LinkEnd struct {
+	Site   string     `json:"site"`
+	Tunnel string     `json:"tunnel"`
+	Local  []Selector `json:"local"`
+	Remote []Selector `json:"remote"`
+}
+
+type Link struct {
+	A              LinkEnd `json:"a"`
+	B              LinkEnd `json:"b"`
+	SelectorsMatch bool    `json:"selectors_match"`
+}
+
+type NetLabel struct {
+	CIDR  string   `json:"cidr"`
+	Names []string `json:"names"`
+}
+
+type PolRef struct {
+	Site     string   `json:"site"`
+	ID       string   `json:"id"`
+	Name     string   `json:"name"`
+	Log      string   `json:"log"`
+	Services []string `json:"services"`
+	Bytes    *Maybe   `json:"bytes"` // key always present, null when unknown
+}
+
+type Path struct {
+	FromSite string     `json:"from_site"`
+	FromZone string     `json:"from_zone"`
+	ToSite   string     `json:"to_site"`
+	ToZone   string     `json:"to_zone"`
+	Tunnel   string     `json:"tunnel"`
+	Src      []NetLabel `json:"src"`
+	Dst      []NetLabel `json:"dst"`
+	Services []string   `json:"services"`
+	Ports    string     `json:"ports"`
+	Any      bool       `json:"any"`
+	Unknown  bool       `json:"unknown"`
+	Groups   []string   `json:"groups"`
+	Out      PolRef     `json:"out"`
+	In       PolRef     `json:"in"`
+	Logged   bool       `json:"logged"`
+}
+
+type OneSided struct {
+	Site      string `json:"site"`
+	Policy    PolRef `json:"policy"`
+	Direction string `json:"direction"`
+	Reason    string `json:"reason"`
+}

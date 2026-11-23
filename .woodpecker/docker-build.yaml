@@ -1,0 +1,31 @@
+# Image-build pipeline — proves the Dockerfile still builds (it runs
+# `go test ./...` at image build time, so this re-runs the Go tests inside
+# the image build as well). Builds in Docker-in-Docker, so it needs a
+# Woodpecker agent with privileged mode enabled.
+#
+# This only BUILDS the image to verify it. Deployment stays as-is:
+# `docker compose up -d` on the server builds from this checkout's context.
+# To also publish images (e.g. on git tags) to the Forgejo registry
+# (git.disroot.org/nicostav/rampart), add `repo:` + registry secrets here.
+when:
+  - event: push
+  - event: pull_request
+
+platform: linux/amd64
+
+services:
+  docker:
+    image: docker:29-dind
+    privileged: true
+    environment:
+      DOCKER_TLS_CERTDIR: ""    # plain TCP, no TLS certs needed inside CI
+    commands: ["--host=tcp://0.0.0.0:2375"]
+
+steps:
+  build:
+    image: docker:29-cli
+    environment:
+      DOCKER_HOST: tcp://docker:2375
+    commands:
+      - docker version
+      - docker build -t "rampart:ci-${CI_COMMIT_SHA}" .

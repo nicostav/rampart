@@ -1,0 +1,19 @@
+<!-- @dsCard group="Forms" height=72 subtitle="Chartreuse track when on" -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Switch — preview</title>
+<style>body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-display);padding:20px 24px}#root{display:flex;gap:16px;align-items:center}</style></head>
+<body>
+<div id="root"></div>
+<script>
+var N = window.NorthgridDesignSystem_b9d65c, h = React.createElement;
+function Demo() {
+  var a = React.useState(true), b = React.useState(false);
+  return h(React.Fragment, null,
+    h(N.Switch, { checked: a[0], onChange: a[1] }),
+    h(N.Switch, { checked: b[0], onChange: b[1] }));
+}
+ReactDOM.createRoot(document.getElementById('root')).render(h(Demo));
+</script>
+</body>
+</html>

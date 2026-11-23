@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rampart — Firewall Config Review</title>
+  <link rel="icon" type="image/png" href="static/assets/nodath-favicon-32.png">
+  <link rel="stylesheet" href="static/fonts.css">
+  <!-- preload the latin display/mono faces so the top bar never flashes the fallback font on navigation -->
+  <link rel="preload" href="static/fonts/SpaceGrotesk-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/SpaceGrotesk-500-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/SpaceGrotesk-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/SpaceGrotesk-700-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/IBMPlexMono-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/IBMPlexMono-500-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="static/style.css">
+</head>
+<body class="viz-root">
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <img src="static/assets/nodath-logo-mark.png" alt="Nodath">
+        <h1>Rampart</h1>
+      </div>
+      <nav id="view-tabs" class="tabs" role="tablist" aria-label="View">
+        <a href="/dashboard.html">Firewalls</a>
+      </nav>
+      <div class="topbar-side">
+        <span id="subtitle" class="muted"></span>
+        <button id="logout-btn" class="ghost" type="button">Log out</button>
+      </div>
+    </header>
+
+    <div class="app-body" id="app-body">
+      <aside class="sidebar" id="sidebar">
+        <nav id="section-nav" class="side-nav" aria-label="Sections">
+          <a href="#map" data-section="map">Network</a>
+          <a href="#policies" data-section="policies">Policies</a>
+          <a href="#objects" data-section="objects">Objects</a>
+          <a href="#vpn" data-section="vpn">VPN</a>
+        </nav>
+      </aside>
+
+      <div class="content">
+      <div id="warnings"></div>
+      <main>
+        <section id="overview" class="overview-view" hidden>
+          <div id="stats" class="stats"></div>
+          <div class="card">
+            <div class="section-head">
+              <h2>Sites connected by IPsec – end-to-end paths through both firewalls</h2>
+              <div class="legend" aria-label="Legend">
+                <span><svg width="28" height="10"><line x1="0" y1="5" x2="28" y2="5" class="edge-sample"/></svg> end-to-end path (hover for details · click to filter)</span>
+                <span class="muted">A path exists only if <em>both</em> firewalls allow it and it matches the tunnel selectors · findings are listed in the tables, not in the graphic</span>
+              </div>
+            </div>
+            <div id="xnetwork"></div>
+          </div>
+          <div class="card">
+            <div class="section-head">
+              <h2>End-to-end paths</h2>
+              <span id="path-count" class="muted"></span>
+            </div>
+            <div class="filters">
+              <input id="x-search" type="search" placeholder="Search zone, IP, object, service, policy…" aria-label="Search paths">
+              <label>Direction <select id="x-dir"><option value="">both</option></select></label>
+              <label><input id="x-any" type="checkbox"> only “any service”</label>
+              <button id="x-reset" type="button">Reset</button>
+            </div>
+            <div class="table-wrap">
+              <table id="path-table">
+                <thead><tr>
+                  <th>From</th><th>Source</th><th>To</th><th>Destination</th><th>Effective services</th>
+                  <th>Allowed on sending firewall</th><th>Allowed on receiving firewall</th><th>Findings</th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <p class="muted note">Effective = intersection of both policies, the phase 2 selectors and the zone subnets. All combinations of matching
+            policies are listed; with first-match evaluation only the first matching policy on each firewall applies, which does not change reachability here because all tunnel policies are <em>accept</em>.</p>
+          </div>
+          <div class="card">
+            <div class="section-head"><h2>Tunnel policies without counterpart on the other firewall</h2></div>
+            <div id="one-sided"></div>
+          </div>
+        </section>
+
+        <section id="map" class="card site-view">
+          <div class="section-head">
+            <h2 id="map-title">Network derived from policies</h2>
+            <div class="legend" aria-label="Legend">
+              <span><svg width="28" height="10"><line x1="0" y1="5" x2="28" y2="5" class="edge-sample"/></svg> allowed flow (band width = policy count / traffic)</span>
+              <label><input type="checkbox" id="map-router"> include router (input/output) flows</label>
+              <label><input type="checkbox" id="map-nodeny" title="Hide flows whose policies are all deny rules"> hide deny flows</label>
+              <span class="map-toggle"><button type="button" id="mv-sankey">Flows</button><button type="button" id="mv-boxes">Zone map</button><button type="button" id="mv-matrix">Matrix</button></span>
+              <span class="muted">Hover for details · click a band, zone or matrix header to filter table and graphic (in Flows, left zone = outgoing only, right zone = incoming only) · click empty space to clear</span>
+            </div>
+          </div>
+          <div id="network" class="network">
+            <svg id="edges" aria-hidden="true"></svg>
+            <div id="row-top" class="zone-row"></div>
+            <div id="row-bottom" class="zone-row"></div>
+            <div id="sankey" hidden></div>
+            <div id="matrix" hidden></div>
+          </div>
+        </section>
+
+        <section id="policies" class="card site-view">
+          <div class="section-head">
+            <h2>Firewall policies</h2>
+            <span id="policy-count" class="muted"></span>
+          </div>
+          <div class="filters">
+            <input id="f-search" type="search" placeholder="Search name, object, service, group…" aria-label="Search policies">
+            <label>From <select id="f-from"><option value="">any zone</option></select></label>
+            <label>To <select id="f-to"><option value="">any zone</option></select></label>
+            <label>Flag <select id="f-flag">
+              <option value="">any</option>
+              <option value="__any">any finding</option>
+              <option value="all-service">ALL services</option>
+              <option value="zero">0 B traffic</option>
+              <option value="zone-mismatch">zone mismatch</option>
+              <option value="any-source">any source from internet</option>
+              <option value="log">not fully logged</option>
+              <option value="no-inspection">no security profiles</option>
+              <option value="unnamed">no name</option>
+            </select></label>
+            <button id="f-reset" type="button">Reset</button>
+          </div>
+          <div class="table-wrap">
+            <table id="policy-table">
+              <thead><tr>
+                <th data-sort="seq" title="Evaluation order (top to bottom)">#</th>
+                <th data-sort="id">ID</th>
+                <th data-sort="name">Policy</th>
+                <th>From → To</th>
+                <th>Source</th>
+                <th>Destination</th>
+                <th>Services</th>
+                <th>Users</th>
+                <th>Action / NAT</th>
+                <th data-sort="bytes_num">Traffic</th>
+                <th>Findings</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="objects" class="card site-view">
+          <div class="section-head">
+            <h2>Address objects</h2>
+            <input id="o-search" type="search" placeholder="Filter objects…" aria-label="Filter objects">
+          </div>
+          <div class="table-wrap">
+            <table id="object-table">
+              <thead><tr><th>Name</th><th>Type</th><th>Value</th><th>Zone(s)</th><th>Used in policies</th><th>Comment</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="vpn" class="card site-view">
+          <div class="section-head"><h2>VPN configuration</h2>
+            <span class="muted">Values as exported with <code>show</code> – settings at their default value are not listed.</span>
+          </div>
+          <div id="vpn-content" class="vpn-grid"></div>
+        </section>
+      </main>
+      </div>
+    </div>
+  </div>
+
+  <div id="tooltip" role="tooltip" hidden></div>
+  <script src="static/app.js"></script>
+</body>
+</html>

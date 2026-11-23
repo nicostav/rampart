@@ -1,0 +1,1151 @@
+/* Firewall Config Review – frontend.
+   Renders the review payload from /api/review or /api/firewalls/<id>/data
+   (schema in internal/model, ported from the Python vendors/base.py contract).
+   Falls back to static/data.json (parse --build-only) in pure static mode. */
+"use strict";
+
+// ---------- helpers ----------
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+const svgEl = (tag, attrs = {}, text) => {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+const fmtBytes = n => {
+  if (n === null || n === undefined) return "–";
+  const u = ["B", "kB", "MB", "GB", "TB", "PB"];
+  let i = 0;
+  while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; }
+  return `${n.toFixed(i ? 2 : 0)} ${u[i]}`;
+};
+
+const KIND_LABEL = { internal: "internal", wan: "WAN", ipsec: "IPsec tunnel", sslvpn: "SSL-VPN" };
+const FLAG_META = {
+  "all-service": ["sev-serious", "ALL services"],
+  "any-source": ["sev-critical", "any source from internet"],
+  "log": ["sev-info", "not fully logged"],
+  "no-inspection": ["sev-info", "no security profiles"],
+  "zero": ["sev-info", "0 B traffic"],
+  "zone-mismatch": ["sev-serious", "zone mismatch"],
+  "unnamed": ["sev-info", "no name"],
+  "disabled": ["sev-info", "disabled"],
+};
+
+// ---------- state ----------
+let RAW = null;          // {generated, sites:[], links:[], paths:[], one_sided:[]}
+let SITES = {};          // id -> site data
+let DATA = null;         // current site
+let VIEW = null;
+let zoneColor = {};
+const state = { search: "", from: "", to: "", flag: "", zoneAny: "", zoneSide: null, sort: "seq", dir: 1, mapRouter: false, mapNoDeny: false, mapView: "sankey", section: "map" };
+const xstate = { search: "", dir: "", any: false };
+
+// ---------- boot ----------
+// Data source: server mode via URL hash — #fw=<id>[/section] for one firewall,
+// #review=<id,id,...> for a cross-site review; sections: map|policies|objects|vpn.
+// Falls back to static/data.json for the local CLI build (parse --build-only).
+let LOADED_TARGET = "";
+const SECTIONS = ["map", "policies", "objects", "vpn"];
+
+function parseHash() {
+  const m = location.hash.match(/^#(fw|review)=([^/#]+)(?:\/(\w+))?/);
+  if (!m) return null;
+  return { mode: m[1], ids: m[2], section: SECTIONS.includes(m[3]) ? m[3] : "map" };
+}
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { cache: "no-store", ...opts });
+  if (r.status === 401) {
+    location.href = "/login.html?next=" + encodeURIComponent(location.pathname + location.hash);
+    throw new Error("unauthorized");
+  }
+  return r;
+}
+
+async function loadInitial() {
+  const h = parseHash();
+  try {
+    if (h && h.mode === "fw") {
+      LOADED_TARGET = `#fw=${h.ids}`;
+      const r = await api(`/api/firewalls/${encodeURIComponent(h.ids)}/data`);
+      if (!r.ok) throw new Error((await r.json()).error || r.status);
+      return await r.json();
+    }
+    if (h && h.mode === "review") {
+      LOADED_TARGET = `#review=${h.ids}`;
+      const r = await api("/api/review", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: h.ids.split(",").filter(Boolean) }),
+      });
+      if (!r.ok) throw new Error((await r.json()).error || r.status);
+      return await r.json();
+    }
+    // no data target in the hash: server mode routes by auth state
+    const me = await fetch("/api/me", { cache: "no-store" }).catch(() => null);
+    if (me && me.ok) { location.href = "/dashboard.html"; throw new Error("redirect"); }
+    if (me && me.status === 401) {
+      location.href = "/login.html?next=" + encodeURIComponent(location.pathname);
+      throw new Error("redirect");
+    }
+    // pure static mode (no server): static/data.json from `parse --build-only`
+    const r = await fetch("static/data.json", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    return await r.json();
+  } catch (err) {
+    if (/redirect|unauthorized/.test(String(err))) return null;
+    document.body.prepend(el("p", "card", `Could not load data (${err}). In server mode open the dashboard: /dashboard.html`));
+    return null;
+  }
+}
+
+loadInitial().then(d => {
+  if (!d) return;
+  RAW = d.sites ? d : { sites: [d], links: [], paths: [], one_sided: [] };
+  init();
+});
+
+// hash changes: new firewall/review target -> reload; new section -> switch view
+window.addEventListener("hashchange", () => {
+  const h = parseHash();
+  if (!h) return;
+  const target = `#${h.mode}=${h.ids}`;
+  if (target !== LOADED_TARGET) { location.reload(); return; }
+  if (h.mode === "fw") selectSection(h.section);
+});
+
+function init() {
+  RAW.sites.forEach(s => { SITES[s.id] = s; });
+  const names = [];
+  RAW.sites.forEach(s => s.zones.forEach(z => { if (!names.includes(z.name)) names.push(z.name); }));
+  // first 7 zones use the fixed dataviz palette (--series-1..7 in style.css);
+  // beyond that, generate well-separated hues (golden angle) so EVERY zone
+  // gets a distinct color instead of falling back to muted gray
+  names.forEach((n, i) => {
+    zoneColor[n] = i < 7 ? `var(--series-${i + 1})` : `hsl(${Math.round(i * 137.5 + 60) % 360} 65% 60%)`;
+  });
+
+  setupTooltip();
+  setupPolicyFilters();
+  setupObjectFilter();
+  setupPathFilters();
+  $("#map-router").addEventListener("change", e => { state.mapRouter = e.target.checked; renderMap(); });
+  $("#map-nodeny").addEventListener("change", e => { state.mapNoDeny = e.target.checked; updateZoneSelection(); renderMap(); });
+  for (const [id, mode] of [["#mv-sankey", "sankey"], ["#mv-boxes", "boxes"], ["#mv-matrix", "matrix"]]) {
+    $(id).addEventListener("click", () => {
+      state.mapView = mode;
+      $$(".map-toggle button").forEach(b => b.classList.toggle("on", b.id === id));
+      if (VIEW && VIEW !== "overview") renderNetwork();
+    });
+  }
+  $$(".map-toggle button").forEach(b => b.classList.toggle("on", b.id === "#mv-" + state.mapView));
+  // clicking empty space in the graphic clears the zone filter
+  $("#network").addEventListener("click", e => {
+    const t = e.target;
+    if (t.id === "network" || t.id === "edges" || t.id === "sankey" || t.id === "matrix" || t.tagName === "svg") {
+      clearZoneFilter();
+    }
+  });
+  new ResizeObserver(() => { if (VIEW !== "overview") renderMap(); }).observe($("#network"));
+  new ResizeObserver(() => { if (VIEW === "overview") drawOverviewEdges(); }).observe($("#xnetwork"));
+
+  // warnings
+  const wbox = $("#warnings");
+  RAW.sites.forEach(s => s.meta.warnings.forEach(w => {
+    const b = el("div", "warn-box", `${s.id}: ${w}`);
+    wbox.append(b);
+  }));
+
+  // tabs
+  const tabs = $("#view-tabs");
+  const views = RAW.sites.length > 1 ? ["overview", ...RAW.sites.map(s => s.id)] : [RAW.sites[0].id];
+  views.forEach(v => {
+    const b = el("button", null, v === "overview" ? "Overview" : `Site ${v}`);
+    b.type = "button";
+    b.setAttribute("role", "tab");
+    b.dataset.view = v;
+    b.addEventListener("click", () => selectView(v));
+    tabs.append(b);
+  });
+  // tabs live in the sticky top bar and are always rendered (constant top-bar height)
+  // sidebar section nav: point links at the current hash target
+  $$("#section-nav a").forEach(a => a.addEventListener("click", e => {
+    e.preventDefault();
+    const h = parseHash();
+    if (h) location.hash = `#${h.mode}=${h.ids}/${a.dataset.section}`; // hashchange -> selectSection
+    else selectSection(a.dataset.section);                               // static/CLI mode
+  }));
+  selectView(views[0]);
+  const h0 = parseHash();
+  if (h0 && h0.mode === "fw") selectSection(h0.section);
+}
+
+// show exactly one section of the current view (Network / Policies / Objects / VPN)
+function selectSection(sec) {
+  state.section = SECTIONS.includes(sec) ? sec : "map";
+  const overview = VIEW === "overview";
+  $("#overview").hidden = !overview;
+  $$(".site-view").forEach(s => { s.hidden = overview || s.id !== state.section; });
+  $$("#section-nav a").forEach(a => a.classList.toggle("active", !overview && a.dataset.section === state.section));
+  if (!overview) {
+    if (state.section === "map") { renderNetwork(); }
+    else if (state.section === "policies") renderPolicies();
+    else if (state.section === "objects") renderObjects($("#o-search").value.trim().toLowerCase());
+    else if (state.section === "vpn") renderVpn();
+    window.dispatchEvent(new Event("resize"));
+  }
+}
+
+function selectView(v) {
+  VIEW = v;
+  $$("#view-tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
+  const overview = v === "overview";
+  $("#overview").hidden = !overview;
+  $$(".site-view").forEach(s => { s.hidden = overview || s.id !== state.section; });
+  // the sidebar exists only inside a site context; toggling it as a whole (plus the
+  // no-sidebar grid class) keeps the top bar and its entries perfectly still
+  $("#sidebar").hidden = overview;
+  $("#app-body").classList.toggle("no-sidebar", overview);
+  if (overview) {
+    $("#subtitle").textContent = `Sites: ${RAW.sites.map(s => s.id).join(", ")} · generated ${RAW.generated}`;
+    renderOverview();
+  } else {
+    DATA = SITES[v];
+    const m = DATA.meta;
+    $("#subtitle").textContent = `${m.hostname || v} · vendor: ${m.vendor || "?"} · sources: ${m.sources.join(", ")} · generated ${m.generated}` +
+      (m.counters ? " · hit counters attached" : "");
+    $("#map-title").textContent = `Network derived from policies (${DATA.zones.length} zones)`;
+    selectSection(state.section);
+  }
+  window.dispatchEvent(new Event("resize"));
+}
+
+// ---------- logout (server mode; hidden in local CLI mode) ----------
+const logoutBtn = $("#logout-btn");
+if (logoutBtn) {
+  fetch("/api/me", { cache: "no-store" })
+    .then(r => { if (!r.ok && logoutBtn) logoutBtn.hidden = true; })
+    .catch(() => { if (logoutBtn) logoutBtn.hidden = true; });
+  logoutBtn.addEventListener("click", async () => {
+    await fetch("/api/logout", { method: "POST" }).catch(() => {});
+    location.href = "/login.html";
+  });
+}
+
+// ---------- chips / badges ----------
+function zoneBadge(name) {
+  const b = el("span", "zone-badge");
+  const sw = el("span", "zone-swatch");
+  sw.style.background = zoneColor[name] || "var(--muted)";
+  b.append(sw, el("span", null, name));
+  if (DATA && DATA.zones.some(z => z.name === name)) { b.dataset.zoneTip = name; b.tabIndex = 0; }
+  return b;
+}
+function addrChip(name, zone) {
+  const chip = el("span", "chip");
+  chip.dataset.addr = name;
+  chip.tabIndex = 0;
+  const a = DATA && DATA.addresses[name];
+  if (!a) { chip.textContent = name; chip.classList.add("missing"); return chip; }
+  chip.append(el("span", null, name), el("span", "t", a.type || a.kind));
+  return chip;
+}
+function svcChip(name) {
+  const chip = el("span", "chip");
+  chip.dataset.svc = name;
+  chip.tabIndex = 0;
+  const s = DATA && DATA.services[name];
+  if (!s) { chip.textContent = name; chip.classList.add("missing"); return chip; }
+  chip.append(el("span", null, name), el("span", "t", s.kind === "group" ? "group" : "svc"));
+  return chip;
+}
+function flagChip(f) {
+  const [sev] = FLAG_META[f.key] || ["sev-info"];
+  const s = el("span", `flag ${sev}`, f.text);
+  s.dataset.flag = f.key;
+  s.tabIndex = 0;
+  return s;
+}
+
+// ---------- site network map ----------
+function zoneBox(z, { compact = false } = {}) {
+  const box = el("div", "zone");
+  box.dataset.zone = z.name;
+  box.tabIndex = 0;
+  const head = el("div", "zone-head");
+  const sw = el("span", "zone-swatch");
+  sw.style.background = zoneColor[z.name] || "var(--muted)";
+  head.append(sw, el("span", "zone-title", z.name), el("span", "zone-kind", KIND_LABEL[z.kind] || z.kind));
+  head.dataset.zoneTip = z.name;
+  box.append(head);
+  const sub = el("div", "zone-subnets");
+  sub.textContent = z.subnets.length
+    ? z.subnets.map(s => s.values.join("; ")).join(" · ")
+    : (z.kind === "wan" ? "Internet (0.0.0.0/0)" : "subnets unknown");
+  sub.dataset.zoneTip = z.name;
+  box.append(sub);
+  if (!compact) {
+    const body = el("div", "zone-body");
+    if (!z.objects.length) body.append(el("span", "zone-empty", 'only "all" used in policies'));
+    z.objects.forEach(n => body.append(addrChip(n, z.name)));
+    box.append(body);
+  }
+  box.addEventListener("click", e => {
+    if (e.target.closest(".chip")) return;
+    toggleZone(z.name);
+  });
+  box.addEventListener("keydown", e => { if (e.key === "Enter" && e.target === box) box.click(); });
+  return box;
+}
+
+function renderMap() {
+  if (state.mapView === "sankey") renderSankey();
+  else if (state.mapView === "matrix") renderMatrix();
+  else drawEdges();
+}
+
+function renderNetwork() {
+  const mode = state.mapView;
+  $("#sankey").hidden = mode !== "sankey";
+  $("#matrix").hidden = mode !== "matrix";
+  const boxes = mode === "boxes";
+  $("#edges").style.display = boxes ? "" : "none";
+  $("#row-top").hidden = !boxes;
+  $("#row-bottom").hidden = !boxes;
+  $("#network").style.padding = mode === "boxes" ? "" : "8px 4px";
+  if (boxes) {
+    const top = $("#row-top"), bottom = $("#row-bottom");
+    top.replaceChildren(); bottom.replaceChildren();
+    const order = { sslvpn: 0, wan: 1, ipsec: 2 };
+    DATA.zones.filter(z => z.kind !== "internal").sort((a, b) => (order[a.kind] ?? 3) - (order[b.kind] ?? 3))
+      .forEach(z => top.append(zoneBox(z)));
+    DATA.zones.filter(z => z.kind === "internal").forEach(z => bottom.append(zoneBox(z)));
+    updateZoneSelection();
+  }
+  renderMap();                    // synchronous: rAF is paused in hidden tabs
+  requestAnimationFrame(renderMap); // redraw once layout settles
+}
+
+function updateZoneSelection() {
+  const vz = new Set(visibleFlows().flatMap(f => [f.from, f.to]));
+  $$("#network .zone").forEach(b => {
+    b.classList.toggle("selected", b.dataset.zone === state.zoneAny);
+    // with an active zone filter, zones not touched by any visible flow are hidden
+    b.style.display = state.zoneAny && !vz.has(b.dataset.zone) ? "none" : "";
+  });
+}
+
+// set/clear the zone filter and apply it to BOTH the graphics and the table.
+// side: "L" = only outgoing flows of the zone (left Sankey column),
+//       "R" = only incoming flows (right column), null = both directions
+function toggleZone(z, side = null) {
+  state.zoneAny = state.zoneAny === z ? "" : z;
+  state.zoneSide = state.zoneAny ? side : null;
+  updateZoneSelection();
+  renderMap();
+  renderPolicies();
+  // the filter hides zones and shrinks the graphic – bring it back into view
+  if (state.zoneAny) $("#map").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function clearZoneFilter() {
+  if (!state.zoneAny) return;
+  state.zoneAny = "";
+  state.zoneSide = null;
+  updateZoneSelection();
+  renderMap();
+  renderPolicies();
+}
+
+function flowTouches(f, z) { return f.split("→")[0] === z || f.split("→")[1] === z; }
+// a flow is "deny-only" when every policy behind it is a deny rule
+// (policy actions come from DATA.policies — no schema change needed)
+function denyOnly(f) {
+  if (!f.policies.length) return false;
+  return f.policies.every(id => {
+    const p = DATA.policies.find(p => p.id === id);
+    return p && p.action === "deny";
+  });
+}
+// flows shown in the graphics right now (router-flow + deny-flow checkboxes, zone filter)
+function visibleFlows() {
+  return DATA ? DATA.flows.filter(f => (state.mapRouter || f.forward || !f.router) && (!state.mapNoDeny || !denyOnly(f)) && flowVisible(f)) : [];
+}
+function flowVisible(f) {
+  if (!state.zoneAny) return true;
+  if (state.zoneSide === "L") return f.from === state.zoneAny;
+  if (state.zoneSide === "R") return f.to === state.zoneAny;
+  return flowTouches(`${f.from}→${f.to}`, state.zoneAny);
+}
+
+function drawEdges() {
+  const net = $("#network"), svg = $("#edges");
+  if (!net || !DATA) return;
+  svg.replaceChildren();
+  const defs = svgEl("defs");
+  for (const id of ["arrow", "arrow-all"]) {
+    const m = svgEl("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" });
+    m.append(svgEl("path", { d: "M 0 0 L 10 5 L 0 10 z" }));
+    defs.append(m);
+  }
+  svg.append(defs);
+  const nr = net.getBoundingClientRect();
+  const boxOf = name => {
+    const b = $(`#network .zone[data-zone="${CSS.escape(name)}"]`);
+    if (!b) return null;
+    const r = b.getBoundingClientRect();
+    return { x: r.left - nr.left + r.width / 2, y: r.top - nr.top + r.height / 2, top: r.top - nr.top, bot: r.bottom - nr.top, r };
+  };
+  // trim an endpoint from the box center to just outside the box border along
+  // the direction of travel; the svg sits UNDER the zone boxes (z-index 0),
+  // so the boxes cover any overlap at the rounded corners – no gaps
+  const trimToBorder = (box, towards) => {
+    const dx = towards.x - box.x, dy = towards.y - box.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const tx = Math.abs(ux) > 1e-6 ? (box.r.width / 2) / Math.abs(ux) : Infinity;
+    const ty = Math.abs(uy) > 1e-6 ? (box.r.height / 2) / Math.abs(uy) : Infinity;
+    const t = Math.max(0, Math.min(tx, ty) - 3);   // 3px overlap under the box
+    return { x: box.x + ux * t, y: box.y + uy * t };
+  };
+  const usedZones = new Set();
+  visibleFlows().forEach(f => {
+    if (f.from === f.to) return;                                   // self-loop: no line
+    const a0 = boxOf(f.from), b0 = boxOf(f.to);
+    if (!a0 || !b0) return;
+    usedZones.add(f.from); usedZones.add(f.to);
+    const a = trimToBorder(a0, b0), b = trimToBorder(b0, a0);
+    const g = svgEl("g", { class: "edge-group" });
+    // gentle quadratic curve so parallel edges don't overlap
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const cx = mx - (dy / len) * Math.min(40, len * 0.15);
+    const cy = my + (dx / len) * Math.min(40, len * 0.15);
+    const d = `M ${a.x} ${a.y} Q ${cx} ${cy} ${b.x} ${b.y}`;
+    const p = svgEl("path", {
+      class: "edge",
+      d,
+      "stroke-linecap": "round",
+      "marker-end": "url(#arrow)",
+    });
+    p.dataset.flow = `${f.from}→${f.to}`;
+    const hit = svgEl("path", { class: "edge-hit", d, "stroke-linecap": "round" });
+    hit.dataset.flow = p.dataset.flow;
+    if (!flowVisible(f)) g.style.display = "none";
+    g.append(p, hit);
+    svg.append(g);
+  });
+  // dim zones that have no visible edge
+  $$("#network .zone").forEach(b => {
+    if (state.zoneAny) return;
+    b.classList.toggle("dim", usedZones.size > 0 && !usedZones.has(b.dataset.zone));
+  });
+  bindFlowHandlers(svg);
+}
+
+function bindFlowHandlers(container) {
+  $$("[data-flow]", container).forEach(t => {
+    t.addEventListener("click", () => {
+      const [from, to] = t.dataset.flow.split("→");
+      state.from = from; state.to = to; state.zoneAny = ""; state.zoneSide = null;
+      $("#f-from").value = from; $("#f-to").value = to;
+      updateZoneSelection();
+      renderMap();
+      selectSection("policies");
+      renderPolicies();
+    });
+    t.addEventListener("pointerenter", () => {
+      $$(".edge-group", container).forEach(g => g.classList.toggle("dim", g.querySelector("[data-flow]").dataset.flow !== t.dataset.flow));
+      $$(".edge-group", container).forEach(g => g.classList.toggle("hl", g.querySelector("[data-flow]").dataset.flow === t.dataset.flow));
+      $$(".sankey-link", container).forEach(l => { l.style.opacity = l === t || l.dataset.flow === t.dataset.flow ? 1 : 0.08; });
+    });
+    t.addEventListener("pointerleave", () => {
+      $$(".edge-group", container).forEach(g => g.classList.remove("dim", "hl"));
+      $$(".sankey-link", container).forEach(l => { l.style.opacity = ""; });
+    });
+  });
+}
+
+// ---------- Sankey flow view ----------
+// Two columns of zone nodes (sources left, destinations right); ribbon width
+// is proportional to the flow value (bytes when counters exist, else policy
+// count). Per-node cursors stack the ribbons so they never overlap
+// (the d3-sankey approach used by netflow tools like Netdata/ntopng).
+function renderSankey() {
+  const root = $("#sankey");
+  if (!root || !DATA) return;
+  root.replaceChildren();
+  const flows = visibleFlows();
+  if (!flows.length) { root.append(el("p", "muted", "No flows to show.")); return; }
+
+  const hasBytes = flows.some(f => f.bytes_num > 0);
+  const val = f => (hasBytes ? (f.bytes_num || 0) : 0) || f.policies.length || 1;
+  const kindRank = { sslvpn: 0, wan: 1, ipsec: 2, internal: 3 };
+  const zord = z => kindRank[DATA.zones.find(x => x.name === z)?.kind] ?? 3;
+  const byZone = (a, b) => zord(a) - zord(b) || a.localeCompare(b);
+  const srcs = [...new Set(flows.map(f => f.from))].sort(byZone);
+  const dsts = [...new Set(flows.map(f => f.to))].sort(byZone);
+
+  const outSum = {}, inSum = {};
+  flows.forEach(f => { outSum[f.from] = (outSum[f.from] || 0) + val(f); inSum[f.to] = (inSum[f.to] || 0) + val(f); });
+  const maxCol = Math.max(1, ...srcs.map(z => outSum[z] || 0), ...dsts.map(z => inSum[z] || 0));
+
+  const W = Math.max(560, root.clientWidth || 900);
+  const nodeW = 150, pad = 26, gap = 30;
+  const scale = 460 / maxCol;                       // px per unit
+  const colH = (names, sums) => names.reduce((h, z) => h + Math.max(20, sums[z] * scale), 0) + gap * (names.length - 1);
+  const H = Math.max(240, Math.ceil(Math.max(colH(srcs, outSum), colH(dsts, inSum))) + pad * 2);
+  const svg = svgEl("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}` });
+  root.append(svg);
+
+  const x0 = 8, x1 = W - nodeW - 8;
+  const place = (names, sums) => {
+    const nodes = {};
+    let y = pad;
+    for (const z of names) {
+      const h = Math.max(20, sums[z] * scale);
+      nodes[z] = { y, h };
+      y += h + gap;
+    }
+    return nodes;
+  };
+  const L = place(srcs, outSum), R = place(dsts, inSum);
+  const curL = {}, curR = {};
+  srcs.forEach(z => curL[z] = L[z].y);
+  dsts.forEach(z => curR[z] = R[z].y);
+
+  // ribbons first (under the node bars)
+  const linkLayer = svgEl("g");
+  svg.append(linkLayer);
+  // sort links by source rank, then by target node y, to minimize crossings
+  const sorted = [...flows].sort((a, b) =>
+    (srcs.indexOf(a.from) - srcs.indexOf(b.from)) || (R[a.to].y - R[b.to].y) || byZone(a.to, b.to));
+  for (const f of sorted) {
+    const w = Math.max(2, val(f) * scale);
+    const sy = curL[f.from], ty = curR[f.to];
+    curL[f.from] = sy + w; curR[f.to] = ty + w;
+    const mx = (x0 + nodeW + x1) / 2;
+    const color = zoneColor[f.from] || "var(--muted)";
+    const d = `M ${x0 + nodeW} ${sy} C ${mx} ${sy} ${mx} ${ty} ${x1} ${ty} ` +
+              `L ${x1} ${ty + w} C ${mx} ${ty + w} ${mx} ${sy + w} ${x0 + nodeW} ${sy + w} Z`;
+    const p = svgEl("path", {
+      class: "sankey-link", d,
+      fill: color, "fill-opacity": 0.32,
+      stroke: color, "stroke-opacity": 0.55, "stroke-width": 0.8,
+    });
+    p.dataset.flow = `${f.from}→${f.to}`;
+    linkLayer.append(p);
+  }
+  // zone filter: hide ribbons/nodes that don't involve the selected zone
+  if (state.zoneAny) {
+    $$(".sankey-link", linkLayer).forEach(l => {
+      if (!flowTouches(l.dataset.flow, state.zoneAny)) l.style.display = "none";
+    });
+  }
+
+  // node bars + labels
+  const nodeLayer = svgEl("g");
+  svg.append(nodeLayer);
+  const drawNode = (z, x, node, side) => {
+    const g = svgEl("g", { class: "sankey-node" });
+    g.dataset.zoneTip = z;
+    g.dataset.zone = z;
+    g.append(svgEl("rect", { x, y: node.y, width: nodeW, height: node.h, rx: 0,
+                             fill: zoneColor[z] || "var(--muted)", "fill-opacity": 0.9 }));
+    const anchor = side === "L" ? x + nodeW + 6 : x - 6;
+    const ta = side === "L" ? "start" : "end";
+    const zone = DATA.zones.find(q => q.name === z);
+    const t = svgEl("text", { x: anchor, y: node.y + node.h / 2 - (zone && zone.subnets.length ? 0 : 4), "text-anchor": ta }, z);
+    g.append(t);
+    if (zone && zone.subnets.length) {
+      g.append(svgEl("text", { x: anchor, y: node.y + node.h / 2 + 12, "text-anchor": ta, class: "sub" },
+                     zone.subnets.map(s => s.values[0].replace(/ \(subnet of.*\)/, "")).join(" ")));
+    }
+    g.addEventListener("click", () => toggleZone(z, side));
+    nodeLayer.append(g);
+  };
+  srcs.forEach(z => drawNode(z, x0, L[z], "L"));
+  dsts.forEach(z => drawNode(z, x1, R[z], "R"));
+  // zone filter: hide nodes with no visible ribbon
+  if (state.zoneAny) {
+    const vz = new Set(flows.flatMap(f => [f.from, f.to]));
+    $$(".sankey-node", nodeLayer).forEach(n => {
+      if (!vz.has(n.dataset.zone)) n.style.display = "none";
+    });
+  }
+
+  bindFlowHandlers(svg);
+}
+
+// ---------- zone x zone OD matrix ----------
+function renderMatrix() {
+  const root = $("#matrix");
+  if (!root || !DATA) return;
+  root.replaceChildren();
+  const flows = visibleFlows();
+  const kindRank = { sslvpn: 0, wan: 1, ipsec: 2, internal: 3 };
+  const zones = [...DATA.zones].sort((a, b) => (kindRank[a.kind] ?? 3) - (kindRank[b.kind] ?? 3) || a.name.localeCompare(b.name));
+  const names = zones.map(z => z.name);
+  const hasBytes = flows.some(f => f.bytes_num > 0);
+  const val = f => (hasBytes ? (f.bytes_num || 0) : 0) || f.policies.length || 1;
+  const byKey = {};
+  flows.forEach(f => { byKey[f.from + "→" + f.to] = f; });
+  const maxV = Math.max(1, ...flows.map(val));
+
+  const table = el("table", "matrix");
+  const thead = el("thead");
+  const hr = el("tr");
+  hr.append(el("th", null, "from \\ to"));
+  names.forEach(n => {
+    const th = el("th", "zone-h");
+    th.dataset.zone = n;
+    th.tabIndex = 0;
+    const sw = el("span", "mx-swatch");
+    sw.style.background = zoneColor[n] || "var(--muted)";
+    th.append(sw, document.createTextNode(n));
+    th.addEventListener("click", () => toggleZone(n));
+    hr.append(th);
+  });
+  thead.append(hr);
+  table.append(thead);
+  const tbody = el("tbody");
+  for (const from of names) {
+    const tr = el("tr");
+    const rh = el("th", "row-h");
+    rh.dataset.zone = from;
+    rh.tabIndex = 0;
+    const sw = el("span", "mx-swatch");
+    sw.style.background = zoneColor[from] || "var(--muted)";
+    rh.append(sw, document.createTextNode(from));
+    rh.addEventListener("click", () => toggleZone(from));
+    tr.append(rh);
+    for (const to of names) {
+      const td = el("td", "mx");
+      td.dataset.f = from; td.dataset.t = to;
+      if (from === to) {
+        td.classList.add("empty");
+        td.textContent = "–";
+      } else {
+        const f = byKey[from + "→" + to];
+        if (f) {
+          const v = val(f);
+          const alpha = 0.10 + 0.55 * (v / maxV);
+          td.style.background = `color-mix(in srgb, var(--series-1) ${Math.round(alpha * 100)}%, transparent)`;
+          td.textContent = hasBytes ? fmtBytes(v) : String(f.policies.length);
+          td.dataset.flow = `${from}→${to}`;
+          td.tabIndex = 0;
+        } else {
+          td.classList.add("empty");
+          td.textContent = "·";
+        }
+      }
+      tr.append(td);
+    }
+    tbody.append(tr);
+  }
+  table.append(tbody);
+  root.append(table);
+  // zone filter: hide cells outside the selected row/column, highlight its headers
+  if (state.zoneAny) {
+    $$("#matrix td.mx", root).forEach(td => {
+      if (td.dataset.f !== state.zoneAny && td.dataset.t !== state.zoneAny) td.style.display = "none";
+    });
+    $$("#matrix th[data-zone]", root).forEach(th => {
+      if (th.dataset.zone === state.zoneAny) th.style.outline = "2px solid var(--text-primary)";
+    });
+  }
+  bindFlowHandlers(root);
+}
+
+// ---------- policies ----------
+function setupPolicyFilters() {
+  $("#f-search").addEventListener("input", e => { state.search = e.target.value.trim().toLowerCase(); renderPolicies(); });
+  $("#f-from").addEventListener("change", e => { state.from = e.target.value; renderPolicies(); });
+  $("#f-to").addEventListener("change", e => { state.to = e.target.value; renderPolicies(); });
+  $("#f-flag").addEventListener("change", e => { state.flag = e.target.value; renderPolicies(); });
+  $("#f-reset").addEventListener("click", () => {
+    Object.assign(state, { search: "", from: "", to: "", flag: "", zoneAny: "", zoneSide: null });
+    $("#f-search").value = ""; $("#f-from").value = ""; $("#f-to").value = ""; $("#f-flag").value = "";
+    updateZoneSelection(); renderMap(); renderPolicies();
+  });
+  $$("#policy-table th[data-sort]").forEach(th => th.addEventListener("click", () => {
+    const k = th.dataset.sort;
+    state.dir = state.sort === k ? -state.dir : (k === "bytes_num" ? -1 : 1);
+    state.sort = k;
+    renderPolicies();
+  }));
+}
+
+function fillZoneSelect(sel) {
+  const cur = sel.value;
+  sel.replaceChildren(new Option("any zone", ""));
+  DATA.zones.forEach(z => sel.append(new Option(z.name, z.name)));
+  sel.value = cur;
+}
+
+function buildHaystack(p) {
+  const parts = [p.name, p.comments, p.id, ...p.srcintf, ...p.dstintf, ...p.srcaddr, ...p.dstaddr,
+    ...p.service, ...p.groups, ...p.users, p.summary];
+  for (const a of [...p.srcaddr, ...p.dstaddr]) {
+    const o = DATA.addresses[a];
+    if (o) parts.push(...(o.values || []), ...(o.resolved || []));
+  }
+  for (const s of p.service) {
+    const o = DATA.services[s];
+    if (o) parts.push(...(o.values || []), ...(o.members || []));
+  }
+  return parts.join(" ").toLowerCase();
+}
+
+function policyVisible(p, hay) {
+  if (state.zoneAny) {
+    if (state.zoneSide === "L" && !p.srcintf.includes(state.zoneAny)) return false;
+    else if (state.zoneSide === "R" && !p.dstintf.includes(state.zoneAny)) return false;
+    else if (!state.zoneSide && !p.srcintf.includes(state.zoneAny) && !p.dstintf.includes(state.zoneAny)) return false;
+  }
+  if (state.from && !p.srcintf.includes(state.from)) return false;
+  if (state.to && !p.dstintf.includes(state.to)) return false;
+  if (state.flag === "__any" && !p.flags.length) return false;
+  if (state.flag && state.flag !== "__any" && !p.flags.some(f => f.key === state.flag)) return false;
+  if (state.search && !hay.includes(state.search)) return false;
+  return true;
+}
+
+function renderPolicies(highlightId) {
+  if (!DATA) return;
+  fillZoneSelect($("#f-from"));
+  fillZoneSelect($("#f-to"));
+  const tb = $("#policy-table tbody");
+  tb.replaceChildren();
+  const rows = DATA.policies
+    .map(p => ({ p, hay: buildHaystack(p) }))
+    .filter(({ p, hay }) => policyVisible(p, hay))
+    .sort((a, b) => {
+      const k = state.sort, d = state.dir;
+      const va = a.p[k], vb = b.p[k];
+      if (va === undefined || va === null) return 1;
+      if (vb === undefined || vb === null) return -1;
+      return (typeof va === "number" ? va - vb : String(va).localeCompare(String(vb))) * d;
+    });
+  $("#policy-count").textContent = `${rows.length} of ${DATA.policies.length} policies`;
+  $$("#policy-table th[data-sort]").forEach(th => {
+    th.classList.toggle("sorted-asc", th.dataset.sort === state.sort && state.dir === 1);
+    th.classList.toggle("sorted-desc", th.dataset.sort === state.sort && state.dir === -1);
+  });
+  for (const { p } of rows) {
+    const tr = el("tr");
+    if (p.implicit) tr.classList.add("implicit");
+    if (highlightId && p.id === highlightId) tr.classList.add("selected-row");
+    tr.dataset.pid = p.id;
+
+    tr.append(el("td", "num", String(p.seq)));
+    tr.append(el("td", null, p.id));
+    const nameTd = el("td");
+    nameTd.append(el("div", "pname", p.name || (p.chain ? `${p.chain} rule` : "(no name)")));
+    if (p.summary) nameTd.append(el("div", "psum", p.summary));
+    if (p.comments && p.comments !== p.name) nameTd.append(el("div", "pcomment", p.comments));
+    tr.append(nameTd);
+
+    const zt = el("td");
+    const fl = el("span", "cell-list");
+    (p.srcintf_raw || p.srcintf).forEach(z => fl.append(zoneBadge(z)));
+    zt.append(fl, el("span", "arrow", "→"));
+    const f2 = el("span", "cell-list");
+    (p.dstintf_raw || p.dstintf).forEach(z => f2.append(zoneBadge(z)));
+    zt.append(f2);
+    tr.append(zt);
+
+    const srcTd = el("td"), dstTd = el("td");
+    const s1 = el("span", "cell-list"); p.srcaddr.forEach(a => s1.append(addrChip(a, p.srcintf[0])));
+    const s2 = el("span", "cell-list"); p.dstaddr.forEach(a => s2.append(addrChip(a, p.dstintf[0])));
+    srcTd.append(s1); dstTd.append(s2);
+    tr.append(srcTd, dstTd);
+
+    const svcTd = el("td");
+    const sc = el("span", "cell-list"); p.service.forEach(s => sc.append(svcChip(s)));
+    svcTd.append(sc);
+    tr.append(svcTd);
+
+    tr.append(el("td", null, [...p.groups, ...p.users].join(", ") || "–"));
+
+    const act = el("td");
+    act.append(el("span", p.action === "accept" ? "act-accept" : "act-deny", p.action));
+    if (p.nat === "enable") act.append(el("div", "pcomment", `NAT: ${p.poolname.join(", ") || "yes"}`));
+    if (p.status === "disable") act.append(el("div", "pcomment", "disabled"));
+    if (p.logtraffic && p.logtraffic !== "all") act.append(el("div", "pcomment", `log: ${p.logtraffic}`));
+    tr.append(act);
+
+    const bt = el("td", "num");
+    bt.append(el("div", null, p.bytes ?? fmtBytes(p.bytes_num)));
+    if (p.bytes_num) {
+      const bar = el("div", "bar");
+      bar.style.width = `${Math.min(100, Math.max(2, Math.log10(p.bytes_num + 1) * 12))}px`;
+      bt.append(bar);
+    }
+    tr.append(bt);
+
+    const fTd = el("td");
+    const fc = el("span", "cell-list"); p.flags.forEach(f => fc.append(flagChip(f)));
+    fTd.append(fc);
+    tr.append(fTd);
+
+    tb.append(tr);
+  }
+  if (highlightId) {
+    const row = $(`#policy-table tr[data-pid="${CSS.escape(highlightId)}"]`);
+    if (row) row.scrollIntoView({ block: "center" });
+  }
+}
+
+// ---------- objects ----------
+function setupObjectFilter() {
+  $("#o-search").addEventListener("input", e => renderObjects(e.target.value.trim().toLowerCase()));
+}
+function renderObjects(filter) {
+  if (!DATA) return;
+  const tb = $("#object-table tbody");
+  tb.replaceChildren();
+  const rows = Object.values(DATA.addresses).filter(a =>
+    !filter || a.name.toLowerCase().includes(filter) ||
+    (a.values || []).some(v => v.toLowerCase().includes(filter)) ||
+    (a.comment || "").toLowerCase().includes(filter));
+  for (const a of rows.sort((x, y) => x.name.localeCompare(y.name))) {
+    const tr = el("tr");
+    const n = el("td"); n.append(el("span", "pname", a.name));
+    tr.append(n, el("td", null, a.type || a.kind), el("td", null, (a.values || []).join("; ") || "–"),
+               el("td", null, (a.zones || []).join(", ") || "–"),
+               el("td", null, (a.used_in || []).join(", ") || "–"),
+               el("td", null, a.comment || ""));
+    tb.append(tr);
+  }
+}
+
+// ---------- VPN ----------
+function kvTable(settings, skip = new Set()) {
+  const dl = el("dl", "kv");
+  for (const [k, v] of Object.entries(settings || {})) {
+    if (skip.has(k)) continue;
+    const val = Array.isArray(v) ? v.join(" ") : v;
+    if (val === "" || val === undefined) continue;
+    dl.append(el("dt", null, k), el("dd", null, String(val)));
+  }
+  return dl;
+}
+function renderVpn() {
+  const root = $("#vpn-content");
+  root.replaceChildren();
+  if (!DATA) return;
+  const vpn = DATA.vpn || {};
+  (vpn.ipsec || []).forEach(t => {
+    const card = el("div");
+    card.append(el("h3", null, `IPsec tunnel: ${t.name}`));
+    card.append(kvTable(t.settings));
+    if (t.phase2 && t.phase2.length) {
+      const tb = el("table");
+      const thead = el("thead");
+      thead.append(...["Phase 2", "Settings"].map(h => el("th", null, h)));
+      tb.append(thead);
+      const body = el("tbody");
+      t.phase2.forEach(p2 => {
+        const tr = el("tr");
+        tr.append(el("td", null, p2.name), el("td", null, Object.entries(p2.settings || {})
+          .map(([k, v]) => `${k}=${Array.isArray(v) ? v.join(" ") : v}`).join(" ")));
+        body.append(tr);
+      });
+      tb.append(body);
+      card.append(tb);
+    }
+    if (t.local) card.append(el("p", "muted", `local: ${t.local.map(x => x.name).join(", ")} · remote: ${t.remote.map(x => x.name).join(", ")}`));
+    root.append(card);
+  });
+  (vpn.ipsec_proposals || []).forEach(pr => {
+    const card = el("div");
+    card.append(el("h3", null, `IPsec proposal: ${pr.name}`));
+    card.append(kvTable(pr.settings));
+    root.append(card);
+  });
+  if (vpn.ssl && (Object.keys(vpn.ssl.settings || {}).length || (vpn.ssl.portals || []).length || (vpn.ssl.auth_rules || []).length)) {
+    const card = el("div");
+    card.append(el("h3", null, "SSL-VPN / remote access"));
+    card.append(kvTable(vpn.ssl.settings));
+    (vpn.ssl.auth_rules || []).forEach(r => card.append(el("p", "muted", `auth rule ${r.id}: ${Object.entries(r).filter(([k]) => k !== "id").map(([k, v]) => `${k}=${v}`).join(" ")}`)));
+    (vpn.ssl.portals || []).forEach(p => card.append(el("p", null, `portal ${p.name}: ${Object.entries(p.settings || {}).map(([k, v]) => `${k}=${Array.isArray(v) ? v.join(" ") : v}`).join(" ")}`)));
+    root.append(card);
+  }
+  if (!root.children.length) root.append(el("p", "muted", "No VPN configuration in the export."));
+}
+
+// ---------- overview ----------
+function pairKey(p) { return `${p.from_site}|${p.from_zone}|${p.to_site}|${p.to_zone}`; }
+
+function renderOverview() {
+  const pairs = {};
+  RAW.paths.forEach(p => { (pairs[pairKey(p)] ||= []).push(p); });
+  const pairList = Object.values(pairs);
+  const anyPairs = pairList.filter(ps => ps.some(p => p.any)).length;
+  const unlogged = RAW.paths.filter(p => !p.logged).length;
+  const stats = $("#stats");
+  stats.replaceChildren();
+  const tile = (label, value, sub, alert) => {
+    const t = el("div", "stat" + (alert ? " alert" : ""));
+    t.append(el("div", "label", label), el("div", "value", String(value)), el("div", "sub", sub));
+    stats.append(t);
+  };
+  tile("Sites / tunnels", `${RAW.sites.length} / ${RAW.links.length}`,
+    RAW.links.map(l => `${l.a.tunnel} ⇄ ${l.b.tunnel}`).join(", ") || "no tunnel matched between the sites");
+  tile("Zone pairs reachable across sites", pairList.length, `${RAW.paths.length} policy combinations`);
+  tile("…of which with any service", anyPairs, "both firewalls allow ALL for these zone pairs", anyPairs > 0);
+  tile("Paths not fully logged", unlogged, "log ≠ all on at least one side", unlogged > 0);
+  tile("Tunnel policies without counterpart", RAW.one_sided.length, "allowed on one side only", RAW.one_sided.length > 0);
+
+  const root = $("#xnetwork");
+  root.replaceChildren();
+  if (!RAW.links.length) root.append(el("p", "muted", "No IPsec tunnel between the loaded sites could be matched via the selectors."));
+  RAW.links.forEach((l, i) => root.append(linkBlock(l, i)));
+  requestAnimationFrame(drawOverviewEdges);
+
+  const dirSel = $("#x-dir");
+  dirSel.replaceChildren(new Option("both", ""));
+  [...new Set(RAW.paths.map(p => `${p.from_site} → ${p.to_site}`))].forEach(d => dirSel.append(new Option(d, d)));
+  dirSel.value = xstate.dir;
+  renderPaths();
+  renderOneSided();
+}
+
+function linkBlock(l, i) {
+  const wrap = el("div", "xlink");
+  wrap.dataset.link = i;
+  const mkCol = (side) => {
+    const col = el("div", "site-col");
+    const head = el("div", "site-head");
+    head.append(el("h3", null, side.site), el("span", "muted", SITES[side.site].meta.vendor));
+    col.append(head);
+    const site = SITES[side.site];
+    const tzone = site.zones.find(z => z.name === side.tunnel);
+    site.zones.forEach(z => {
+      const inactive = tzone && z.name !== tzone.name && z.kind !== "wan";
+      const b = zoneBox(z, { compact: true });
+      if (inactive) b.classList.add("inactive");
+      col.append(b);
+    });
+    return col;
+  };
+  const mid = el("div", "tunnel-box");
+  mid.append(
+    el("div", "t1", `${l.a.tunnel} ⇄ ${l.b.tunnel}`),
+    el("div", "t2", `local ${l.a.local.map(x => x.name).join(", ")} → remote ${l.a.remote.map(x => x.name).join(", ")}`),
+    el("div", l.selectors_match ? "ok" : "bad",
+       l.selectors_match ? "selectors mirror each other" : "selectors differ!"),
+  );
+  mid.append(svgEl("svg", { class: "xedges" }));
+  wrap.append(mkCol(l.a), mid, mkCol(l.b));
+  return wrap;
+}
+
+function drawOverviewEdges() {
+  $$("#xnetwork .xlink").forEach(wrap => {
+    const i = +wrap.dataset.link;
+    const l = RAW.links[i];
+    const svg = wrap.querySelector("svg.xedges");
+    svg.replaceChildren();
+    const wr = wrap.getBoundingClientRect();
+    const boxOf = (site, zone) => {
+      const col = [...wrap.querySelectorAll(".site-col")][site === l.a.site ? 0 : 1];
+      const b = col.querySelector(`.zone[data-zone="${CSS.escape(zone)}"]`);
+      if (!b) return null;
+      const r = b.getBoundingClientRect();
+      return { x: site === l.a.site ? r.right - wr.left : r.left - wr.left, y: r.top - wr.top + r.height / 2 };
+    };
+    RAW.paths.filter(p => (p.from_site === l.a.site && p.to_site === l.b.site) || (p.from_site === l.b.site && p.to_site === l.a.site))
+      .forEach(p => {
+        const a = p.from_site === l.a.site ? boxOf(p.from_site, p.from_zone) : boxOf(p.from_site, p.from_zone);
+        const b = p.to_site === l.a.site ? boxOf(p.to_site, p.to_zone) : boxOf(p.to_site, p.to_zone);
+        if (!a || !b) return;
+        svg.append(svgEl("line", {
+          x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+          class: "edge",
+          "stroke-width": 2,
+        }));
+      });
+  });
+}
+
+function setupPathFilters() {
+  $("#x-search").addEventListener("input", e => { xstate.search = e.target.value.trim().toLowerCase(); renderPaths(); });
+  $("#x-dir").addEventListener("change", e => { xstate.dir = e.target.value; renderPaths(); });
+  $("#x-any").addEventListener("change", e => { xstate.any = e.target.checked; renderPaths(); });
+  $("#x-reset").addEventListener("click", () => {
+    Object.assign(xstate, { search: "", dir: "", any: false });
+    $("#x-search").value = ""; $("#x-dir").value = ""; $("#x-any").checked = false;
+    renderPaths();
+  });
+}
+
+function pathHay(p) {
+  const nets = [...p.src, ...p.dst].map(s => `${s.cidr} ${s.names.join(" ")}`).join(" ");
+  return `${p.from_site} ${p.from_zone} ${p.to_site} ${p.to_zone} ${p.tunnel} ${p.services.join(" ")} ${p.ports} ${nets} ${p.out.name} ${p.in.name} ${p.out.id} ${p.in.id}`.toLowerCase();
+}
+
+function polRefCell(ref) {
+  const d = el("div", "polref");
+  const a = el("a", null, `#${ref.id} ${ref.name}`);
+  a.href = "#";
+  a.addEventListener("click", e => {
+    e.preventDefault();
+    selectView(ref.site);
+    selectSection("policies");
+    renderPolicies(ref.id);
+  });
+  d.append(a, el("span", "muted", `services: ${ref.services.join(", ")} · log: ${ref.log}${ref.bytes ? ` · ${ref.bytes}` : ""}`));
+  return d;
+}
+
+function renderPaths() {
+  const tb = $("#path-table tbody");
+  tb.replaceChildren();
+  const rows = RAW.paths.filter(p => {
+    if (xstate.dir && `${p.from_site} → ${p.to_site}` !== xstate.dir) return false;
+    if (xstate.any && !p.any) return false;
+    if (xstate.search && !pathHay(p).includes(xstate.search)) return false;
+    return true;
+  });
+  $("#path-count").textContent = `${rows.length} of ${RAW.paths.length} paths`;
+  for (const p of rows) {
+    const tr = el("tr");
+    const fromTd = el("td");
+    fromTd.append(el("div", null, `${p.from_site} · ${p.from_zone}`));
+    const srcTd = el("td");
+    p.src.forEach(s => srcTd.append(el("div", null, s.cidr + (s.names.length ? `  (${s.names.join(", ")})` : ""))));
+    const toTd = el("td");
+    toTd.append(el("div", null, `${p.to_site} · ${p.to_zone}`));
+    const dstTd = el("td");
+    p.dst.forEach(s => dstTd.append(el("div", null, s.cidr + (s.names.length ? `  (${s.names.join(", ")})` : ""))));
+    const svcTd = el("td");
+    svcTd.append(el("div", null, p.services.join(", ") || "–"), el("div", "muted", p.ports));
+    const findTd = el("td");
+    if (p.any) findTd.append(flagChip({ key: "all-service", text: "any service end to end" }));
+    if (!p.logged) findTd.append(flagChip({ key: "log", text: "not fully logged" }));
+    if (p.unknown) findTd.append(flagChip({ key: "unnamed", text: "service unknown" }));
+    tr.append(fromTd, srcTd, toTd, dstTd, svcTd, (() => { const t = el("td"); t.append(polRefCell(p.out)); return t; })(),
+              (() => { const t = el("td"); t.append(polRefCell(p.in)); return t; })(), findTd);
+    tb.append(tr);
+  }
+}
+
+function renderOneSided() {
+  const root = $("#one-sided");
+  root.replaceChildren();
+  if (!RAW.one_sided.length) {
+    root.append(el("p", "muted", "Every tunnel policy has a counterpart on the other firewall."));
+    return;
+  }
+  const tb = el("table");
+  const head = el("thead"); head.append(...["Site", "Direction", "Policy", "Reason"].map(h => el("th", null, h)));
+  const body = el("tbody");
+  RAW.one_sided.forEach(o => {
+    const tr = el("tr");
+    tr.append(el("td", null, o.site), el("td", null, o.direction));
+    const pc = el("td"); pc.append(polRefCell(o.policy)); tr.append(pc);
+    tr.append(el("td", null, o.reason));
+    body.append(tr);
+  });
+  tb.append(head, body);
+  root.append(tb);
+}
+
+// ---------- tooltip ----------
+function setupTooltip() {
+  const tip = $("#tooltip");
+  let current = null;
+  const place = (x, y) => {
+    const pad = 14, r = tip.getBoundingClientRect();
+    let left = x + pad, top = y + pad;
+    if (left + r.width > window.innerWidth - 8) left = x - r.width - pad;
+    if (top + r.height > window.innerHeight - 8) top = y - r.height - pad;
+    tip.style.left = `${Math.max(8, left)}px`;
+    tip.style.top = `${Math.max(8, top)}px`;
+  };
+  const targetOf = e => e.target.closest?.("[data-addr],[data-svc],[data-zone-tip],[data-flow],[data-flag]");
+  const show = (t, x, y) => {
+    const content = buildTip(t);
+    if (!content.length) return;
+    tip.replaceChildren(...content);
+    tip.hidden = false;
+    current = t;
+    place(x, y);
+  };
+  const hide = () => { tip.hidden = true; current = null; };
+  document.addEventListener("pointerover", e => {
+    const t = targetOf(e);
+    if (t && t !== current) show(t, e.clientX, e.clientY);
+    else if (!t && current) hide();
+  });
+  document.addEventListener("pointermove", e => { if (current) place(e.clientX, e.clientY); });
+  document.addEventListener("focusin", e => {
+    const t = targetOf(e);
+    if (t) { const r = t.getBoundingClientRect(); show(t, r.left, r.bottom); }
+  });
+  document.addEventListener("focusout", hide);
+  window.addEventListener("scroll", hide, { passive: true });
+}
+
+function buildTip(t) {
+  const out = [];
+  if (t.dataset.addr && DATA) {
+    const a = DATA.addresses[t.dataset.addr];
+    if (a) {
+      out.push(el("div", "tt-title", a.name), el("div", "tt-sub", `${a.kind} / ${a.type}`));
+      (a.values || []).forEach(v => out.push(el("div", "tt-val", v)));
+      if (a.resolved) out.push(el("ul", null), ...a.resolved.map(r => { const li = el("li", null, r); return li; }));
+      if (a.used_in && a.used_in.length) out.push(el("div", "tt-note", `used in policies: ${a.used_in.join(", ")}`));
+      if (a.zones && a.zones.length) out.push(el("div", "tt-note", `zones: ${a.zones.join(", ")}`));
+      if (a.comment) out.push(el("div", "tt-note", a.comment));
+      const site = RAW.sites.find(s => s.addresses[t.dataset.addr]);
+      return out;
+    }
+  }
+  if (t.dataset.svc && DATA) {
+    const s = DATA.services[t.dataset.svc];
+    if (s) {
+      out.push(el("div", "tt-title", s.name));
+      (s.values || []).forEach(v => out.push(el("div", "tt-val", v)));
+      if (s.members) out.push(el("div", "tt-note", `members: ${s.members.join(", ")}`));
+      if (s.used_in && s.used_in.length) out.push(el("div", "tt-note", `used in policies: ${s.used_in.join(", ")}`));
+      return out;
+    }
+  }
+  if (t.dataset.zoneTip && DATA) {
+    const z = DATA.zones.find(z => z.name === t.dataset.zoneTip);
+    if (z) {
+      out.push(el("div", "tt-title", z.name), el("div", "tt-sub", `${KIND_LABEL[z.kind] || z.kind}${z.subnet_source ? " · " + z.subnet_source : ""}`));
+      z.subnets.forEach(s => out.push(el("div", "tt-val", `${s.name}: ${s.values.join("; ")}`)));
+      z.info.forEach(i => out.push(el("div", "tt-note", i)));
+      if (z.objects.length) out.push(el("div", "tt-note", `objects: ${z.objects.join(", ")}`));
+      return out;
+    }
+  }
+  if (t.dataset.flow && DATA) {
+    const [from, to] = t.dataset.flow.split("→");
+    const f = DATA.flows.find(f => f.from === from && f.to === to);
+    if (f) {
+      out.push(el("div", "tt-title", `${from} → ${to}`));
+      out.push(el("div", "tt-val", `${f.policies.length} policies`));
+      out.push(el("div", "tt-note", `policy IDs: ${f.policies.join(", ")} · traffic: ${fmtBytes(f.bytes_num)}`));
+      return out;
+    }
+  }
+  if (t.dataset.flag) {
+    const [sev, label] = FLAG_META[t.dataset.flag] || ["sev-info", t.dataset.flag];
+    out.push(el("div", "tt-title", label), el("div", "tt-sub", t.textContent));
+    return out;
+  }
+  return out;
+}

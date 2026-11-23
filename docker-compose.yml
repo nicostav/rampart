@@ -1,0 +1,45 @@
+name: fwreview
+
+# One-file setup: plain `docker compose up -d` works everywhere — including
+# restricted sandboxes where Docker bridge networking (veth) is unavailable.
+# Default network_mode is "host" (app on host port 8000, no port mapping needed).
+# On a normal Docker host you can set FW_NETWORK_MODE=bridge in .env to use the
+# default bridge network with the ports: mapping below instead.
+services:
+  fwreview:
+    build:
+      context: .
+      network: host   # build RUN steps need network; host net works everywhere
+    image: fwreview:latest
+    restart: unless-stopped
+    network_mode: ${FW_NETWORK_MODE:-host}
+    ports:
+      - "${FW_BIND:-8000}:8000"   # only applied when FW_NETWORK_MODE=bridge (host mode ignores ports)
+    # with host networking, change the listen port via FW_ADDR (default 0.0.0.0:8000)
+    command: ["serve", "-addr", "${FW_ADDR:-0.0.0.0:8000}", "-data", "/data", "-web", "/app/web"]
+    volumes:
+      - fw-data:/data   # SQLite db + uploaded configs (never served over HTTP)
+    environment:
+      # read from .env automatically by compose (no env_file needed; missing .env is fine)
+      - FW_ADMIN_PASSWORD=${FW_ADMIN_PASSWORD:-}   # first start auto-creates the admin
+      - FW_ADMIN_NAME=${FW_ADMIN_NAME:-}
+      - TZ=${TZ:-UTC}
+    # Optional TLS reverse proxy for internet/LAN exposure (bridge mode only —
+    # in host mode the app is already directly on host port 8000):
+    #   1. put fullchain.pem + privkey.pem into ./certs/ (see nginx.conf header)
+    #   2. uncomment the nginx service below
+    #   3. FW_NETWORK_MODE=bridge FW_BIND=8000:8000 docker compose --profile proxy up -d
+
+  # nginx:
+  #   image: nginx:alpine
+  #   profiles: ["proxy"]
+  #   ports:
+  #     - "443:443"
+  #   volumes:
+  #     - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+  #     - ./certs:/etc/nginx/certs:ro
+  #   depends_on:
+  #     - fwreview
+
+volumes:
+  fw-data:

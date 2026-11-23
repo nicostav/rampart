@@ -1,0 +1,15 @@
+<!-- @dsCard group="Core" height=136 subtitle="Elev-2 surface, hairline border, 16px radius; hover raises to elev-3" -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Card — preview</title>
+<style>body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-display);padding:20px 24px}#root{display:flex;gap:16px;align-items:flex-start}#root>*{flex:1}</style></head>
+<body>
+<div id="root"></div>
+<script>
+var N = window.NorthgridDesignSystem_b9d65c, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(h(React.Fragment, null,
+  h(N.Card, { title: 'Deployment', subtitle: 'main@a3f9c1', interactive: true }, '12s build time'),
+  h(N.Card, { title: 'Latest deploy', subtitle: '2 minutes ago' }, h(N.Badge, { tone: 'success' }, 'DEPLOYED'))));
+</script>
+</body>
+</html>

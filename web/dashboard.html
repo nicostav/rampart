@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rampart — Firewalls</title>
+  <link rel="icon" type="image/png" href="static/assets/nodath-favicon-32.png">
+  <link rel="stylesheet" href="static/fonts.css">
+  <!-- preload the latin display/mono faces so the top bar never flashes the fallback font on navigation -->
+  <link rel="preload" href="static/fonts/SpaceGrotesk-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/SpaceGrotesk-500-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/SpaceGrotesk-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/SpaceGrotesk-700-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/IBMPlexMono-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/IBMPlexMono-500-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="static/style.css">
+</head>
+<body class="viz-root">
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <img src="static/assets/nodath-logo-mark.png" alt="Nodath">
+        <h1>Rampart</h1>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="Main">
+        <button type="button" role="tab" aria-selected="true">Firewalls</button>
+      </nav>
+      <div class="topbar-side">
+        <span id="subtitle" class="muted"></span>
+        <button id="logout-btn" class="ghost" type="button">Log out</button>
+      </div>
+    </header>
+
+    <div class="app-body no-sidebar">
+      <div class="content">
+      <div id="warnings"></div>
+      <main>
+        <div class="dash-toolbar">
+          <h2>Firewall entries</h2>
+          <div class="dash-actions">
+            <button id="review-btn" class="primary" type="button" disabled>Open review</button>
+            <button id="add-btn" class="primary" type="button">Add firewall</button>
+          </div>
+        </div>
+
+        <section class="card">
+          <div class="table-wrap">
+            <table id="fw-table" class="fw-table">
+              <thead><tr>
+                <th><input type="checkbox" id="select-all" aria-label="select all"></th>
+                <th>Name</th><th>Vendor</th><th>Owner</th><th>Files</th><th>Created</th><th>Actions</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+      </div>
+    </div>
+  </div>
+
+  <div class="dialog-overlay" id="add-dialog" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="add-title">
+      <h3 id="add-title">Add firewall</h3>
+      <form id="create-form">
+        <label>Name
+          <input id="new-name" type="text" placeholder="e.g. HQ" required aria-label="New firewall name">
+        </label>
+        <label>Type
+          <select id="new-vendor" aria-label="Firewall type">
+            <option value="fortigate">fortigate</option>
+            <option value="mikrotik">mikrotik</option>
+          </select>
+        </label>
+        <p class="note muted">The config export is uploaded after creation, from the entry's “Upload” action.</p>
+        <div class="dialog-actions">
+          <button type="button" class="ghost" id="add-cancel">Cancel</button>
+          <button type="submit" class="primary">Create</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="dialog-overlay" id="upload-dialog" hidden>
+    <div class="dialog dialog-wide" role="dialog" aria-modal="true" aria-labelledby="upload-title">
+      <h3 id="upload-title">Upload config</h3>
+      <div class="dialog-body">
+        <p class="note muted" id="upload-sub"></p>
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Drop config files here or click to choose">
+          Drop export files here, or click to choose
+          <input type="file" id="file-input" multiple>
+        </div>
+        <div class="upload-status" id="upload-status"></div>
+        <div class="file-list" id="file-list"></div>
+        <div class="dialog-actions">
+          <button type="button" class="ghost" id="upload-close">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dialog-overlay" id="rename-dialog" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="rename-title">
+      <h3 id="rename-title">Rename firewall</h3>
+      <form id="rename-form">
+        <label>Name
+          <input id="rename-name" type="text" required aria-label="New firewall name">
+        </label>
+        <div class="dialog-actions">
+          <button type="button" class="ghost" id="rename-cancel">Cancel</button>
+          <button type="submit" class="primary">Rename</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="dialog-overlay" id="delete-dialog" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-msg">
+      <h3 id="delete-title">Delete firewall?</h3>
+      <p class="note muted" id="delete-msg"></p>
+      <div class="dialog-actions">
+        <button type="button" class="ghost" id="delete-cancel">Cancel</button>
+        <button type="button" class="danger" id="delete-confirm">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="static/dashboard.js"></script>
+</body>
+</html>

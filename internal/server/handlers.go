@@ -1,0 +1,460 @@
+package server
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	"fwreview/internal/fwanalysis"
+	"fwreview/internal/model"
+	"fwreview/internal/vendors"
+)
+
+const maxUploadBytes = 64 << 20 // 64 MB total per request
+
+var fwIDRe = regexp.MustCompile(`^[0-9a-f]{16}$`)
+var safeNameRe = regexp.MustCompile(`^[\w.\-]+$`)
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(v)
+}
+
+func writeErr(w http.ResponseWriter, code int, msg string) {
+	writeJSON(w, code, map[string]any{"error": msg})
+}
+
+// sanitizeName keeps a flat, safe filename (no path traversal, no spaces).
+func sanitizeName(name string) string {
+	name = filepath.Base(name)
+	name = strings.TrimSpace(name)
+	if len(name) > 100 {
+		name = name[:100]
+	}
+	if name == "" || name == "." || name == ".." || !safeNameRe.MatchString(name) {
+		return ""
+	}
+	return name
+}
+
+// ---- auth ----
+
+func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
+	ip := clientIP(r)
+	if !s.limiter.allow(ip) {
+		writeErr(w, http.StatusTooManyRequests, "too many login attempts, try again later")
+		return
+	}
+	var body struct {
+		Name     string `json:"name"`
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	u, err := s.Store.UserByName(body.Name)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "db error")
+		return
+	}
+	if u == nil || !verifyPassword(body.Password, u.PassHash) {
+		s.limiter.fail(ip)
+		s.Store.Audit(body.Name, "login-failed", ip)
+		writeErr(w, http.StatusUnauthorized, "invalid name or password")
+		return
+	}
+	tok, tokHash, err := newToken()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "token error")
+		return
+	}
+	if err := s.Store.CreateSession(tokHash, u.ID, time.Now().Add(sessionTTL)); err != nil {
+		writeErr(w, http.StatusInternalServerError, "db error")
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: sessionCookie, Value: tok, Path: "/",
+		Expires:  time.Now().Add(sessionTTL),
+		HttpOnly: true, SameSite: http.SameSiteLaxMode,
+	})
+	s.Store.Audit(u.Name, "login", ip)
+	writeJSON(w, http.StatusOK, map[string]any{"name": u.Name, "admin": u.IsAdmin})
+}
+
+func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(sessionCookie); err == nil {
+		sum := sha256Sum(c.Value)
+		s.Store.DeleteSession(sum)
+	}
+	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/",
+		Expires: time.Unix(0, 0), HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	writeJSON(w, http.StatusOK, map[string]any{"name": u.Name, "admin": u.IsAdmin})
+}
+
+// POST /api/users — admin only; creates a user account.
+func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	if !u.IsAdmin {
+		writeErr(w, http.StatusForbidden, "admin only")
+		return
+	}
+	var body struct {
+		Name     string `json:"name"`
+		Password string `json:"password"`
+		Admin    bool   `json:"admin"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	name := strings.TrimSpace(body.Name)
+	if name == "" || len(body.Password) < 8 {
+		writeErr(w, http.StatusBadRequest, "name required, password >= 8 chars")
+		return
+	}
+	if existing, _ := s.Store.UserByName(name); existing != nil {
+		writeErr(w, http.StatusConflict, "user already exists")
+		return
+	}
+	hash, err := HashPassword(body.Password)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "hash error")
+		return
+	}
+	nu, err := s.Store.CreateUser(name, hash, body.Admin)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "could not create user")
+		return
+	}
+	s.Store.Audit(u.Name, "user-create", name)
+	writeJSON(w, http.StatusCreated, map[string]any{"name": nu.Name, "admin": nu.IsAdmin})
+}
+
+// ---- firewalls ----
+
+type firewallJSON struct {
+	ID       string      `json:"id"`
+	Name     string      `json:"name"`
+	Vendor   string      `json:"vendor"`
+	Owner    string      `json:"owner"`
+	Created  string      `json:"created"`
+	Files    []FileEntry `json:"files"`
+	FilesLen int         `json:"file_count"`
+}
+
+func toFirewallJSON(f *Firewall, files []FileEntry) firewallJSON {
+	return firewallJSON{ID: f.ID, Name: f.Name, Vendor: f.Vendor, Owner: f.Owner,
+		Created: f.Created, Files: files, FilesLen: len(files)}
+}
+
+func (s *Server) handleListFirewalls(w http.ResponseWriter, r *http.Request) {
+	fws, err := s.Store.ListFirewalls()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "db error")
+		return
+	}
+	out := []firewallJSON{}
+	for i := range fws {
+		files, _ := s.Store.ListFiles(fws[i].ID)
+		out = append(out, toFirewallJSON(&fws[i], files))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"firewalls": out})
+}
+
+func (s *Server) handleCreateFirewall(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	var body struct {
+		Name   string `json:"name"`
+		Vendor string `json:"vendor"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil || strings.TrimSpace(body.Name) == "" {
+		writeErr(w, http.StatusBadRequest, "name required")
+		return
+	}
+	vendor := body.Vendor
+	if vendor == "" {
+		vendor = "auto" // placeholder only — fixed to the detected vendor on first parse
+	} else if _, ok := vendors.Get(vendor); !ok {
+		writeErr(w, http.StatusBadRequest, "unknown vendor "+vendor+" (known: "+strings.Join(vendors.Names(), ", ")+")")
+		return
+	}
+	fw := Firewall{ID: newID(), Name: strings.TrimSpace(body.Name), Vendor: vendor, Owner: u.Name, Created: now()}
+	if err := s.Store.CreateFirewall(fw); err != nil {
+		writeErr(w, http.StatusInternalServerError, "could not create firewall: "+err.Error())
+		return
+	}
+	s.Store.Audit(u.Name, "firewall-create", fw.ID+" "+fw.Name)
+	s.cache.invalidate(fw.ID)
+	files, _ := s.Store.ListFiles(fw.ID)
+	writeJSON(w, http.StatusCreated, toFirewallJSON(&fw, files))
+}
+
+// getFW loads and access-checks a firewall by path id.
+func (s *Server) getFW(w http.ResponseWriter, r *http.Request) *Firewall {
+	id := r.PathValue("id")
+	if !fwIDRe.MatchString(id) {
+		writeErr(w, http.StatusNotFound, "no such firewall")
+		return nil
+	}
+	fw, err := s.Store.GetFirewall(id)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "db error")
+		return nil
+	}
+	if fw == nil {
+		writeErr(w, http.StatusNotFound, "no such firewall")
+		return nil
+	}
+	if !canAccess(currentUser(r), fw) {
+		writeErr(w, http.StatusForbidden, "not your firewall (admin only)")
+		return nil
+	}
+	return fw
+}
+
+func (s *Server) handleGetFirewall(w http.ResponseWriter, r *http.Request) {
+	fw := s.getFW(w, r)
+	if fw == nil {
+		return
+	}
+	files, _ := s.Store.ListFiles(fw.ID)
+	writeJSON(w, http.StatusOK, toFirewallJSON(fw, files))
+}
+
+func (s *Server) handleUpdateFirewall(w http.ResponseWriter, r *http.Request) {
+	fw := s.getFW(w, r)
+	if fw == nil {
+		return
+	}
+	var body struct {
+		Name   string `json:"name"`
+		Vendor string `json:"vendor"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	if strings.TrimSpace(body.Name) != "" {
+		fw.Name = strings.TrimSpace(body.Name)
+	}
+	if body.Vendor != "" {
+		if _, ok := vendors.Get(body.Vendor); !ok {
+			writeErr(w, http.StatusBadRequest, "unknown vendor "+body.Vendor+" (known: "+strings.Join(vendors.Names(), ", ")+")")
+			return
+		}
+		fw.Vendor = body.Vendor
+	}
+	if err := s.Store.UpdateFirewall(fw.ID, fw.Name, fw.Vendor); err != nil {
+		writeErr(w, http.StatusInternalServerError, "db error")
+		return
+	}
+	s.Store.Audit(currentUser(r).Name, "firewall-update", fw.ID)
+	s.cache.invalidate(fw.ID)
+	files, _ := s.Store.ListFiles(fw.ID)
+	writeJSON(w, http.StatusOK, toFirewallJSON(fw, files))
+}
+
+func (s *Server) handleDeleteFirewall(w http.ResponseWriter, r *http.Request) {
+	fw := s.getFW(w, r)
+	if fw == nil {
+		return
+	}
+	if err := s.Store.DeleteFirewall(fw.ID); err != nil {
+		writeErr(w, http.StatusInternalServerError, "could not delete: "+err.Error())
+		return
+	}
+	s.Store.Audit(currentUser(r).Name, "firewall-delete", fw.ID+" "+fw.Name)
+	s.cache.invalidate(fw.ID)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// ---- upload / files ----
+
+func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
+	fw := s.getFW(w, r)
+	if fw == nil {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes)
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		writeErr(w, http.StatusBadRequest, "multipart parse failed (too large? max 64 MB): "+err.Error())
+		return
+	}
+	form := r.MultipartForm
+	heads := append(form.File["files"], form.File["file"]...)
+	if len(heads) == 0 {
+		writeErr(w, http.StatusBadRequest, "no files in form field 'files'")
+		return
+	}
+	u := currentUser(r)
+	var saved []string
+	var rejected []string
+	for _, h := range heads {
+		name := sanitizeName(h.Filename)
+		if name == "" {
+			rejected = append(rejected, h.Filename)
+			continue
+		}
+		src, err := h.Open()
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, "cannot read upload "+h.Filename)
+			return
+		}
+		dstPath := filepath.Join(s.Store.uploadDir(fw.ID), name)
+		dst, err := os.Create(dstPath)
+		if err != nil {
+			src.Close()
+			writeErr(w, http.StatusInternalServerError, "cannot store file")
+			return
+		}
+		n, cpErr := io.Copy(dst, src)
+		src.Close()
+		dst.Close()
+		if cpErr != nil {
+			os.Remove(dstPath)
+			writeErr(w, http.StatusInternalServerError, "write failed (too large? max 64 MB)")
+			return
+		}
+		if err := s.Store.AddFile(fw.ID, name, n, u.Name); err != nil {
+			writeErr(w, http.StatusInternalServerError, "db error")
+			return
+		}
+		saved = append(saved, name)
+	}
+	if len(saved) == 0 {
+		writeErr(w, http.StatusBadRequest, "no usable filenames: "+strings.Join(rejected, ", "))
+		return
+	}
+	s.Store.Audit(u.Name, "upload", fw.ID+": "+strings.Join(saved, ", "))
+	s.cache.invalidate(fw.ID)
+
+	resp := map[string]any{"saved": saved, "rejected": rejected}
+	pr := s.cache.parseFirewall(s.Store, fw)
+	if pr.err != nil {
+		resp["parse"] = map[string]any{"ok": false, "error": pr.err.Error()}
+	} else {
+		site := pr.top.Sites[0]
+		resp["parse"] = map[string]any{
+			"ok": true, "site": site.ID, "vendor": site.Meta.Vendor,
+			"policies": len(site.Policies), "zones": len(site.Zones),
+			"objects": len(site.Addresses), "warnings": site.Meta.Warnings,
+		}
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (s *Server) handleListFiles(w http.ResponseWriter, r *http.Request) {
+	fw := s.getFW(w, r)
+	if fw == nil {
+		return
+	}
+	files, err := s.Store.ListFiles(fw.ID)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "db error")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"files": files})
+}
+
+func (s *Server) handleDeleteFile(w http.ResponseWriter, r *http.Request) {
+	fw := s.getFW(w, r)
+	if fw == nil {
+		return
+	}
+	name := r.PathValue("name")
+	if sanitizeName(name) != name {
+		writeErr(w, http.StatusBadRequest, "bad file name")
+		return
+	}
+	if err := s.Store.DeleteFile(fw.ID, name); err != nil {
+		writeErr(w, http.StatusInternalServerError, "could not delete: "+err.Error())
+		return
+	}
+	s.Store.Audit(currentUser(r).Name, "file-delete", fw.ID+": "+name)
+	s.cache.invalidate(fw.ID)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// ---- parsed data ----
+
+// GET /api/firewalls/{id}/data → the single-firewall data.json payload.
+func (s *Server) handleFirewallData(w http.ResponseWriter, r *http.Request) {
+	fw := s.getFW(w, r)
+	if fw == nil {
+		return
+	}
+	pr := s.cache.parseFirewall(s.Store, fw)
+	if pr.err != nil {
+		writeErr(w, http.StatusUnprocessableEntity, "parse error: "+pr.err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, pr.top)
+}
+
+// POST /api/review {"ids": [...]} → combined multi-site payload
+// ({sites, links, paths, one_sided}) via fwanalysis.LinkSites.
+func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	var body struct {
+		IDs []string `json:"ids"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil || len(body.IDs) == 0 {
+		writeErr(w, http.StatusBadRequest, "ids required")
+		return
+	}
+	var sites []fwanalysis.SiteCtx
+	var siteData []model.Site
+	for _, id := range body.IDs {
+		if !fwIDRe.MatchString(id) {
+			writeErr(w, http.StatusBadRequest, "bad id "+id)
+			return
+		}
+		fw, err := s.Store.GetFirewall(id)
+		if err != nil || fw == nil {
+			writeErr(w, http.StatusNotFound, "no such firewall "+id)
+			return
+		}
+		if !canAccess(u, fw) {
+			writeErr(w, http.StatusForbidden, "not your firewall: "+id)
+			return
+		}
+		pr := s.cache.parseFirewall(s.Store, fw)
+		if pr.err != nil {
+			writeErr(w, http.StatusUnprocessableEntity, fw.Name+": "+pr.err.Error())
+			return
+		}
+		sites = append(sites, fwanalysis.SiteCtx{ID: fw.Name, Ctx: pr.ctx})
+		siteData = append(siteData, pr.top.Sites[0])
+	}
+	links, paths, oneSided, err := fwanalysis.LinkSites(sites)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, model.TopLevel{
+		Generated: now(),
+		Sites:     siteData,
+		Links:     links,
+		Paths:     paths,
+		OneSided:  oneSided,
+	})
+}
+
+func sha256Sum(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:])
+}

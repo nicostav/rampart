@@ -1,0 +1,480 @@
+package vendors
+
+import (
+	"fmt"
+	"math/bits"
+	"net/netip"
+	"strconv"
+	"strings"
+
+	"fwreview/internal/fwanalysis"
+	"fwreview/internal/model"
+)
+
+// FortiGate (FortiOS) vendor parser — port of vendors/fortigate.py.
+
+const fortigateVendor = "fortigate"
+
+func init() { Register(fortigateVendor, fortigateVendorImpl{}) }
+
+type fortigateVendorImpl struct{}
+
+func (fortigateVendorImpl) Sniff(text string) bool {
+	n := 0
+	for _, line := range strings.Split(text, "\n") {
+		if n >= 2000 {
+			break
+		}
+		n++
+		s := strings.TrimSpace(line)
+		if fgPromptRE.MatchString(s) || strings.HasPrefix(s, "config ") {
+			return true
+		}
+	}
+	return false
+}
+
+func (fortigateVendorImpl) Build(configFiles []string, countersFile string) (*model.Site, *fwanalysis.Ctx, error) {
+	return fgBuild(configFiles, countersFile)
+}
+
+// ---- address descriptions -------------------------------------------------
+
+type addrDesc struct {
+	Name      string
+	Kind      string
+	Type      string
+	Values    []string
+	Comment   *string // nil = key omitted in JSON (builtin/unknown/vip/pool)
+	Interface *string
+	Nets      []netip.Prefix
+	IsNetwork *bool
+	Members   []string
+}
+
+func (d *addrDesc) toModel() model.Address {
+	return model.Address{
+		Name:      d.Name,
+		Kind:      d.Kind,
+		Type:      d.Type,
+		Values:    d.Values,
+		Comment:   d.Comment,
+		Interface: d.Interface,
+		IsNetwork: d.IsNetwork,
+		Members:   d.Members,
+	}
+}
+
+func u32(a netip.Addr) uint32 {
+	b := a.Unmap().As4()
+	return uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3])
+}
+
+// parseFortiCIDR parses "ip/mask" where mask may be a dotted netmask
+// (Python's ipaddress accepts both).
+func parseFortiCIDR(ip, mask string) (netip.Prefix, bool) {
+	if p, err := netip.ParsePrefix(ip + "/" + mask); err == nil {
+		return p.Masked(), true
+	}
+	a, err1 := netip.ParseAddr(ip)
+	m, err2 := netip.ParseAddr(mask)
+	if err1 != nil || err2 != nil {
+		return netip.Prefix{}, false
+	}
+	if a.Is4() && m.Is4() {
+		mv := u32(m)
+		inv := ^mv
+		if mv != 0 && inv&(inv+1) == 0 { // contiguous mask (ones then zeros)
+			return netip.PrefixFrom(a, bits.OnesCount32(mv)).Masked(), true
+		}
+		return netip.Prefix{}, false
+	}
+	if a.Is6() && m.Is6() && !a.Is4In6() && !m.Is4In6() {
+		m6 := m.As16()
+		// count leading ones
+		ones := 0
+		for _, b := range m6 {
+			if b == 0xFF {
+				ones += 8
+			} else {
+				ones += bits.LeadingZeros8(^b)
+				break
+			}
+		}
+		return netip.PrefixFrom(a, ones).Masked(), true
+	}
+	return netip.Prefix{}, false
+}
+
+// ---- Objects ----------------------------------------------------------------
+
+type fgObjects struct {
+	addr   map[string]*fgNode
+	addrO  []string
+	addr6  map[string]*fgNode
+	grp    map[string]*fgNode
+	grpO   []string
+	grp6   map[string]*fgNode
+	vip    map[string]*fgNode
+	vipgrp map[string]*fgNode
+	pool   map[string]*fgNode
+	svc    map[string]*fgNode
+	svcO   []string
+	svcgrp map[string]*fgNode
+}
+
+func entryMap(n *fgNode) (map[string]*fgNode, []string) {
+	m := map[string]*fgNode{}
+	var order []string
+	for _, e := range n.entriesInOrder() {
+		m[e.Name] = e.Node
+		order = append(order, e.Name)
+	}
+	return m, order
+}
+
+func newFgObjects(tree *fgTree) *fgObjects {
+	o := &fgObjects{}
+	o.addr, o.addrO = entryMap(tree.section("firewall address"))
+	o.addr6, _ = entryMap(tree.section("firewall address6"))
+	o.grp, o.grpO = entryMap(tree.section("firewall addrgrp"))
+	o.grp6, _ = entryMap(tree.section("firewall addrgrp6"))
+	o.vip, _ = entryMap(tree.section("firewall vip"))
+	o.vipgrp, _ = entryMap(tree.section("firewall vipgrp"))
+	o.pool, _ = entryMap(tree.section("firewall ippool"))
+	o.svc, o.svcO = entryMap(tree.section("firewall service custom"))
+	o.svcgrp, _ = entryMap(tree.section("firewall service group"))
+	return o
+}
+
+func (o *fgObjects) DescribeAddress(name string) any { return o.describeAddress(name) }
+
+func (o *fgObjects) describeAddress(name string) *addrDesc {
+	if n, ok := o.addr[name]; ok {
+		s := n.Settings
+		typ := fgFirst(s, "type", "ipmask")
+		d := &addrDesc{Name: name, Kind: "address", Type: typ,
+			Comment:   ptrStr(fgFirst(s, "comment", "")),
+			Interface: ptrStr(fgFirst(s, "interface", ""))}
+		switch typ {
+		case "ipmask", "interface-subnet":
+			ip, mask := "0.0.0.0", "0.0.0.0"
+			if v := s["subnet"]; len(v) >= 2 {
+				ip, mask = v[0], v[1]
+			}
+			net, ok := parseFortiCIDR(ip, mask)
+			if !ok {
+				net = netip.MustParsePrefix("0.0.0.0/0")
+			}
+			switch {
+			case net.Bits() == 0:
+				d.Values = []string{"0.0.0.0/0 (any)"}
+			case net.Bits() == 32:
+				d.Values = []string{ip + " (host)"}
+			default:
+				d.Values = []string{fmt.Sprintf("%s/%d", ip, net.Bits())}
+			}
+			if ip == "0.0.0.0" && net.Bits() == 32 {
+				d.Nets = nil
+			} else {
+				d.Nets = []netip.Prefix{net}
+			}
+			b := net.Bits() > 0 && net.Bits() < 32
+			d.IsNetwork = &b
+			if typ == "interface-subnet" {
+				d.Values[0] += fmt.Sprintf(" (subnet of interface %s)", *d.Interface)
+			}
+		case "iprange":
+			a, _ := netip.ParseAddr(fgFirst(s, "start-ip", "0.0.0.0"))
+			b, _ := netip.ParseAddr(fgFirst(s, "end-ip", "0.0.0.0"))
+			lo, hi := a, b
+			if b.Compare(a) < 0 {
+				lo, hi = b, a
+			}
+			d.Values = []string{fmt.Sprintf("%s – %s", fgFirst(s, "start-ip"), fgFirst(s, "end-ip"))}
+			if a.Compare(b) > 0 {
+				d.Values = append(d.Values, "(start > end – probably an anonymization artifact)")
+			}
+			d.Nets = fwanalysis.SummarizeRange(u32(lo), u32(hi))
+			t := true
+			d.IsNetwork = &t
+		case "fqdn":
+			d.Values = []string{"FQDN: " + fgFirst(s, "fqdn", "")}
+		case "geography":
+			d.Values = []string{"Country/region: " + fgFirst(s, "country", "")}
+		case "dynamic":
+			d.Values = []string{"Dynamic (" + fgFirst(s, "sub-type", "sdn") + ")"}
+		case "wildcard":
+			d.Values = []string{strings.Join(s["wildcard"], " ")}
+		default:
+			d.Values = []string{typ}
+		}
+		return d
+	}
+	if n, ok := o.addr6[name]; ok {
+		s := n.Settings
+		return &addrDesc{Name: name, Kind: "address6", Type: fgFirst(s, "type", "ipprefix"),
+			Values:  []string{fgFirst(s, "ip6", fgFirst(s, "fqdn", "?"))},
+			Comment: ptrStr(fgFirst(s, "comment", ""))}
+	}
+	if n, ok := o.grp[name]; ok {
+		return o.groupDesc(name, n)
+	}
+	if n, ok := o.grp6[name]; ok {
+		return o.groupDesc(name, n)
+	}
+	if n, ok := o.vipgrp[name]; ok {
+		return o.groupDesc(name, n)
+	}
+	if n, ok := o.vip[name]; ok {
+		s := n.Settings
+		vals := []string{fmt.Sprintf("External %s → mapped %s",
+			fgFirst(s, "extip", "?"), strings.Join(s["mappedip"], " "))}
+		if fgFirst(s, "portforward") == "enable" {
+			vals = append(vals, fmt.Sprintf("Port forward %s → %s",
+				fgFirst(s, "extport", ""), fgFirst(s, "mappedport", "")))
+		}
+		var nets []netip.Prefix
+		for _, m := range s["mappedip"] {
+			lo, hi, _ := strings.Cut(m, "-")
+			if hi == "" {
+				hi = lo
+			}
+			a, err1 := netip.ParseAddr(lo)
+			b, err2 := netip.ParseAddr(hi)
+			if err1 != nil || err2 != nil {
+				continue
+			}
+			nets = append(nets, fwanalysis.SummarizeRange(u32(a), u32(b))...)
+		}
+		return &addrDesc{Name: name, Kind: "vip", Type: "vip", Values: vals, Nets: nets}
+	}
+	if n, ok := o.pool[name]; ok {
+		s := n.Settings
+		return &addrDesc{Name: name, Kind: "ippool", Type: "ippool",
+			Values: []string{fmt.Sprintf("%s – %s", fgFirst(s, "startip", "?"), fgFirst(s, "endip", "?"))}}
+	}
+	if name == "all" {
+		return &addrDesc{Name: "all", Kind: "builtin", Type: "any",
+			Values: []string{"0.0.0.0/0 (any)"}, Nets: []netip.Prefix{netip.MustParsePrefix("0.0.0.0/0")}}
+	}
+	return &addrDesc{Name: name, Kind: "unknown", Type: "unknown",
+		Values: []string{"Not contained in the export (e.g. a VIP, IP pool or IPv6 object)"}}
+}
+
+func (o *fgObjects) groupDesc(name string, n *fgNode) *addrDesc {
+	g := n.Settings
+	return &addrDesc{Name: name, Kind: "group", Type: "group",
+		Members: g["member"], Comment: ptrStr(fgFirst(g, "comment", ""))}
+}
+
+func (o *fgObjects) Resolve(name string) []fwanalysis.Resolved {
+	return o.resolve(name, map[string]bool{})
+}
+
+func (o *fgObjects) resolve(name string, seen map[string]bool) []fwanalysis.Resolved {
+	if seen[name] {
+		return nil
+	}
+	seen[name] = true
+	d := o.describeAddress(name)
+	if d.Kind == "group" {
+		var out []fwanalysis.Resolved
+		for _, m := range d.Members {
+			out = append(out, o.resolve(m, seen)...)
+		}
+		return out
+	}
+	return []fwanalysis.Resolved{{Name: name, Data: d}}
+}
+
+func (o *fgObjects) Nets(name string) []netip.Prefix {
+	var out []netip.Prefix
+	for _, r := range o.Resolve(name) {
+		if d, ok := r.Data.(*addrDesc); ok {
+			out = append(out, d.Nets...)
+		}
+	}
+	return out
+}
+
+// ServiceAtoms: nil slice + false == unknown (Python None).
+func (o *fgObjects) ServiceAtoms(name string) ([]fwanalysis.Atom, bool) {
+	return o.serviceAtoms(name, map[string]bool{})
+}
+
+func (o *fgObjects) serviceAtoms(name string, seen map[string]bool) ([]fwanalysis.Atom, bool) {
+	if seen[name] {
+		return []fwanalysis.Atom{}, true
+	}
+	seen[name] = true
+	if name == "ALL" { // predefined service, not in "firewall service custom" (gotcha)
+		return []fwanalysis.Atom{{Proto: "any", Lo: 0, Hi: 65535}}, true
+	}
+	if n, ok := o.svc[name]; ok {
+		s := n.Settings
+		proto := fgFirst(s, "protocol", "TCP/UDP/SCTP")
+		switch proto {
+		case "IP":
+			num, _ := strconv.Atoi(fgFirst(s, "protocol-number", "0"))
+			if num == 0 {
+				return []fwanalysis.Atom{{Proto: "any", Lo: 0, Hi: 65535}}, true
+			}
+			return []fwanalysis.Atom{{Proto: "ip", Lo: num, Hi: num}}, true
+		case "ICMP", "ICMP6":
+			t := fgFirst(s, "icmptype")
+			if t != "" {
+				v, _ := strconv.Atoi(t)
+				return []fwanalysis.Atom{{Proto: strings.ToLower(proto), Lo: v, Hi: v}}, true
+			}
+			return []fwanalysis.Atom{{Proto: strings.ToLower(proto), Lo: 0, Hi: 255}}, true
+		case "ALL":
+			return []fwanalysis.Atom{{Proto: "any", Lo: 0, Hi: 65535}}, true
+		}
+		var atoms []fwanalysis.Atom
+		for _, key := range []struct{ k, p string }{{"tcp-portrange", "tcp"}, {"udp-portrange", "udp"}, {"sctp-portrange", "sctp"}} {
+			for _, r := range s[key.k] {
+				before := strings.SplitN(r, ":", 2)[0]
+				lo, hi, _ := strings.Cut(before, "-")
+				if hi == "" {
+					hi = lo
+				}
+				l, err1 := strconv.Atoi(lo)
+				h, err2 := strconv.Atoi(hi)
+				if err1 != nil || err2 != nil {
+					return nil, false
+				}
+				atoms = append(atoms, fwanalysis.Atom{Proto: key.p, Lo: l, Hi: h})
+			}
+		}
+		return atoms, true
+	}
+	if n, ok := o.svcgrp[name]; ok {
+		var out []fwanalysis.Atom
+		for _, m := range n.Settings["member"] {
+			a, ok := o.serviceAtoms(m, seen)
+			if !ok {
+				return nil, false
+			}
+			out = append(out, a...)
+		}
+		return out, true
+	}
+	return nil, false
+}
+
+func (o *fgObjects) DescribeService(name string) model.Service {
+	return o.describeService(name)
+}
+
+func (o *fgObjects) describeService(name string) model.Service {
+	if n, ok := o.svc[name]; ok {
+		s := n.Settings
+		proto := fgFirst(s, "protocol", "TCP/UDP/SCTP")
+		var parts []string
+		switch proto {
+		case "IP":
+			num := fgFirst(s, "protocol-number")
+			if num != "" && num != "0" {
+				parts = append(parts, "IP protocol "+num)
+			} else {
+				parts = append(parts, "Any protocol / any port")
+			}
+		case "ICMP", "ICMP6":
+			t := fgFirst(s, "icmptype")
+			if t != "" {
+				parts = append(parts, proto+" type "+t)
+			} else {
+				parts = append(parts, proto+" (all types)")
+			}
+		case "ALL":
+			parts = append(parts, "Any (proxy)")
+		default:
+			for _, key := range []struct{ k, label string }{{"tcp-portrange", "TCP"}, {"udp-portrange", "UDP"}, {"sctp-portrange", "SCTP"}} {
+				if _, ok := s[key.k]; ok {
+					var ports []string
+					for _, p := range s[key.k] {
+						dst, src, _ := strings.Cut(p, ":")
+						if src != "" {
+							dst += " (src " + src + ")"
+						}
+						ports = append(ports, dst)
+					}
+					parts = append(parts, key.label+" "+strings.Join(ports, ", "))
+				}
+			}
+		}
+		if len(parts) == 0 {
+			parts = []string{"?"}
+		}
+		return model.Service{Name: name, Kind: "service", Values: parts, Category: ptrStr(fgFirst(s, "category", ""))}
+	}
+	if n, ok := o.svcgrp[name]; ok {
+		members := n.Settings["member"]
+		return model.Service{Name: name, Kind: "group", Members: members,
+			Values: []string{"Service group: " + strings.Join(members, ", ")}}
+	}
+	return model.Service{Name: name, Kind: "unknown",
+		Values: []string{"Not contained in the export (e.g. predefined or service group)"}}
+}
+
+func (o *fgObjects) Addr() fwanalysis.AddrCatalog {
+	m := map[string]model.Address{}
+	for _, n := range o.addrO {
+		m[n] = o.describeAddress(n).toModel()
+	}
+	return fwanalysis.AddrCatalog{Order: o.addrO, M: m}
+}
+
+func ptrStr(s string) *string { return &s }
+func ptrBool(b bool) *bool    { return &b }
+
+// ---- counters ---------------------------------------------------------------
+
+// fgMatchCounters is match_counters(): returns the extra rows beyond the
+// policies (used for the implicit deny), or nil when not attached.
+func fgMatchCounters(policies []model.Policy, rows []map[string]any, warnings *[]string) []map[string]any {
+	logMap := map[string]string{"all": "All", "utm": "UTM", "disable": "Disabled"}
+	if len(rows) < len(policies) {
+		*warnings = append(*warnings, fmt.Sprintf("Counter export has %d rows but the config has %d policies – counters not attached.", len(rows), len(policies)))
+		return nil
+	}
+	var mism []string
+	for i := range policies {
+		p, r := &policies[i], rows[i]
+		action, _ := r["Action"].(string)
+		log, _ := r["Log"].(string)
+		svc, _ := r["Service"].(string)
+		ok := strings.ToLower(action) == p.Action &&
+			strings.ToLower(log) == strings.ToLower(logMap[p.Logtraffic]) &&
+			len(strings.Fields(svc)) == len(strings.Fields(strings.Join(p.Service, " ")))
+		if !ok {
+			mism = append(mism, p.ID)
+		}
+	}
+	if len(mism) > 0 {
+		*warnings = append(*warnings, fmt.Sprintf("Counter export does not line up with the policy order (mismatch at policy IDs %s) – counters not attached.", strings.Join(mism[:min(5, len(mism))], ", ")))
+		return nil
+	}
+	for i := range policies {
+		p, r := &policies[i], rows[i]
+		p.Bytes = &model.Maybe{Val: r["Bytes"]}
+		if bn := fwanalysis.ParseBytes(getStr(r, "Bytes", "")); bn != nil {
+			p.BytesNum = &model.Maybe{Val: *bn}
+		} else {
+			p.BytesNum = &model.Maybe{}
+		}
+		p.Profiles = &model.Maybe{Val: getStr(r, "Security Profiles", "")}
+		p.GuiName = getStr(r, "Name", "")
+	}
+	return rows[len(policies):]
+}
+
+func getStr(m map[string]any, key, def string) string {
+	if v, ok := m[key]; ok {
+		if s, ok := v.(string); ok {
+			return s
+		}
+	}
+	return def
+}

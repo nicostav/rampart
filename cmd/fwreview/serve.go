@@ -1,0 +1,111 @@
+package main
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"strings"
+
+	"fwreview/internal/server"
+)
+
+// runServe starts the HTTP server.
+func runServe(args []string) int {
+	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	addr := fs.String("addr", "127.0.0.1:8000", "listen address (use 0.0.0.0 only behind a reverse proxy)")
+	dataDir := fs.String("data", "data", "runtime data directory (SQLite db + uploads)")
+	webDir := fs.String("web", "web", "directory with the static UI (index.html, static/)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	st, err := server.OpenStore(*dataDir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 1
+	}
+	defer st.Close()
+	// first start: auto-create the admin from the environment (e.g. via .env in
+	// docker compose) so no extra init-admin command is needed
+	if n, err := st.UserCount(); err == nil && n > 0 && os.Getenv("FW_ADMIN_PASSWORD") != "" {
+		fmt.Fprintln(os.Stderr, "[!] users already exist — FW_ADMIN_PASSWORD is ignored (only used on first start).")
+		fmt.Fprintln(os.Stderr, "    To reset: docker compose down -v, then up again with your .env")
+	}
+	if n, err := st.UserCount(); err == nil && n == 0 {
+		if pw := os.Getenv("FW_ADMIN_PASSWORD"); pw != "" {
+			name := os.Getenv("FW_ADMIN_NAME")
+			if name == "" {
+				name = "admin"
+			}
+			if len(pw) < 8 {
+				fmt.Fprintln(os.Stderr, "error: FW_ADMIN_PASSWORD must be at least 8 characters")
+				return 1
+			}
+			hash, err := server.HashPassword(pw)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "error:", err)
+				return 1
+			}
+			if _, err := st.CreateUser(name, hash, true); err != nil {
+				fmt.Fprintln(os.Stderr, "error:", err)
+				return 1
+			}
+			os.Unsetenv("FW_ADMIN_PASSWORD") // don't keep the plaintext in the process env
+			fmt.Printf("[+] Created initial admin user %q from FW_ADMIN_PASSWORD\n", name)
+		} else {
+			fmt.Fprintln(os.Stderr, "[!] no users yet — set FW_ADMIN_PASSWORD in .env (see .env.example);")
+			fmt.Fprintf(os.Stderr, "    the admin is created automatically on first start. Manual alternative:\n")
+			fmt.Fprintf(os.Stderr, "    FW_ADMIN_PASSWORD=... fwreview init-admin -name admin -data %s\n", *dataDir)
+		}
+	}
+	if err := server.New(st, *webDir).Run(*addr); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 1
+	}
+	return 0
+}
+
+// runInitAdmin creates the first admin user. Password comes from the
+// FW_ADMIN_PASSWORD env var (never from argv, to keep it out of shell history).
+func runInitAdmin(args []string) int {
+	fs := flag.NewFlagSet("init-admin", flag.ContinueOnError)
+	name := fs.String("name", "admin", "admin user name")
+	dataDir := fs.String("data", "data", "runtime data directory")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	pw := os.Getenv("FW_ADMIN_PASSWORD")
+	if pw == "" {
+		fmt.Fprintln(os.Stderr, "error: set FW_ADMIN_PASSWORD env var (password is not read from argv)")
+		return 2
+	}
+	if len(pw) < 8 {
+		fmt.Fprintln(os.Stderr, "error: FW_ADMIN_PASSWORD must be at least 8 characters")
+		return 2
+	}
+	st, err := server.OpenStore(*dataDir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 1
+	}
+	defer st.Close()
+	if n, _ := st.UserCount(); n > 0 {
+		fmt.Fprintln(os.Stderr, "error: users already exist — init-admin only bootstraps the first one")
+		return 1
+	}
+	if existing, _ := st.UserByName(strings.TrimSpace(*name)); existing != nil {
+		fmt.Fprintln(os.Stderr, "error: user already exists")
+		return 1
+	}
+	hash, err := server.HashPassword(pw)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 1
+	}
+	u, err := st.CreateUser(strings.TrimSpace(*name), hash, true)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 1
+	}
+	fmt.Printf("[+] Admin user %q created in %s\n", u.Name, *dataDir)
+	return 0
+}

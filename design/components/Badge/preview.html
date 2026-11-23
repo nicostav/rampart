@@ -1,0 +1,18 @@
+<!-- @dsCard group="Core" height=72 subtitle="Mono uppercase status pills — outline tones, brand wash" -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Badge — preview</title>
+<style>body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-display);padding:20px 24px}#root{display:flex;flex-wrap:wrap;gap:10px;align-items:center}</style></head>
+<body>
+<div id="root"></div>
+<script>
+var N = window.NorthgridDesignSystem_b9d65c, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(h(React.Fragment, null,
+  h(N.Badge, { tone: 'success' }, 'DEPLOYED'),
+  h(N.Badge, { tone: 'warning' }, 'BUILDING'),
+  h(N.Badge, { tone: 'error' }, 'FAILED'),
+  h(N.Badge, { tone: 'brand' }, 'PRO'),
+  h(N.Badge, null, 'PREVIEW')));
+</script>
+</body>
+</html>

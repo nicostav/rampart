@@ -1,0 +1,258 @@
+package fwanalysis
+
+import (
+	"fmt"
+	"net/netip"
+	"slices"
+	"strings"
+
+	"fwreview/internal/model"
+)
+
+// Port of vendors/base.py — cross-site linking, end-to-end paths, summaries.
+
+// PolRef is base.py pol_ref().
+func PolRef(site string, p model.Policy) model.PolRef {
+	name := p.Name
+	if name == "" {
+		name = "(no name)"
+	}
+	var b *model.Maybe
+	if p.Bytes != nil {
+		b = p.Bytes
+	} else {
+		b = &model.Maybe{} // key present, null — like Python p.get("bytes")
+	}
+	return model.PolRef{
+		Site:     site,
+		ID:       p.ID,
+		Name:     name,
+		Log:      p.Logtraffic,
+		Services: nz(p.Service),
+		Bytes:    b,
+	}
+}
+
+func contains(s []string, v string) bool { return slices.Contains(s, v) }
+
+// except returns the list without v, preserving order.
+func except(s []string, v string) []string {
+	out := []string{}
+	for _, x := range s {
+		if x != v {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+func equalPrefixes(a, b []netip.Prefix) bool { return slices.Equal(a, b) }
+
+// LinkSites is base.py link_sites().
+func LinkSites(sites []SiteCtx) (links []model.Link, paths []model.Path, oneSided []model.OneSided, err error) {
+	links, paths, oneSided = []model.Link{}, []model.Path{}, []model.OneSided{}
+	for i, xa := range sites {
+		for _, xb := range sites[i+1:] {
+			for _, ta := range xa.Ctx.Tunnels {
+				for _, tb := range xb.Ctx.Tunnels {
+					sa, sb := &ta, &tb
+					if !(len(Intersect(sa.Local, sb.Remote)) > 0 && len(Intersect(sa.Remote, sb.Local)) > 0) {
+						continue
+					}
+					exact := equalPrefixes(Collapse(sa.Local), Collapse(sb.Remote)) &&
+						equalPrefixes(Collapse(sa.Remote), Collapse(sb.Local))
+					links = append(links, model.Link{
+						A:              model.LinkEnd{Site: xa.ID, Tunnel: sa.Name, Local: nz(sa.LocalNames), Remote: nz(sa.RemoteNames)},
+						B:              model.LinkEnd{Site: xb.ID, Tunnel: sb.Name, Local: nz(sb.LocalNames), Remote: nz(sb.RemoteNames)},
+						SelectorsMatch: exact,
+					})
+					for _, side := range []struct {
+						c           *Ctx
+						t, peer, pt string
+					}{{xa.Ctx, sa.Name, xb.ID, sb.Name}, {xb.Ctx, sb.Name, xa.ID, sa.Name}} {
+						if z := side.c.Zones[side.t]; z != nil && z.Zone != nil {
+							msg := fmt.Sprintf("Peer: %s, tunnel %s", side.peer, side.pt)
+							if exact {
+								msg += " (phase 2 selectors mirror each other)"
+							} else {
+								msg += " (phase 2 selectors differ!)"
+							}
+							z.Zone.Info = append(z.Zone.Info, msg)
+						}
+					}
+					for _, dir := range []struct {
+						x, y   string
+						cx, cy *Ctx
+						tx, ty string
+					}{{xa.ID, xb.ID, xa.Ctx, xb.Ctx, sa.Name, sb.Name},
+						{xb.ID, xa.ID, xb.Ctx, xa.Ctx, sb.Name, sa.Name}} {
+						pNew, oNew := ComputePaths(dir.x, dir.cx, dir.tx, dir.y, dir.cy, dir.ty)
+						paths = append(paths, pNew...)
+						oneSided = append(oneSided, oNew...)
+					}
+				}
+			}
+		}
+	}
+	return links, paths, oneSided, nil
+}
+
+// ComputePaths is base.py compute_paths().
+func ComputePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string) (paths []model.Path, lonely []model.OneSided) {
+	paths, lonely = []model.Path{}, []model.OneSided{}
+	ta := cx.TunnelByName(tx)
+	tb := cy.TunnelByName(ty)
+	if ta == nil || tb == nil {
+		return paths, lonely
+	}
+	selSrc := Intersect(ta.Local, tb.Remote)
+	selDst := Intersect(ta.Remote, tb.Local)
+	var outs, ins []model.Policy
+	for _, p := range cx.Policies {
+		if p.Action == "accept" && p.Status != "disable" && contains(p.Dstintf, tx) {
+			outs = append(outs, p)
+		}
+	}
+	for _, p := range cy.Policies {
+		if p.Action == "accept" && p.Status != "disable" && contains(p.Srcintf, ty) {
+			ins = append(ins, p)
+		}
+	}
+	usedIn := map[string]bool{}
+	for _, po := range outs {
+		found := false
+		poSrc := PolicyNets(cx, po.Srcaddr)
+		poDst := PolicyNets(cx, po.Dstaddr)
+		poSvc := PolicyAtoms(cx, po)
+		for _, zx := range except(po.Srcintf, tx) {
+			src0 := Intersect(poSrc, selSrc)
+			if zn := ZoneNets(cx, zx); len(zn) > 0 {
+				src0 = Intersect(src0, zn)
+			}
+			dst0 := Intersect(poDst, selDst)
+			if len(src0) == 0 || len(dst0) == 0 {
+				continue
+			}
+			for _, pi := range ins {
+				for _, zy := range except(pi.Dstintf, ty) {
+					src := Intersect(src0, PolicyNets(cy, pi.Srcaddr))
+					dst := Intersect(dst0, PolicyNets(cy, pi.Dstaddr))
+					if zn := ZoneNets(cy, zy); len(zn) > 0 {
+						dst = Intersect(dst, zn)
+					}
+					svc := IntersectAtoms(poSvc, PolicyAtoms(cy, pi))
+					if len(src) == 0 || len(dst) == 0 || (svc != nil && len(svc) == 0) {
+						continue
+					}
+					found = true
+					usedIn[pi.ID] = true
+					var names []string
+					switch {
+					case contains(po.Service, "ALL"):
+						names = pi.Service
+					case contains(pi.Service, "ALL"):
+						names = po.Service
+					default:
+						names = sortedIntersect(po.Service, pi.Service)
+						if len(names) == 0 {
+							names = []string{"(ports overlap)"}
+						}
+					}
+					paths = append(paths, model.Path{
+						FromSite: x, FromZone: zx, ToSite: y, ToZone: zy,
+						Tunnel:   tx + " ⇄ " + ty,
+						Src:      LabelNets(cx, src),
+						Dst:      LabelNets(cy, dst),
+						Services: nz(names),
+						Ports:    AtomsText(svc),
+						Any:      svc != nil && hasAnyAtom(svc),
+						Unknown:  svc == nil,
+						Groups:   nz(slices.Concat(po.Groups, po.Users)),
+						Out:      PolRef(x, po),
+						In:       PolRef(y, pi),
+						Logged:   po.Logtraffic == "all" && pi.Logtraffic == "all",
+					})
+				}
+			}
+		}
+		if !found {
+			lonely = append(lonely, model.OneSided{
+				Site:      x,
+				Policy:    PolRef(x, po),
+				Direction: x + " → " + y,
+				Reason: fmt.Sprintf("No policy on %s accepts this traffic from tunnel %s "+
+					"(or it cannot match the phase 2 selectors) – it is dropped there.", y, ty),
+			})
+		}
+	}
+	for _, pi := range ins {
+		if !usedIn[pi.ID] {
+			lonely = append(lonely, model.OneSided{
+				Site:      y,
+				Policy:    PolRef(y, pi),
+				Direction: x + " → " + y,
+				Reason: fmt.Sprintf("No policy on %s sends matching traffic into tunnel %s "+
+					"– this inbound policy is never reached by traffic from that site.", x, tx),
+			})
+		}
+	}
+	return paths, lonely
+}
+
+func sortedIntersect(a, b []string) []string {
+	set := map[string]struct{}{}
+	for _, x := range a {
+		if contains(b, x) {
+			set[x] = struct{}{}
+		}
+	}
+	out := make([]string, 0, len(set))
+	for x := range set {
+		out = append(out, x)
+	}
+	slices.Sort(out)
+	return out
+}
+
+func hasAnyAtom(atoms []Atom) bool {
+	for _, a := range atoms {
+		if a.Proto == "any" {
+			return true
+		}
+	}
+	return false
+}
+
+// Summarize is base.py summarize() — the plain-language policy summary.
+func Summarize(p model.Policy) string {
+	svc := strings.Join(p.Service, ", ")
+	if contains(p.Service, "ALL") {
+		svc = "any service"
+	}
+	src := strings.Join(p.Srcaddr, ", ")
+	if slices.Equal(p.Srcaddr, []string{"all"}) {
+		src = "any address"
+	}
+	dst := strings.Join(p.Dstaddr, ", ")
+	if slices.Equal(p.Dstaddr, []string{"all"}) {
+		dst = "any address"
+	}
+	verb := "Deny"
+	if p.Action == "accept" {
+		verb = "Allow"
+	}
+	text := fmt.Sprintf("%s %s in %s to reach %s in %s on %s",
+		verb, src, strings.Join(p.Srcintf, ", "), dst, strings.Join(p.Dstintf, ", "), svc)
+	who := slices.Concat(p.Groups, p.Users)
+	if len(who) > 0 {
+		text += fmt.Sprintf(", only for users in %s", strings.Join(who, ", "))
+	}
+	if p.Nat == "enable" {
+		if len(p.Poolname) > 0 {
+			text += fmt.Sprintf(", source NAT to %s", strings.Join(p.Poolname, ", "))
+		} else {
+			text += ", with source NAT"
+		}
+	}
+	return text + "."
+}

@@ -1,0 +1,148 @@
+{
+  "manifestVersion": 3,
+  "name": "Nodath Design System",
+  "namespace": "NorthgridDesignSystem_b9d65c",
+  "files": [
+    "assets/notes/COMPONENTS.md",
+    "assets/notes/MIGRATION-REPORT.md",
+    "assets/notes/SKILL.from-standalone.md",
+    "components/Badge/Badge.d.ts",
+    "components/Badge/README.md",
+    "components/Button/Button.d.ts",
+    "components/Button/README.md",
+    "components/Card/Card.d.ts",
+    "components/Card/README.md",
+    "components/Checkbox/Checkbox.d.ts",
+    "components/Checkbox/README.md",
+    "components/Dialog/Dialog.d.ts",
+    "components/Dialog/README.md",
+    "components/Input/Input.d.ts",
+    "components/Input/README.md",
+    "components/Radio/README.md",
+    "components/Radio/Radio.d.ts",
+    "components/Select/README.md",
+    "components/Select/Select.d.ts",
+    "components/Switch/README.md",
+    "components/Switch/Switch.d.ts",
+    "components/Tabs/README.md",
+    "components/Tabs/Tabs.d.ts",
+    "components/Tag/README.md",
+    "components/Tag/Tag.d.ts",
+    "components/Toast/README.md",
+    "components/Toast/Toast.d.ts",
+    "components/Tooltip/README.md",
+    "components/Tooltip/Tooltip.d.ts",
+    "components/bundle.css",
+    "components/bundle.js",
+    "components/index.d.ts",
+    "paper/ReportPage.html",
+    "slides/BigQuoteSlide.html",
+    "slides/ComparisonSlide.html",
+    "slides/ContentSlide.html",
+    "slides/TitleSlide.html",
+    "tokens.css",
+    "tokens/colors.css",
+    "tokens/fonts.css",
+    "tokens/spacing.css",
+    "tokens/typography.css",
+    "ui_kits/dashboard/Dashboard.jsx",
+    "ui_kits/dashboard/index.html",
+    "ui_kits/marketing-site/Homepage.jsx",
+    "ui_kits/marketing-site/index.html",
+    "ui_kits/mobile-app/MobileApp.jsx",
+    "ui_kits/mobile-app/index.html",
+    "uploads/supabase-inspired-design-system.md"
+  ],
+  "libraries": [
+    {
+      "name": "react",
+      "version": "18",
+      "global": "React"
+    },
+    {
+      "name": "react-dom",
+      "version": "18",
+      "global": "ReactDOM"
+    }
+  ],
+  "components": [
+    {
+      "name": "Badge",
+      "group": "Core",
+      "summary": "Monospace uppercase status pill — used for build/deploy states, plan tiers, environment tags."
+    },
+    {
+      "name": "Button",
+      "group": "Core",
+      "summary": "Primary action button — pill-shaped chartreuse fill for the single highest-priority action on a screen; secondary/ghost variants use hairline borders on the gr…"
+    },
+    {
+      "name": "Card",
+      "group": "Core",
+      "summary": "General container — surface ladder + hairline border, no shadow."
+    },
+    {
+      "name": "Tag",
+      "group": "Core",
+      "summary": "Removable filter/label chip, 6px radius (not pill) — used for filters, tech-stack labels, selected filters."
+    },
+    {
+      "name": "Dialog",
+      "group": "Feedback",
+      "summary": "Modal — dark scrim, elev-2 panel, 16px radius, hairline border, no shadow."
+    },
+    {
+      "name": "Toast",
+      "group": "Feedback",
+      "summary": "Inline notification — elev-3 surface, hairline border, 3px status-colored left edge (the one place a left-border accent is intentional: it signals status, not…"
+    },
+    {
+      "name": "Tooltip",
+      "group": "Feedback",
+      "summary": "Hover label — elev-4 surface, hairline border, monospace text."
+    },
+    {
+      "name": "Checkbox",
+      "group": "Forms",
+      "summary": "Checkbox — chartreuse fill when checked, 6px radius square."
+    },
+    {
+      "name": "Input",
+      "group": "Forms",
+      "summary": "Text field — hairline border, focus state adds chartreuse border + glow ring (the one accent use for form state)."
+    },
+    {
+      "name": "Radio",
+      "group": "Forms",
+      "summary": "Radio button — chartreuse dot when selected."
+    },
+    {
+      "name": "Select",
+      "group": "Forms",
+      "summary": "Dropdown select, same hairline treatment as Input."
+    },
+    {
+      "name": "Switch",
+      "group": "Forms",
+      "summary": "Toggle switch — chartreuse fill when on."
+    },
+    {
+      "name": "Tabs",
+      "group": "Navigation",
+      "summary": "Underline tab bar — chartreuse 2px underline marks the active tab (a rare non-CTA accent use, kept to a single 2px line)."
+    },
+    {
+      "name": "LogoLockups",
+      "group": "Brand",
+      "page": true
+    }
+  ],
+  "assetGroups": [
+    {
+      "name": "Other"
+    },
+    {
+      "name": "notes"
+    }
+  ]
+}

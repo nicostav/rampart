@@ -1,0 +1,31 @@
+# Lint + test pipeline — runs on every push and pull request.
+# Every step runs in a container; nothing is installed on the host. The app
+# itself still ships as a Docker image (see docker-build.yaml) and is deployed
+# with `docker compose up -d` on the server — CI only verifies the code.
+#
+# To enable: activate this repo in the Woodpecker app (ci.disroot.org) — it
+# registers the Forgejo webhook automatically.
+when:
+  - event: push
+  - event: pull_request
+
+platform: linux/amd64
+
+steps:
+  go:
+    image: golang:1.27-alpine   # same Go line as the Dockerfile
+    commands:
+      - |
+        if [ -n "$(gofmt -l .)" ]; then
+          echo "gofmt: these Go files are not formatted:"
+          gofmt -l .
+          exit 1
+        fi
+      - go vet ./...
+      - go build ./...
+      - go test ./...           # includes the golden tests vs testdata/golden
+  js:
+    image: node:22-alpine
+    commands:
+      # the frontend has no build step — syntax-check the vanilla JS directly
+      - node --check web/static/app.js web/static/dashboard.js web/static/login.js

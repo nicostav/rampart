@@ -1,0 +1,12 @@
+:root{
+--font-display:'Space Grotesk',Inter,sans-serif;
+--font-mono:'IBM Plex Mono',ui-monospace,monospace;
+--text-display:72px;
+--text-headline-lg:36px;
+--text-headline-md:24px;
+--text-body:16px;
+--text-label:13px;
+--lh-display:1.0; /* @kind other */
+--lh-body:1.5; /* @kind other */
+--letter-mono:0.06em;
+}

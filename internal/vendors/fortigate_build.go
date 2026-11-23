@@ -1,0 +1,687 @@
+package vendors
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"fwreview/internal/fwanalysis"
+	"fwreview/internal/model"
+)
+
+// zoneB is the per-zone build state; z is shared with Data.Zones and the ctx
+// (so link_sites' "Peer: ..." info append shows up in the JSON, like Python).
+type zoneB struct {
+	z        *model.Zone
+	subnets  []fwanalysis.SubnetNets
+	objects  map[string]map[string]bool
+	objOrder []string
+	mismatch map[string]map[string]bool
+	misOrder []string
+}
+
+func newZoneB(name, kind string) *zoneB {
+	return &zoneB{
+		z:        &model.Zone{Name: name, Kind: kind, Info: []string{}, Subnets: []model.ZoneSubnet{}, Objects: []string{}, Mismatch: map[string]any{}},
+		objects:  map[string]map[string]bool{},
+		mismatch: map[string]map[string]bool{},
+	}
+}
+
+func (zb *zoneB) addObject(a, id string) {
+	if _, ok := zb.objects[a]; !ok {
+		zb.objects[a] = map[string]bool{}
+		zb.objOrder = append(zb.objOrder, a)
+	}
+	zb.objects[a][id] = true
+}
+
+func (zb *zoneB) addMismatch(a, id string) {
+	if _, ok := zb.mismatch[a]; !ok {
+		zb.mismatch[a] = map[string]bool{}
+		zb.misOrder = append(zb.misOrder, a)
+	}
+	zb.mismatch[a][id] = true
+}
+
+func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysis.Ctx, error) {
+	tree := newFgTree()
+	meta := map[string]string{}
+	var warnings []string
+	var sources []string
+	for _, f := range configFiles {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			return nil, nil, err
+		}
+		if h := fgParseConfig(string(raw), tree); h != "" {
+			if _, ok := meta["hostname"]; !ok {
+				meta["hostname"] = h
+			}
+		}
+		sources = append(sources, filepath.Base(f))
+	}
+	obj := newFgObjects(tree)
+
+	// ---- policies ----
+	var policies []model.Policy
+	for seq, e := range tree.section("firewall policy").entriesInOrder() {
+		s := e.Node.Settings
+		p := model.Policy{
+			Seq:        seq + 1,
+			ID:         e.Name,
+			Name:       fgFirst(s, "name", ""),
+			Srcintf:    nzS(s["srcintf"]),
+			Dstintf:    nzS(s["dstintf"]),
+			Srcaddr:    nzS(s["srcaddr"]),
+			Dstaddr:    nzS(s["dstaddr"]),
+			Service:    nzS(s["service"]),
+			Action:     fgFirst(s, "action", "deny"),
+			Status:     fgFirst(s, "status", "enable"),
+			Schedule:   fgFirst(s, "schedule", ""),
+			Groups:     nzS(s["groups"]),
+			Users:      nzS(s["users"]),
+			Nat:        fgFirst(s, "nat", "disable"),
+			Logtraffic: fgFirst(s, "logtraffic", "utm"),
+			UTMStatus:  ptrStr(fgFirst(s, "utm_status", "disable")),
+			Comments:   fgFirst(s, "comments", ""),
+		}
+		if fgFirst(s, "ippool") == "enable" {
+			p.Poolname = nzS(s["poolname"])
+		} else {
+			p.Poolname = []string{}
+		}
+		policies = append(policies, p)
+	}
+
+	// ---- counters ----
+	var implicit *struct {
+		bytes    any
+		bytesNum *float64
+		log      string
+	}
+	countersAttached := false
+	if countersFile != "" {
+		if _, err := os.Stat(countersFile); err == nil {
+			raw, err := os.ReadFile(countersFile)
+			if err != nil {
+				return nil, nil, err
+			}
+			var rows []map[string]any
+			if err := json.Unmarshal(raw, &rows); err != nil {
+				return nil, nil, fmt.Errorf("counters file %s: %w", countersFile, err)
+			}
+			sources = append(sources, filepath.Base(countersFile))
+			if extra := fgMatchCounters(policies, rows, &warnings); extra != nil {
+				countersAttached = true
+				for _, r := range extra {
+					if strings.ToUpper(getStr(r, "Action", "")) == "DENY" {
+						implicit = &struct {
+							bytes    any
+							bytesNum *float64
+							log      string
+						}{bytes: r["Bytes"], bytesNum: fwanalysis.ParseBytes(getStr(r, "Bytes", "")), log: getStr(r, "Log", "")}
+					}
+				}
+			}
+		}
+	}
+
+	// ---- VPN ----
+	p1 := tree.section("vpn ipsec phase1-interface").entriesInOrder()
+	p2 := tree.section("vpn ipsec phase2-interface").entriesInOrder()
+	ssl := tree.section("vpn ssl settings")
+	portals := tree.section("vpn ssl web portal").entriesInOrder()
+	var ipsec []model.IPsec
+	p1names := map[string]bool{}
+	for _, e := range p1 {
+		p1names[e.Name] = true
+		var phase2 []model.NamedSettings
+		for _, e2 := range p2 {
+			if fgFirst(e2.Node.Settings, "phase1name") == e.Name {
+				phase2 = append(phase2, model.NamedSettings{Name: e2.Name, Settings: fgSettings(e2.Node.Settings)})
+			}
+		}
+		ipsec = append(ipsec, model.IPsec{Name: e.Name, Settings: fgSettings(e.Node.Settings), Phase2: phase2})
+	}
+	var authRules []map[string]any
+	if ar := ssl.subGet("authentication-rule"); ar != nil {
+		for _, e := range ar.entriesInOrder() {
+			m := map[string]any{"id": e.Name}
+			for k, v := range e.Node.Settings {
+				m[k] = strings.Join(v, " ")
+			}
+			authRules = append(authRules, m)
+		}
+	}
+	var portalList []model.NamedSettings
+	for _, e := range portals {
+		portalList = append(portalList, model.NamedSettings{Name: e.Name, Settings: fgSettings(e.Node.Settings)})
+	}
+	vpn := model.VPN{
+		IPsec: ipsec,
+		SSL:   model.SSL{Settings: fgSettings(ssl.Settings), AuthRules: authRules, Portals: portalList},
+	}
+
+	// ---- zones ----
+	var zoneOrder []string
+	zoneIdx := map[string]*zoneB{}
+	getZone := func(name string) *zoneB {
+		if zb, ok := zoneIdx[name]; ok {
+			return zb
+		}
+		kind := "internal"
+		switch {
+		case strings.HasPrefix(name, "ssl."):
+			kind = "sslvpn"
+		case p1names[name]:
+			kind = "ipsec"
+		case strings.Contains(strings.ToLower(name), "wan"):
+			kind = "wan"
+		}
+		zb := newZoneB(name, kind)
+		zoneIdx[name] = zb
+		zoneOrder = append(zoneOrder, name)
+		return zb
+	}
+	for _, p := range policies {
+		for _, z := range append(slices.Clone(p.Srcintf), p.Dstintf...) {
+			getZone(z)
+		}
+	}
+
+	// subnets: interface-subnet objects used with the zone
+	for _, p := range policies {
+		for _, side := range []struct {
+			ifaces, addrs []string
+		}{{p.Srcintf, p.Srcaddr}, {p.Dstintf, p.Dstaddr}} {
+			for _, z := range side.ifaces {
+				zb := zoneIdx[z]
+				for _, a := range side.addrs {
+					for _, r := range obj.Resolve(a) {
+						d, ok := r.Data.(*addrDesc)
+						if !ok || d.Type != "interface-subnet" || len(d.Nets) == 0 {
+							continue
+						}
+						if !slices.ContainsFunc(zb.subnets, func(s fwanalysis.SubnetNets) bool { return s.Name == r.Name }) {
+							zb.subnets = append(zb.subnets, fwanalysis.SubnetNets{Name: r.Name, Values: d.Values, Nets: d.Nets})
+							zb.z.SubnetSource = "interface subnet objects used in policies"
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// ---- tunnels (phase 2 selectors) ----
+	var tunnels []fwanalysis.Tunnel
+	for ti, t := range ipsec {
+		sel := &fwanalysis.Tunnel{Name: t.Name, LocalNames: []model.Selector{}, RemoteNames: []model.Selector{}}
+		for _, ph := range t.Phase2 {
+			for _, side := range []struct {
+				key string
+				dst *[]netip.Prefix
+				nam *[]model.Selector
+			}{{"src-name", &sel.Local, &sel.LocalNames}, {"dst-name", &sel.Remote, &sel.RemoteNames}} {
+				grp := fgFirstAny(ph.Settings, side.key)
+				if grp == "" {
+					continue
+				}
+				for _, r := range obj.Resolve(grp) {
+					d, ok := r.Data.(*addrDesc)
+					if !ok || len(d.Nets) == 0 {
+						continue
+					}
+					*side.dst = append(*side.dst, d.Nets...)
+					*side.nam = append(*side.nam, model.Selector{Name: r.Name, Values: d.Values})
+				}
+			}
+		}
+		tunnels = append(tunnels, *sel)
+		ipsec[ti].Local = sel.LocalNames
+		ipsec[ti].Remote = sel.RemoteNames
+	}
+
+	// zone info + phase-2 remote selector subnets
+	for _, t := range ipsec {
+		zb, ok := zoneIdx[t.Name]
+		if !ok {
+			continue
+		}
+		s1 := t.Settings
+		gw := fgFirstAny(s1, "remotegw-ddns")
+		if gw == "" {
+			gw = fgFirstAny(s1, "remote-gw")
+		}
+		if gw == "" {
+			gw = "dynamic peer"
+		}
+		zb.z.Info = append(zb.z.Info,
+			fmt.Sprintf("IPsec tunnel on %s to %s", fgFirstAnyDefault(s1, "interface", "?"), gw),
+			fmt.Sprintf("Phase 1 proposals: %s", strings.Join(fgAnyList(s1["proposal"]), " ")),
+			fmt.Sprintf("IKE version: %s", fgFirstAnyDefault(s1, "ike-version", "1 (default)")))
+		for _, ph := range t.Phase2 {
+			dst := fgFirstAny(ph.Settings, "dst-name")
+			src := fgFirstAny(ph.Settings, "src-name")
+			if src != "" {
+				zb.z.Info = append(zb.z.Info, "Local selector: "+src)
+			}
+			if dst != "" {
+				for _, r := range obj.Resolve(dst) {
+					d, ok := r.Data.(*addrDesc)
+					if ok && len(d.Nets) > 0 {
+						zb.subnets = append(zb.subnets, fwanalysis.SubnetNets{Name: r.Name, Values: d.Values, Nets: d.Nets})
+					}
+				}
+				zb.z.SubnetSource = "phase 2 remote selector " + dst
+			}
+		}
+	}
+
+	// sslvpn + wan zone info
+	for _, name := range zoneOrder {
+		zb := zoneIdx[name]
+		if zb.z.Kind == "sslvpn" {
+			for _, pool := range fgAnyList(ssl.Settings["tunnel-ip-pools"]) {
+				for _, r := range obj.Resolve(pool) {
+					d, ok := r.Data.(*addrDesc)
+					if ok && len(d.Nets) > 0 {
+						zb.subnets = append(zb.subnets, fwanalysis.SubnetNets{Name: r.Name, Values: d.Values, Nets: d.Nets})
+					}
+				}
+				zb.z.SubnetSource = "SSL-VPN tunnel IP pool"
+			}
+			groups := []string{}
+			seenG := map[string]bool{}
+			for _, r := range authRules {
+				if g, _ := r["groups"].(string); g != "" && !seenG[g] {
+					seenG[g] = true
+					groups = append(groups, g)
+				}
+			}
+			srcAddr := ssl.Settings["source-address"]
+			if len(srcAddr) == 0 {
+				srcAddr = []string{"all"}
+			}
+			zb.z.Info = append(zb.z.Info,
+				fmt.Sprintf("Listening on %s port %s", strings.Join(ssl.Settings["source-interface"], " "), fgFirst(ssl.Settings, "port", "443 (default)")),
+				fmt.Sprintf("Allowed sources: %s", strings.Join(srcAddr, " ")),
+				"Groups: "+strings.Join(groups, ", "))
+		}
+		if zb.z.Kind == "wan" {
+			zb.z.Info = append(zb.z.Info, "Internet / untrusted")
+		}
+	}
+
+	// ---- objects per zone + consistency check ----
+	addrUsage := map[string]map[string]bool{}
+	usageOrder := map[string][]string{}
+	for pi := range policies {
+		p := &policies[pi]
+		p.Flags = []model.Flag{}
+		for _, side := range []struct {
+			ifaces, addrs []string
+			label         string
+		}{{p.Srcintf, p.Srcaddr, "Source"}, {p.Dstintf, p.Dstaddr, "Destination"}} {
+			for _, a := range side.addrs {
+				if addrUsage[a] == nil {
+					addrUsage[a] = map[string]bool{}
+				}
+				if !addrUsage[a][p.ID] {
+					addrUsage[a][p.ID] = true
+					usageOrder[a] = append(usageOrder[a], p.ID)
+				}
+				for _, z := range side.ifaces {
+					zb := zoneIdx[z]
+					if a != "all" {
+						zb.addObject(a, p.ID)
+					}
+					var znets []netip.Prefix
+					for _, sn := range zb.subnets {
+						znets = append(znets, sn.Nets...)
+					}
+					var anets []netip.Prefix
+					for _, n := range obj.Nets(a) {
+						if n.Bits() > 0 {
+							anets = append(anets, n)
+						}
+					}
+					if len(znets) > 0 && len(anets) > 0 && !fwanalysis.Overlaps(anets, znets) {
+						msg := fmt.Sprintf("%s %s is outside the known subnets of %s", side.label, a, z)
+						p.Flags = append(p.Flags, model.Flag{Key: "zone-mismatch", Text: msg})
+						zb.addMismatch(a, p.ID)
+					}
+				}
+			}
+		}
+	}
+
+	// ---- flags & summary ----
+	for i := range policies {
+		p := &policies[i]
+		if p.Action == "accept" {
+			if slices.Contains(p.Service, "ALL") {
+				p.Flags = append(p.Flags, model.Flag{Key: "all-service", Text: "Allows ALL services"})
+			}
+			if slices.Contains(p.Srcaddr, "all") {
+				for _, z := range p.Srcintf {
+					if zoneIdx[z].z.Kind == "wan" {
+						p.Flags = append(p.Flags, model.Flag{Key: "any-source", Text: "Any source from the internet"})
+						break
+					}
+				}
+			}
+			if p.Logtraffic != "all" {
+				p.Flags = append(p.Flags, model.Flag{Key: "log", Text: fmt.Sprintf("Traffic log: %s (not all sessions logged)", p.Logtraffic)})
+			}
+			prof := "no-inspection"
+			if p.Profiles != nil {
+				if s, ok := p.Profiles.Val.(string); ok {
+					prof = s
+				}
+			}
+			if (prof == "no-inspection" || prof == "") && (p.UTMStatus == nil || *p.UTMStatus != "enable") {
+				p.Flags = append(p.Flags, model.Flag{Key: "no-inspection", Text: "No security profiles (no IPS/AV/web filter)"})
+			}
+		}
+		if v, ok := p.BytesNumVal(); ok && v == 0 {
+			p.Flags = append(p.Flags, model.Flag{Key: "zero", Text: "0 B – no traffic since counter reset"})
+		}
+		if p.Name == "" {
+			p.Flags = append(p.Flags, model.Flag{Key: "unnamed", Text: "Policy has no name"})
+		}
+		if p.Status == "disable" {
+			p.Flags = append(p.Flags, model.Flag{Key: "disabled", Text: "Policy is disabled"})
+		}
+		p.Summary = fwanalysis.Summarize(*p)
+	}
+
+	if implicit != nil {
+		bn := &model.Maybe{}
+		if implicit.bytesNum != nil {
+			bn.Val = *implicit.bytesNum
+		}
+		policies = append(policies, model.Policy{
+			Seq: len(policies) + 1, ID: "0", Name: "Implicit deny",
+			Srcintf: []string{"any"}, Dstintf: []string{"any"}, Srcaddr: []string{"all"},
+			Dstaddr: []string{"all"}, Service: []string{"ALL"}, Action: "deny",
+			Status: "enable", Schedule: "always", Groups: []string{}, Users: []string{},
+			Nat: "disable", Poolname: []string{}, Logtraffic: implicit.log,
+			Comments: "", Bytes: &model.Maybe{Val: implicit.bytes}, BytesNum: bn,
+			Profiles: &model.Maybe{Val: ""}, Flags: []model.Flag{}, Implicit: true,
+			Summary: "Deny everything not allowed by a policy above.",
+		})
+	}
+
+	// ---- flows ----
+	type flowKey struct{ a, b string }
+	flowIdx := map[flowKey]int{}
+	var flows []model.Flow
+	for _, p := range policies {
+		if p.Implicit {
+			continue
+		}
+		for _, a := range p.Srcintf {
+			for _, b := range p.Dstintf {
+				k := flowKey{a, b}
+				fi, ok := flowIdx[k]
+				if !ok {
+					flows = append(flows, model.Flow{From: a, To: b, Policies: []string{}, AllService: false, BytesNum: 0})
+					fi = len(flows) - 1
+					flowIdx[k] = fi
+				}
+				f := &flows[fi]
+				f.Policies = append(f.Policies, p.ID)
+				if p.Action == "accept" && slices.Contains(p.Service, "ALL") {
+					f.AllService = true
+				}
+				if v, ok := p.BytesNumVal(); ok {
+					f.BytesNum += v
+				}
+			}
+		}
+	}
+
+	// ---- catalogues ----
+	nameSet := map[string]bool{}
+	for a := range addrUsage {
+		nameSet[a] = true
+	}
+	for _, zb := range zoneIdx {
+		for _, sn := range zb.subnets {
+			nameSet[sn.Name] = true
+		}
+	}
+	for n := range obj.addr {
+		nameSet[n] = true
+	}
+	for n := range obj.grp {
+		nameSet[n] = true
+	}
+	var names []string
+	for n := range nameSet {
+		names = append(names, n)
+	}
+	slices.Sort(names)
+	addresses := map[string]model.Address{}
+	for _, n := range names {
+		d := obj.describeAddress(n)
+		entry := d.toModel()
+		entry.Values = nzS(entry.Values)
+		if d.Kind == "group" {
+			var resolved []string
+			for _, r := range obj.Resolve(n) {
+				if rd, ok := r.Data.(*addrDesc); ok {
+					resolved = append(resolved, fmt.Sprintf("%s: %s", r.Name, strings.Join(rd.Values, "; ")))
+				}
+			}
+			entry.Resolved = nzS(resolved)
+		}
+		entry.UsedIn = sortedIDs(usageOrder[n])
+		var zs []string
+		for _, zn := range zoneOrder {
+			if _, ok := zoneIdx[zn].objects[n]; ok {
+				zs = append(zs, zn)
+			}
+		}
+		entry.Zones = nzS(zs)
+		addresses[n] = entry
+	}
+	poolSet := map[string]bool{}
+	for _, p := range policies {
+		for _, pn := range p.Poolname {
+			poolSet[pn] = true
+		}
+	}
+	for pool := range poolSet {
+		if _, ok := addresses[pool]; !ok {
+			addresses[pool] = obj.describeAddress(pool).toModel()
+		}
+	}
+
+	svcSet := map[string]bool{}
+	for _, p := range policies {
+		for _, s := range p.Service {
+			svcSet[s] = true
+		}
+	}
+	for n := range obj.svc {
+		svcSet[n] = true
+	}
+	var svcNames []string
+	for n := range svcSet {
+		svcNames = append(svcNames, n)
+	}
+	slices.Sort(svcNames)
+	services := map[string]model.Service{}
+	for _, n := range svcNames {
+		s := obj.describeService(n)
+		var used []string
+		for _, p := range policies {
+			if !p.Implicit && slices.Contains(p.Service, n) {
+				used = append(used, p.ID)
+			}
+		}
+		s.UsedIn = nzS(used)
+		services[n] = s
+	}
+
+	// ---- zone list + data + ctx ----
+	var zoneList []*model.Zone
+	zoneCtx := map[string]*fwanalysis.ZoneCtx{}
+	for _, zn := range zoneOrder {
+		zb := zoneIdx[zn]
+		for _, sn := range zb.subnets {
+			zb.z.Subnets = append(zb.z.Subnets, model.ZoneSubnet{Name: sn.Name, Values: nzS(sn.Values)})
+		}
+		for _, o := range zb.objOrder {
+			ids := zb.objects[o]
+			var l []string
+			for id := range ids {
+				l = append(l, id)
+			}
+			slices.Sort(l)
+			zb.z.Objects = append(zb.z.Objects, o)
+		}
+		// objects sorted by name (Python sorted(z["objects"]))
+		slices.Sort(zb.z.Objects)
+		mm := map[string]any{}
+		for _, a := range zb.misOrder {
+			var l []string
+			for id := range zb.mismatch[a] {
+				l = append(l, id)
+			}
+			slices.Sort(l)
+			mm[a] = l
+		}
+		zb.z.Mismatch = mm
+		zoneList = append(zoneList, zb.z)
+		zoneCtx[zn] = &fwanalysis.ZoneCtx{Zone: zb.z, Subnets: zb.subnets}
+	}
+
+	hostname := meta["hostname"]
+	if hostname == "" {
+		hostname = "FortiGate"
+	}
+	data := &model.Site{
+		Meta: model.Meta{
+			Hostname: hostname, Vendor: fortigateVendor, Sources: nzS(sources),
+			Counters: countersAttached, Warnings: nzS(warnings),
+		},
+		Zones:     zoneList,
+		Policies:  policies,
+		Flows:     flows,
+		Addresses: addresses,
+		Services:  services,
+		VPN:       vpn,
+	}
+	var ctxPolicies []model.Policy
+	for _, p := range policies {
+		if !p.Implicit {
+			ctxPolicies = append(ctxPolicies, p)
+		}
+	}
+	ctx := &fwanalysis.Ctx{Obj: obj, Zones: zoneCtx, Tunnels: tunnels, Data: data, Policies: ctxPolicies}
+	return data, ctx, nil
+}
+
+// sortedIDs mirrors Python's sorted(set, key=lambda x: int(x) if x.isdigit() else 0)
+// (stable sort; the golden test normalizes used_in order anyway because
+// Python's set iteration order is hash-dependent).
+func sortedIDs(ids []string) []string {
+	out := slices.Clone(ids)
+	slices.SortStableFunc(out, func(a, b string) int {
+		ka, kb := idKey(a), idKey(b)
+		if ka != kb {
+			return ka - kb
+		}
+		return 0
+	})
+	return nzS(out)
+}
+
+func idKey(s string) int {
+	if s == "" {
+		return 0
+	}
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return 0
+		}
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
+func nzS(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}
+
+// fgFirstAny reads a key from a map[string]any produced by fgSettings
+// (values are []string there).
+func fgFirstAny(m map[string]any, key string) string {
+	if _, ok := m[key]; !ok {
+		return ""
+	}
+	return fgFirstAnyDefault(m, key, "")
+}
+
+func fgFirstAnyDefault(m map[string]any, key, def string) string {
+	v, ok := m[key]
+	if !ok {
+		return def
+	}
+	switch t := v.(type) {
+	case string:
+		return t
+	case []string:
+		if len(t) > 0 {
+			return t[0]
+		}
+		return def
+	case []any:
+		if len(t) > 0 {
+			if s, ok := t[0].(string); ok {
+				return s
+			}
+		}
+		return def
+	}
+	return def
+}
+
+func fgAnyList(v any) []string {
+	switch t := v.(type) {
+	case []string:
+		return t
+	case []any:
+		var out []string
+		for _, x := range t {
+			if s, ok := x.(string); ok {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+func fgAnyListDefault(m map[string]any, key string, def []any) []any {
+	if v, ok := m[key]; ok {
+		if l, ok := v.([]any); ok {
+			return l
+		}
+	}
+	return def
+}

@@ -1,0 +1,94 @@
+/* Nodath Design System — generated from tokens.json */
+:root, [data-theme="dark"] {
+  --bg: #121212; /* Page background; bottom rung of the surface ladder. */
+  --bg-elev-1: #171717; /* First raise: sidebars, quiet panels. */
+  --bg-elev-2: #1c1c1c; /* Cards, dialogs, inputs, selects, secondary buttons, tags. */
+  --bg-elev-3: #242424; /* Hover rung for elev-2 fills (interactive cards); toasts; neutral badge fill; switch track when off. */
+  --bg-elev-4: #2e2e2e; /* Pressed/active rung; tooltips. Marked approximate in the source brief — re-verify. */
+  --brand: #95c623; /* Chartreuse, the only UI accent: primary CTA fill, checked checkbox/radio/switch, focused input border, active tab underline, brand-badge text. At most 2–3 element types per screen; never backgrounds or decoration. As text: 9.3:1 on bg, 6.7:1 on bg-elev-4. */
+  --brand-link: #95c623; /* Text links on bg through bg-elev-4 (6.7:1 or better); no underline by default. */
+  --brand-link-hover: #aed84d; /* Link hover; accent text brightening on hover. */
+  --brand-glow: rgba(149,198,35,0.3); /* 3px focus ring on inputs and the primary button's border. About 1.9:1 against bg — under the 3:1 a focus ring needs; the brand border on a focused input carries the state. */
+  --brand-subtle: #1c1f14; /* Rare wash behind brand-coloured text (brand badge); brand on it is 8.3:1. Marked approximate in the source brief — re-verify. */
+  --text-strong: #ffffff; /* Headlines, card and dialog titles, active tab and nav labels on bg through bg-elev-4 (13.6:1 or better). */
+  --text: #fafafa; /* Body copy and control text on bg through bg-elev-4 (13:1 or better). */
+  --text-light: #b4b4b4; /* Secondary body, neutral badge text, tag text on bg through bg-elev-4 (6.5:1 or better). */
+  --text-muted: #6a6a6a; /* Captions, disabled, inactive tabs, field labels, mono subtitles. Misses 4.5:1 for body-size text: 3.5:1 on bg, 3.1:1 on bg-elev-2, 2.5:1 on bg-elev-4 — kept exact from the brief; don't use it for text a reader must read. */
+  --text-on-brand: #121212; /* Text and switch knob on brand fills (9.3:1); also legible on success and warning fills (8.2:1, 8.7:1). */
+  --border: rgba(255,255,255,0.09); /* Default 1px hairline: cards, dialogs, tags, tab bar, dividers. Decorative separation only (≈1.3:1). */
+  --border-strong: #262626; /* Firmer 1px hairline: inputs, selects, unchecked controls, secondary buttons, toasts, tooltips. About 1.1–1.2:1 on the ladder — below 3:1 for control borders; kept exact from the brief. */
+  --success: #22c55e; /* State only: outline badge, toast edge (DEPLOYED, LIVE). Always paired with a mono word. 6:1 or better as text on the ladder. */
+  --warning: #f59e0b; /* State only: outline badge, toast edge (BUILDING). Always paired with a mono word. */
+  --error: #ef4444; /* State only: outline badge, toast edge (FAILED). 5:1 on bg, 4.5:1 on bg-elev-2, 3.6:1 on bg-elev-4 — keep error text on bg through bg-elev-2. Differs from success mostly by hue; the paired word carries the meaning. */
+  --logo-evergreen: #002626; /* Logo lockup only — never UI chrome. */
+  --logo-teal: #0e4749; /* Logo lockup only — never UI chrome. */
+  --logo-chartreuse: #95c623; /* Logo lockup only; same value as brand, the colour that bridges mark and UI. */
+}
+:root {
+  --space-1: 4px; /* Gap between tabs; tightest insets. */
+  --space-2: 8px; /* Gaps between inline controls. */
+  --space-3: 16px; /* Gaps between stacked controls and cards. */
+  --space-4: 24px; /* Dialog padding; top padding of app main content. */
+  --space-5: 32px; /* Main content side padding in app surfaces. */
+  --space-6: 48px; /* Marketing section side padding; smallest gap between sections. */
+  --space-7: 64px; /* Between marketing sections; paper page margins. */
+  --space-8: 96px; /* Largest gap between marketing sections. */
+  --radius-pill: 9999px; /* Primary CTAs (all Button variants), badges, switches. */
+  --radius-sm: 6px; /* Secondary controls and nav items: inputs, selects, tags, checkboxes, toasts, tooltips. */
+  --radius-md: 10px; /* Declared in the stylesheet but used by no component; the README calls for nothing between 6px and 16px. */
+  --radius-lg: 16px; /* Cards, tiles, dialogs. */
+  --text-display: 72px; /* Display style size. */
+  --text-headline-lg: 36px; /* Headline-lg size. */
+  --text-headline-md: 24px; /* Headline-md size; large icons. */
+  --text-body: 16px; /* Body size; default icons. */
+  --text-label: 13px; /* Labels and captions. */
+  --lh-display: 1.0; /* Display headlines. */
+  --lh-body: 1.5; /* Body copy. */
+  --letter-mono: 0.06em; /* Uppercase mono labels, badges and eyebrows. */
+  --border-w: 1px; /* Every border: hairlines only. */
+  --font-display: "Space Grotesk", Inter, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --text-label-mono: 400 13px/1.4 var(--font-mono); /* Uppercase eyebrows and status labels (set text-transform: uppercase); commit refs like main@a3f9c1 stay lowercase. */
+}
+.display {
+  font-family: var(--font-display);
+  font-size: 72px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.headline-lg {
+  font-family: var(--font-display);
+  font-size: 36px;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.headline-md {
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.body {
+  font-family: var(--font-display);
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.label {
+  font-family: var(--font-display);
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.label-mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+}

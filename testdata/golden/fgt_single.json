@@ -1,0 +1,346 @@
+{
+ "generated": "2026-11-22T22:26:57",
+ "sites": [
+  {
+   "meta": {
+    "hostname": "FGT-HQ",
+    "vendor": "fortigate",
+    "sources": [
+     "fgt_hq.txt"
+    ],
+    "generated": "2026-11-22T22:26:57",
+    "counters": false,
+    "warnings": []
+   },
+   "zones": [
+    {
+     "name": "lan",
+     "kind": "internal",
+     "info": [],
+     "subnet_source": "",
+     "subnets": [],
+     "objects": [
+      "LAN_NET"
+     ],
+     "mismatch": {}
+    },
+    {
+     "name": "vpn1",
+     "kind": "ipsec",
+     "info": [
+      "IPsec tunnel on wan1 to 198.51.100.20",
+      "Phase 1 proposals: aes256-sha256",
+      "IKE version: 1 (default)",
+      "Local selector: LAN_NET"
+     ],
+     "subnet_source": "phase 2 remote selector REMOTE_NET",
+     "subnets": [
+      {
+       "name": "REMOTE_NET",
+       "values": [
+        "10.20.0.0/16"
+       ]
+      }
+     ],
+     "objects": [
+      "REMOTE_NET"
+     ],
+     "mismatch": {}
+    },
+    {
+     "name": "wan1",
+     "kind": "wan",
+     "info": [
+      "Internet / untrusted"
+     ],
+     "subnet_source": "",
+     "subnets": [],
+     "objects": [],
+     "mismatch": {}
+    }
+   ],
+   "policies": [
+    {
+     "seq": 1,
+     "id": "1",
+     "name": "lan-to-vpn",
+     "srcintf": [
+      "lan"
+     ],
+     "dstintf": [
+      "vpn1"
+     ],
+     "srcaddr": [
+      "LAN_NET"
+     ],
+     "dstaddr": [
+      "REMOTE_NET"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "all",
+     "utm_status": "disable",
+     "comments": "",
+     "flags": [
+      {
+       "key": "all-service",
+       "text": "Allows ALL services"
+      },
+      {
+       "key": "no-inspection",
+       "text": "No security profiles (no IPS/AV/web filter)"
+      }
+     ],
+     "summary": "Allow LAN_NET in lan to reach REMOTE_NET in vpn1 on any service."
+    },
+    {
+     "seq": 2,
+     "id": "2",
+     "name": "vpn-to-lan",
+     "srcintf": [
+      "vpn1"
+     ],
+     "dstintf": [
+      "lan"
+     ],
+     "srcaddr": [
+      "REMOTE_NET"
+     ],
+     "dstaddr": [
+      "LAN_NET"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "all",
+     "utm_status": "disable",
+     "comments": "",
+     "flags": [
+      {
+       "key": "all-service",
+       "text": "Allows ALL services"
+      },
+      {
+       "key": "no-inspection",
+       "text": "No security profiles (no IPS/AV/web filter)"
+      }
+     ],
+     "summary": "Allow REMOTE_NET in vpn1 to reach LAN_NET in lan on any service."
+    },
+    {
+     "seq": 3,
+     "id": "3",
+     "name": "lan-to-wan",
+     "srcintf": [
+      "lan"
+     ],
+     "dstintf": [
+      "wan1"
+     ],
+     "srcaddr": [
+      "LAN_NET"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "enable",
+     "poolname": [],
+     "logtraffic": "utm",
+     "utm_status": "disable",
+     "comments": "",
+     "flags": [
+      {
+       "key": "all-service",
+       "text": "Allows ALL services"
+      },
+      {
+       "key": "log",
+       "text": "Traffic log: utm (not all sessions logged)"
+      },
+      {
+       "key": "no-inspection",
+       "text": "No security profiles (no IPS/AV/web filter)"
+      }
+     ],
+     "summary": "Allow LAN_NET in lan to reach any address in wan1 on any service, with source NAT."
+    }
+   ],
+   "flows": [
+    {
+     "from": "lan",
+     "to": "vpn1",
+     "policies": [
+      "1"
+     ],
+     "all_service": true,
+     "bytes_num": 0
+    },
+    {
+     "from": "vpn1",
+     "to": "lan",
+     "policies": [
+      "2"
+     ],
+     "all_service": true,
+     "bytes_num": 0
+    },
+    {
+     "from": "lan",
+     "to": "wan1",
+     "policies": [
+      "3"
+     ],
+     "all_service": true,
+     "bytes_num": 0
+    }
+   ],
+   "addresses": {
+    "LAN_NET": {
+     "name": "LAN_NET",
+     "kind": "address",
+     "type": "ipmask",
+     "comment": "",
+     "interface": "",
+     "values": [
+      "10.10.0.0/24"
+     ],
+     "is_network": true,
+     "used_in": [
+      "1",
+      "2",
+      "3"
+     ],
+     "zones": [
+      "lan"
+     ]
+    },
+    "REMOTE_NET": {
+     "name": "REMOTE_NET",
+     "kind": "address",
+     "type": "ipmask",
+     "comment": "",
+     "interface": "",
+     "values": [
+      "10.20.0.0/16"
+     ],
+     "is_network": true,
+     "used_in": [
+      "1",
+      "2"
+     ],
+     "zones": [
+      "vpn1"
+     ]
+    },
+    "all": {
+     "name": "all",
+     "kind": "builtin",
+     "type": "any",
+     "values": [
+      "0.0.0.0/0 (any)"
+     ],
+     "used_in": [
+      "3"
+     ],
+     "zones": []
+    }
+   },
+   "services": {
+    "ALL": {
+     "name": "ALL",
+     "kind": "unknown",
+     "values": [
+      "Not contained in the export (e.g. predefined or service group)"
+     ],
+     "used_in": [
+      "1",
+      "2",
+      "3"
+     ]
+    }
+   },
+   "vpn": {
+    "ipsec": [
+     {
+      "name": "vpn1",
+      "settings": {
+       "interface": [
+        "wan1"
+       ],
+       "remote-gw": [
+        "198.51.100.20"
+       ],
+       "proposal": [
+        "aes256-sha256"
+       ]
+      },
+      "phase2": [
+       {
+        "name": "p2",
+        "settings": {
+         "phase1name": [
+          "vpn1"
+         ],
+         "src-name": [
+          "LAN_NET"
+         ],
+         "dst-name": [
+          "REMOTE_NET"
+         ]
+        }
+       }
+      ],
+      "local": [
+       {
+        "name": "LAN_NET",
+        "values": [
+         "10.10.0.0/24"
+        ]
+       }
+      ],
+      "remote": [
+       {
+        "name": "REMOTE_NET",
+        "values": [
+         "10.20.0.0/16"
+        ]
+       }
+      ]
+     }
+    ],
+    "ssl": {
+     "settings": {},
+     "auth_rules": [],
+     "portals": []
+    }
+   },
+   "id": "FGT-HQ"
+  }
+ ],
+ "links": [],
+ "paths": [],
+ "one_sided": []
+}
