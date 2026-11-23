@@ -365,18 +365,19 @@ function clearZoneFilter() {
 }
 
 function flowTouches(f, z) { return f.split("→")[0] === z || f.split("→")[1] === z; }
-// a flow is "deny-only" when every policy behind it is a deny rule
-// (policy actions come from DATA.policies — no schema change needed)
-function denyOnly(f) {
-  if (!f.policies.length) return false;
-  return f.policies.every(id => {
+// a flow is a "deny flow" when ANY policy behind it is a deny rule — on real
+// configs a zone pair usually has accept + "drop rest" rules, so requiring ALL
+// policies to be deny would hide nothing (policy actions come from
+// DATA.policies — no schema change needed)
+function hasDeny(f) {
+  return f.policies.some(id => {
     const p = DATA.policies.find(p => p.id === id);
     return p && p.action === "deny";
   });
 }
 // flows shown in the graphics right now (router-flow + deny-flow checkboxes, zone filter)
 function visibleFlows() {
-  return DATA ? DATA.flows.filter(f => (state.mapRouter || f.forward || !f.router) && (!state.mapNoDeny || !denyOnly(f)) && flowVisible(f)) : [];
+  return DATA ? DATA.flows.filter(f => (state.mapRouter || f.forward || !f.router) && (!state.mapNoDeny || !hasDeny(f)) && flowVisible(f)) : [];
 }
 function flowVisible(f) {
   if (!state.zoneAny) return true;
