@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-24T15:07:36",
+ "generated": "2026-11-24T15:16:55",
  "sites": [
   {
    "meta": {
@@ -8,7 +8,7 @@
     "sources": [
      "pf_hq.xml"
     ],
-    "generated": "2026-11-24T15:07:36",
+    "generated": "2026-11-24T15:16:55",
     "counters": false,
     "warnings": []
    },
@@ -786,7 +786,7 @@
     "sources": [
      "opnsense_branch.xml"
     ],
-    "generated": "2026-11-24T15:07:36",
+    "generated": "2026-11-24T15:16:55",
     "counters": false,
     "warnings": []
    },

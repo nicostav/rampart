@@ -121,9 +121,15 @@ func checkBsSNMP(site *model.Site, ctx *fwanalysis.Ctx, p any) []model.Finding {
 	params := p.(*bsdSNMPParams)
 	var out []model.Finding
 	snmp := bsCfg(ctxRaw(ctx), "snmpd")
-	if bsFlag(snmp, "enable", "enabled") && strings.EqualFold(snmp.Val("community"), params.PublicCommunity) {
-		out = append(out, fmtFinding("setting:snmpd/community",
-			"SNMP enabled with the well-known community %q", params.PublicCommunity))
+	if !bsFlag(snmp, "enable", "enabled") {
+		return out
+	}
+	// pfSense uses <rocommunity>, OPNsense <community>
+	for _, k := range []string{"community", "rocommunity"} {
+		if strings.EqualFold(snmp.Val(k), params.PublicCommunity) {
+			out = append(out, fmtFinding("setting:snmpd/"+k,
+				"SNMP enabled with the well-known community %q", params.PublicCommunity))
+		}
 	}
 	return out
 }

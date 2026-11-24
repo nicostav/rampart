@@ -238,6 +238,69 @@ func TestBsCountersByTracker(t *testing.T) {
 	}
 }
 
+// TestBsUserSamplesS2S parses the generated sample pair in samples/
+// (classic pfSense shape + OPNsense MVC shape, connected by S2S IPsec) and
+// asserts the cross-site link is found. The files are used read-only — they
+// are generated and may change, so they are not frozen as a golden fixture.
+func TestBsUserSamplesS2S(t *testing.T) {
+	bernFile := "../../samples/config-fw-bern-01-pfsense.xml"
+	zrhFile := "../../samples/config-fw-zrh-01-opnsense.xml"
+	if _, err := os.Stat(bernFile); err != nil {
+		t.Skip("generated user samples not present")
+	}
+	if d := Detect([]string{bernFile}); d != pfsenseVendor {
+		t.Errorf("Detect(bern) = %q", d)
+	}
+	if d := Detect([]string{zrhFile}); d != opnsenseVendor {
+		t.Errorf("Detect(zrh) = %q", d)
+	}
+	bern, bernData := buildSample(t, pfsenseVendor, bernFile)
+	zrh, zrhData := buildSample(t, opnsenseVendor, zrhFile)
+	bern.ID, zrh.ID = "BERN", "ZRH"
+
+	// both shapes parsed: pfSense classic rules + OPNsense MVC rules
+	if len(bernData.Policies) < 14 {
+		t.Errorf("BERN policies = %d, want >= 14 (14 filter rules + tunnel policies)", len(bernData.Policies))
+	}
+	if len(zrhData.Policies) < 10 {
+		t.Errorf("ZRH policies = %d, want >= 10 (10 MVC rules + tunnel policies)", len(zrhData.Policies))
+	}
+	// WEB_PORTS port alias (type "port") resolved in both
+	for _, d := range []*model.Site{bernData, zrhData} {
+		if s, ok := d.Services["WEB_PORTS"]; !ok || s.Kind != "service" {
+			t.Errorf("WEB_PORTS service missing/unknown in %s: %+v", d.Meta.Hostname, s)
+		}
+	}
+	// nested PSK redacted (pfSense <authentication><pre-shared-key>)
+	auth, _ := bernData.VPN.IPsec[0].Settings["authentication"].(map[string]any)
+	if auth["pre-shared-key"] != redacted {
+		t.Errorf("nested pre-shared-key = %v, want redacted", auth["pre-shared-key"])
+	}
+
+	// the S2S tunnel links both ways with matching selectors
+	links, paths, oneSided, err := fwanalysis.LinkSites([]fwanalysis.SiteCtx{*bern, *zrh})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(links) != 1 || !links[0].SelectorsMatch {
+		t.Fatalf("links = %+v", links)
+	}
+	if len(paths) == 0 || len(oneSided) != 0 {
+		t.Errorf("paths = %d, one_sided = %d", len(paths), len(oneSided))
+	}
+	// phase-2 selector with type "lan" resolved to the lan subnet
+	tn := bern.Ctx.Tunnels[0]
+	var hasLan bool
+	for _, p := range tn.Local {
+		if p.String() == "10.20.0.0/24" { // bern lan subnet
+			hasLan = true
+		}
+	}
+	if !hasLan {
+		t.Errorf("tunnel local selectors = %v, want bern lan 10.20.0.0/24", tn.Local)
+	}
+}
+
 func TestBsServiceAtoms(t *testing.T) {
 	sc, _ := buildSample(t, pfsenseVendor, "../../samples/pf_hq.xml")
 	obj := sc.Ctx.Obj.(*bsObjects)

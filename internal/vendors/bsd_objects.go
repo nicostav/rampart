@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"fwreview/internal/fwanalysis"
 	"fwreview/internal/model"
@@ -86,25 +87,41 @@ func newBsObjects(tree *bsNode) *bsObjects {
 	}
 
 	// ---- aliases ----
-	for _, a := range tree.at("aliases").kids("alias") {
+	// Two shapes exist: classic pfSense (<aliases><alias> with <address>/
+	// <descr>) and the OPNsense MVC layout (<OPNsense><Firewall><Alias>
+	// <aliases><alias uuid> with <content>/<description>/<enabled>).
+	var aliasNodes []*bsNode
+	aliasNodes = append(aliasNodes, tree.at("aliases").kids("alias")...)
+	aliasNodes = append(aliasNodes, tree.at("OPNsense", "Firewall", "Alias", "aliases").kids("alias")...)
+	for _, a := range aliasNodes {
 		name := a.val("name")
 		if name == "" {
 			continue
 		}
+		if v := a.val("enabled"); v == "0" || strings.EqualFold(v, "no") {
+			continue // disabled alias
+		}
 		typ := strings.ToLower(a.val("type"))
-		entries := strings.FieldsFunc(a.val("address"), func(r rune) bool { return r == ' ' || r == '\t' || r == ',' })
+		raw := a.val("address")
+		if raw == "" {
+			raw = a.val("content") // OPNsense MVC spelling (newline-separated)
+		}
+		descr := a.val("descr")
+		if descr == "" {
+			descr = a.val("description")
+		}
+		entries := bsAddrFields(raw)
 		switch typ {
-		case "ports":
-			// ports aliases may be space- and/or comma-separated
-			o.portAliases[name] = bsPortFields(a.val("address"))
+		case "port", "ports":
+			o.portAliases[name] = bsPortFields(raw)
 		case "urltable", "urltable_ports", "url":
 			o.setAddr(name, &addrDesc{Name: name, Kind: "address", Type: "dynamic",
-				Values: []string{"Dynamic (" + typ + ")"}, Comment: ptrStr(a.val("descr"))})
+				Values: []string{"Dynamic (" + typ + ")"}, Comment: ptrStr(descr)})
 		default: // host | network | anything else: address entries
 			if len(entries) == 1 {
-				o.setAddr(name, bsAddrEntry(name, entries[0], a.val("descr")))
+				o.setAddr(name, bsAddrEntry(name, entries[0], descr))
 			} else {
-				g := &addrDesc{Name: name, Kind: "group", Type: "group", Members: []string{}, Comment: ptrStr(a.val("descr"))}
+				g := &addrDesc{Name: name, Kind: "group", Type: "group", Members: []string{}, Comment: ptrStr(descr)}
 				for _, e := range entries {
 					member := name + "/" + e
 					o.setAddr(member, bsAddrEntry(member, e, ""))
@@ -270,16 +287,20 @@ func (o *bsObjects) registerService(proto, ports, icmptypes string) string {
 	return o.setSvc(strings.ToUpper(proto), atoms)
 }
 
-// bsPortFields splits a port list on whitespace and commas ("80, 443" / "80 443").
-func bsPortFields(s string) []string {
+// bsAddrFields splits an alias address/content list on whitespace (incl.
+// newlines, OPNsense MVC <content>) and commas.
+func bsAddrFields(s string) []string {
 	var out []string
-	for _, p := range strings.FieldsFunc(s, func(r rune) bool { return r == ' ' || r == '\t' || r == ',' }) {
+	for _, p := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || unicode.IsSpace(r) }) {
 		if p != "" {
 			out = append(out, p)
 		}
 	}
 	return out
 }
+
+// bsPortFields splits a port list on whitespace and commas ("80, 443" / "80 443").
+func bsPortFields(s string) []string { return bsAddrFields(s) }
 
 // bsSplitProto splits "tcp/udp" (or comma lists) into proto names.
 func bsSplitProto(proto string) []string {
@@ -422,6 +443,29 @@ func bsRuleAddr(n *bsNode, o *bsObjects) []string {
 		return []string{"all"}
 	}
 	return out
+}
+
+// bsFlatAddr maps an OPNsense MVC flat address field (source_net /
+// destination_net) to address names: "any" → all, an interface name or
+// "x net" → "<iface>-subnet", "(self)" → the (self) group, else alias/CIDR.
+func bsFlatAddr(v string, o *bsObjects, ifaceSet map[string]bool) []string {
+	v = strings.TrimSpace(v)
+	switch {
+	case v == "" || strings.EqualFold(v, "any"):
+		return []string{"all"}
+	case v == "(self)":
+		o.describeAddress("(self)")
+		return []string{"(self)"}
+	case strings.HasSuffix(v, " net"):
+		return []string{bsNetworkRef(strings.TrimSuffix(v, " net"), o)}
+	case ifaceSet[v]:
+		name := v + "-subnet"
+		o.describeAddress(name)
+		return []string{name}
+	default:
+		o.describeAddress(v)
+		return []string{v}
+	}
 }
 
 // bsNetworkRef maps a <network> reference (interface name, CIDR, "(self)")

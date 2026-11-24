@@ -63,6 +63,8 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 	// ---- interfaces ----
 	wanIfaces := map[string]bool{}
 	wgIfaces := map[string]bool{}
+	ifaceSet := map[string]bool{}
+	ifaceIP := map[string]string{}
 	var ifaceOrder []string
 	for _, c := range tree.at("interfaces").kids("") {
 		name := c.Name
@@ -70,6 +72,8 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 			continue
 		}
 		ifaceOrder = append(ifaceOrder, name)
+		ifaceSet[name] = true
+		ifaceIP[name] = c.val("ipaddr")
 		if !bsIsTrue(c, "enable") {
 			continue
 		}
@@ -97,20 +101,41 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 	}
 
 	// ---- IPsec: phase1/phase2 → vpn.ipsec + tunnels (phase-2 selectors) ----
+	// phase2 entries may be nested inside phase1 (real pfSense exports) or
+	// siblings under <ipsec> linked by <ikeid> (OPNsense-style exports).
+	ipsecRoot := tree.at("ipsec")
+	p1s := ipsecRoot.kids("phase1")
+	p2Siblings := ipsecRoot.kids("phase2")
 	var tunnels []fwanalysis.Tunnel
 	tunnelIdx := map[string]int{}
 	var vpnIPsec []model.IPsec
 	var ipsecZoneNames []string
-	for i, p1 := range tree.at("ipsec").kids("phase1") {
+	ipsecGW := map[string]string{}
+	for i, p1 := range p1s {
 		if bsIsTrue(p1, "disabled") {
 			continue
 		}
-		descr := p1.val("descr")
+		descr := p1.val("description") // pfSense spelling
 		if descr == "" {
-			descr = fmt.Sprintf("phase1-%d", i+1)
+			descr = p1.val("descr") // OPNsense spelling
+		}
+		if descr == "" {
+			if id := p1.val("ikeid"); id != "" {
+				descr = "phase1-" + id
+			} else {
+				descr = fmt.Sprintf("phase1-%d", i+1)
+			}
 		}
 		tname := "ipsec:" + descr
 		ipsecZoneNames = append(ipsecZoneNames, tname)
+		gw := p1.val("remote-gateway")
+		if gw == "" {
+			gw = p1.val("gateway")
+		}
+		if gw == "" {
+			gw = "dynamic peer"
+		}
+		ipsecGW[tname] = gw
 
 		s := bsSettings(p1)
 		bsRedact(s)
@@ -124,11 +149,33 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 		}
 		t := &tunnels[ti]
 
-		for j, p2 := range p1.kids("phase2") {
+		seenP2 := map[string]bool{}
+		p2s := p1.kids("phase2")
+		for _, p2 := range p2s {
+			seenP2[p2.val("uniqid")] = true
+		}
+		for _, p2 := range p2Siblings {
+			ikeid := p2.val("ikeid")
+			if ikeid != "" && ikeid != p1.val("ikeid") {
+				continue
+			}
+			if ikeid == "" && len(p1s) > 1 {
+				continue // ambiguous sibling with several phase1s
+			}
+			if u := p2.val("uniqid"); u != "" && seenP2[u] {
+				continue
+			}
+			p2s = append(p2s, p2)
+		}
+
+		for j, p2 := range p2s {
 			if bsIsTrue(p2, "disabled") {
 				continue
 			}
-			p2name := p2.val("descr")
+			p2name := p2.val("description")
+			if p2name == "" {
+				p2name = p2.val("descr")
+			}
 			if p2name == "" {
 				p2name = fmt.Sprintf("%s-p2-%d", descr, j+1)
 			}
@@ -161,22 +208,6 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 		entry.Local = t.LocalNames
 		entry.Remote = t.RemoteNames
 		vpnIPsec = append(vpnIPsec, entry)
-	}
-	// gateway display for zone info
-	ipsecGW := map[string]string{}
-	for _, p1 := range tree.at("ipsec").kids("phase1") {
-		descr := p1.val("descr")
-		if descr == "" {
-			continue
-		}
-		gw := p1.val("remote-gateway")
-		if gw == "" {
-			gw = p1.val("gateway")
-		}
-		if gw == "" {
-			gw = "dynamic peer"
-		}
-		ipsecGW["ipsec:"+descr] = gw
 	}
 
 	// ---- WireGuard (OPNsense <wireguard>; pfSense package not covered) ----
@@ -249,81 +280,145 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 		if bsIsTrue(r, "disabled") {
 			continue
 		}
+		// rules with a <target> are port forwards / 1:1 NAT, not outbound
+		// masquerade — expose them as vip-style objects instead
+		if target := r.val("target"); target != "" {
+			ifc := r.val("interface")
+			ext := ifaceIP[ifc]
+			if ext == "" {
+				ext = ifc
+			}
+			lp := r.val("local-port")
+			if lp == "" {
+				lp = r.at("destination").val("port")
+			}
+			dp := r.at("destination").val("port")
+			val := fmt.Sprintf("Port forward %s:%s → %s", ext, lp, target)
+			if dp != "" && dp != lp {
+				val = fmt.Sprintf("Port forward %s:%s → %s:%s", ext, lp, target, dp)
+			}
+			name := r.val("descr")
+			if name == "" {
+				name = "port-forward-" + target
+			}
+			obj.setAddr("nat:"+name, &addrDesc{Name: "nat:" + name, Kind: "vip", Type: "vip",
+				Values: []string{val}, Comment: ptrStr(r.val("descr"))})
+			continue
+		}
 		natRules = append(natRules, r)
 	}
 
 	// ---- filter rules → policies ----
-	var policies []model.Policy
-	for i, r := range tree.at("filter").kids("rule") {
+	// Two rule shapes: classic pfSense (<filter><rule> with nested
+	// <source>/<destination> blocks) and OPNsense MVC (<OPNsense><Firewall>
+	// <Filter><rules><rule uuid> with flat source_net/destination_net fields).
+	// Both normalize into bsRule.
+	type bsRule struct {
+		id, action, descr, direction, proto string
+		ifaces                              []string
+		src, dst                            []string
+		dstPort, icmpTypes                  string
+		disabled, log, notSrc, notDst       bool
+	}
+	var rules []bsRule
+	for i, r := range tree.at("filter").kids("rule") { // classic pfSense
 		id := r.val("tracker")
 		if id == "" {
 			id = fmt.Sprintf("%d", i+1)
 		}
-		action := bsActionMap[strings.ToLower(r.val("type"))]
+		rules = append(rules, bsRule{
+			id: id, action: r.val("type"), descr: r.val("descr"),
+			direction: r.val("direction"), proto: r.val("protocol"),
+			ifaces:    bsSplitList(r.val("interface")),
+			src:       bsRuleAddr(r.at("source"), obj),
+			dst:       bsRuleAddr(r.at("destination"), obj),
+			dstPort:   r.at("destination").val("port"),
+			icmpTypes: r.val("icmptype"),
+			disabled:  bsIsTrue(r, "disabled"),
+			log:       r.has("log"),
+		})
+	}
+	for i, r := range tree.at("OPNsense", "Firewall", "Filter", "rules").kids("rule") { // OPNsense MVC
+		id := r.Attrs["uuid"]
+		if id == "" {
+			id = r.val("sequence")
+		}
+		if id == "" {
+			id = fmt.Sprintf("%d", i+1)
+		}
+		rules = append(rules, bsRule{
+			id: id, action: r.val("action"), descr: r.val("description"),
+			direction: r.val("direction"), proto: r.val("protocol"),
+			ifaces:   bsSplitList(r.val("interface")),
+			src:      bsFlatAddr(r.val("source_net"), obj, ifaceSet),
+			dst:      bsFlatAddr(r.val("destination_net"), obj, ifaceSet),
+			dstPort:  r.val("destination_port"),
+			disabled: r.val("enabled") == "0",
+			log:      r.val("log") == "1",
+			notSrc:   r.val("source_not") == "1",
+			notDst:   r.val("destination_not") == "1",
+		})
+	}
+
+	expand := func(list []string) []string {
+		var out []string
+		for _, x := range list {
+			lx := strings.ToLower(x)
+			if lx == "ipsec" || lx == "enc0" {
+				if len(ipsecZoneNames) > 0 {
+					out = append(out, ipsecZoneNames...)
+				} else {
+					out = append(out, "ipsec")
+				}
+				continue
+			}
+			out = append(out, x)
+		}
+		return out
+	}
+
+	var policies []model.Policy
+	for i, r := range rules {
+		action := bsActionMap[strings.ToLower(r.action)]
 		if action == "" {
 			action = "deny"
-			if t := strings.ToLower(r.val("type")); t != "" {
+			if t := strings.ToLower(r.action); t != "" {
 				action = t
 			}
 		}
 
-		rawIfaces := bsSplitList(r.val("interface"))
-		expand := func(list []string) []string {
-			var out []string
-			for _, x := range list {
-				lx := strings.ToLower(x)
-				if lx == "ipsec" || lx == "enc0" {
-					if len(ipsecZoneNames) > 0 {
-						out = append(out, ipsecZoneNames...)
-					} else {
-						out = append(out, "ipsec")
-					}
-					continue
-				}
-				out = append(out, x)
-			}
-			return out
-		}
 		var srcintf, dstintf []string
-		switch strings.ToLower(r.val("direction")) {
+		switch strings.ToLower(r.direction) {
 		case "out":
 			srcintf = []string{"(any)"}
-			dstintf = expand(rawIfaces)
+			dstintf = expand(r.ifaces)
 		default: // "in" (default) / "any"
-			srcintf = expand(rawIfaces)
+			srcintf = expand(r.ifaces)
 			dstintf = []string{"(any)"}
 		}
-		if len(rawIfaces) == 0 {
+		if len(r.ifaces) == 0 {
 			srcintf = []string{"(any)"}
-			if strings.ToLower(r.val("direction")) != "out" {
-				dstintf = []string{"(any)"}
-			} else {
-				dstintf = []string{"(any)"}
-			}
+			dstintf = []string{"(any)"}
 		}
 
-		src := r.at("source")
-		dst := r.at("destination")
-		srcaddr := bsRuleAddr(src, obj)
-		dstaddr := bsRuleAddr(dst, obj)
-
-		svc := obj.registerService(r.val("protocol"), dst.val("port"), r.val("icmptype"))
+		svc := obj.registerService(r.proto, r.dstPort, r.icmpTypes)
 
 		status := "enable"
-		if bsIsTrue(r, "disabled") {
+		if r.disabled {
 			status = "disable"
 		}
 		logtraffic := "disable"
-		if r.has("log") {
+		if r.log {
 			logtraffic = "all"
 		}
-		policies = append(policies, model.Policy{
-			Seq: i + 1, ID: id, Name: r.val("descr"),
-			Srcintf: srcintf, Dstintf: dstintf, Srcaddr: srcaddr, Dstaddr: dstaddr,
+		p := model.Policy{
+			Seq: i + 1, ID: r.id, Name: r.descr,
+			Srcintf: srcintf, Dstintf: dstintf, Srcaddr: r.src, Dstaddr: r.dst,
 			Service: []string{svc}, Action: action, Status: status, Schedule: "",
 			Groups: []string{}, Users: []string{}, Nat: "disable", Poolname: []string{},
-			Logtraffic: logtraffic, Comments: r.val("descr"),
-		})
+			Logtraffic: logtraffic, Comments: r.descr,
+		}
+		policies = append(policies, p)
 	}
 
 	// ---- synthesized tunnel policies (like MT's ipsec policies) ----
@@ -479,12 +574,16 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 				continue
 			}
 			var matches []string
+			seenM := map[string]bool{}
 			for _, z := range zoneOrder {
 				zn := zoneNetsOf(zoneIdx[z])
 				for _, n := range nets {
 					for _, m := range zn {
 						if n.Addr().BitLen() == m.Addr().BitLen() && n.Overlaps(m) {
-							matches = append(matches, z)
+							if !seenM[z] {
+								matches = append(matches, z)
+								seenM[z] = true
+							}
 							break
 						}
 					}
@@ -519,6 +618,9 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 			}
 		}
 		for _, nr := range natRules {
+			if nr.val("target") != "" {
+				continue // port forward, not outbound NAT
+			}
 			nif := nr.val("interface")
 			if nif != "" && !slices.Contains(p.Dstintf, nif) {
 				continue
@@ -619,6 +721,16 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 	// ---- flags & summary ----
 	for pi := range policies {
 		p := &policies[pi]
+		if pi < len(rules) && (rules[pi].notSrc || rules[pi].notDst) {
+			what := "Source"
+			if rules[pi].notDst {
+				what = "Destination"
+			}
+			if rules[pi].notSrc && rules[pi].notDst {
+				what = "Source and destination"
+			}
+			p.Flags = append(p.Flags, model.Flag{Key: "negated", Text: what + " match is inverted (not)"})
+		}
 		if p.Action == "accept" && !p.Tunnel {
 			if slices.Contains(p.Service, "ALL") {
 				p.Flags = append(p.Flags, model.Flag{Key: "all-service", Text: "Allows ALL services"})
@@ -812,7 +924,8 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 }
 
 // bsSelector reads one phase-2 selector element (<localid>/<remoteid> with
-// <type> + <address>) into nets + a display name/values.
+// <type> + <address>) into nets + a display name/values. A type without an
+// address names an interface ("lan", "opt1", …) → that interface's subnet.
 func bsSelector(sel *bsNode, o *bsObjects) (nets []netip.Prefix, name string, values []string) {
 	if sel == nil {
 		return nil, "", nil
@@ -824,16 +937,16 @@ func bsSelector(sel *bsNode, o *bsObjects) (nets []netip.Prefix, name string, va
 		name = typ
 	}
 	switch {
-	case addr == "" || strings.EqualFold(addr, "any") || typ == "any":
+	case addr == "" && (typ == "" || typ == "any"):
 		return []netip.Prefix{netip.MustParsePrefix("0.0.0.0/0")}, name, []string{"0.0.0.0/0 (any)"}
-	case typ == "lan" || (typ == "" && !strings.Contains(addr, "/")):
-		// interface reference (e.g. type "lan" or a bare interface name)
-		ref := bsNetworkRef(addr, o)
-		nets = o.Nets(ref)
-		if len(nets) == 0 && ref != "all" {
-			nets = nil
-		}
-		return nets, name, []string{ref}
+	case addr == "" && (typ == "network" || typ == "address" || typ == "dynamic" || typ == "mobile"):
+		return nil, name, nil // selector type without a concrete value
+	case addr == "":
+		// type names an interface ("lan", "wan", …) → its subnet
+		ref := bsNetworkRef(typ, o)
+		return o.Nets(ref), ref, []string{ref}
+	case strings.EqualFold(addr, "any") || typ == "any":
+		return []netip.Prefix{netip.MustParsePrefix("0.0.0.0/0")}, name, []string{"0.0.0.0/0 (any)"}
 	}
 	if net, ok := toNet(addr); ok {
 		o.describeAddress(addr)

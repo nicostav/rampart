@@ -2,6 +2,7 @@ package vendors
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"fwreview/internal/fwanalysis"
@@ -93,7 +94,26 @@ var bsSecretKeys = []string{
 	"tls", "tls-static-key", "tls_static_key",
 }
 
-func bsRedact(s map[string]any) { redactSecretKeys(s, bsSecretKeys...) }
+// bsRedact replaces secret values with "[redacted]" at any nesting depth
+// (pfSense nests the PSK under <authentication><pre-shared-key>, …).
+func bsRedact(s map[string]any) {
+	for k, v := range s {
+		if slices.Contains(bsSecretKeys, k) {
+			s[k] = redacted
+			continue
+		}
+		switch t := v.(type) {
+		case map[string]any:
+			bsRedact(t)
+		case []any:
+			for _, e := range t {
+				if sub, ok := e.(map[string]any); ok {
+					bsRedact(sub)
+				}
+			}
+		}
+	}
+}
 
 // bsSplitList splits a comma-separated config.xml list value.
 func bsSplitList(v string) []string {
