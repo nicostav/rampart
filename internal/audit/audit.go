@@ -1,0 +1,121 @@
+// Package audit runs the general firewall config audit: a configurable set of
+// checks (rules) over the normalized model.Site plus the parser context.
+//
+// Rules are data, not code: the built-in set lives in rules.default.yaml
+// (embedded) and can be overridden/extended/disabled by a user-supplied YAML
+// file (e.g. /data/rules.yaml in the Docker volume). Each rule names a
+// registered check function (the logic, in Go) plus its parameters; the YAML
+// carries key, vendor, category, severity, enabled, title, a CIS-style
+// reference and the check params. Findings are model.Finding values and are
+// deliberately NOT part of the data.json payload (golden contract frozen).
+package audit
+
+import (
+	"sort"
+
+	"fwreview/internal/fwanalysis"
+	"fwreview/internal/model"
+)
+
+// Severity levels (order = display rank).
+const (
+	SevCritical = "critical"
+	SevSerious  = "serious"
+	SevWarning  = "warning"
+	SevInfo     = "info"
+)
+
+var sevRank = map[string]int{SevCritical: 0, SevSerious: 1, SevWarning: 2, SevInfo: 3}
+
+// Valid categories.
+const (
+	CatPolicy   = "policy"
+	CatObject   = "object"
+	CatZone     = "zone"
+	CatVPN      = "vpn"
+	CatSettings = "settings"
+	CatHygiene  = "hygiene"
+)
+
+var categories = map[string]bool{
+	CatPolicy: true, CatObject: true, CatZone: true,
+	CatVPN: true, CatSettings: true, CatHygiene: true,
+}
+
+// CheckDef is a registered check: the logic lives in Go, the configuration
+// (severity, enabled, params, title) comes from YAML.
+type CheckDef struct {
+	Name            string
+	Category        string // default category for rules using this check
+	DefaultSeverity string
+	NewParams       func() any // returns a pointer to the check's params struct
+	Run             func(site *model.Site, ctx *fwanalysis.Ctx, params any) []model.Finding
+}
+
+var registry = map[string]*CheckDef{}
+
+// RegisterCheck registers a check. Called from each checks_*.go init().
+func RegisterCheck(def CheckDef) {
+	if def.NewParams == nil {
+		def.NewParams = func() any { return &struct{}{} }
+	}
+	registry[def.Name] = &def
+}
+
+// CheckNames returns the sorted registered check names.
+func CheckNames() []string {
+	out := make([]string, 0, len(registry))
+	for n := range registry {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Run executes all enabled rules matching the site's vendor and returns the
+// findings sorted by severity, category, key, ref.
+func Run(site *model.Site, ctx *fwanalysis.Ctx, rs *Rules) []model.Finding {
+	var out []model.Finding
+	if site == nil || rs == nil {
+		return out
+	}
+	vendor := site.Meta.Vendor
+	for i := range rs.List {
+		r := &rs.List[i]
+		if !r.Enabled {
+			continue
+		}
+		if r.Vendor != "any" && r.Vendor != vendor {
+			continue
+		}
+		for _, f := range r.def.Run(site, ctx, r.params) {
+			f.Key = r.Key
+			f.Severity = r.Severity
+			f.Category = r.Category
+			if f.Title == "" {
+				f.Title = r.Title
+			}
+			if f.CIS == "" {
+				f.CIS = r.CIS
+			}
+			out = append(out, f)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if sevRank[a.Severity] != sevRank[b.Severity] {
+			return sevRank[a.Severity] < sevRank[b.Severity]
+		}
+		if a.Category != b.Category {
+			return a.Category < b.Category
+		}
+		if a.Key != b.Key {
+			return a.Key < b.Key
+		}
+		if a.Ref != b.Ref {
+			return a.Ref < b.Ref
+		}
+		return a.Text < b.Text
+	})
+	return out
+}

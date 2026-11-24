@@ -60,6 +60,19 @@ type Flag struct {
 	Text string `json:"text"`
 }
 
+// Finding is one audit result. Findings are NOT part of data.json (the golden
+// contract stays frozen): they are computed by internal/audit from the YAML
+// rule set and served via the /api/.../audit endpoints.
+type Finding struct {
+	Key      string `json:"key"`           // rule key from rules.yaml
+	Severity string `json:"severity"`      // critical | serious | warning | info
+	Category string `json:"category"`      // policy | object | zone | vpn | settings | hygiene
+	Title    string `json:"title"`         // rule title from rules.yaml
+	Text     string `json:"text"`          // concrete detail (which rule/object/value)
+	Ref      string `json:"ref,omitempty"` // policy:<id> | object:<name> | zone:<name> | vpn:<name> | setting:<path>
+	CIS      string `json:"cis,omitempty"` // benchmark reference from rules.yaml
+}
+
 // Maybe is a tri-state JSON value used where Python emits a key only sometimes
 // but possibly with null/empty content: nil pointer + omitempty = absent,
 // &Maybe{} = null, &Maybe{Val: x} = value.

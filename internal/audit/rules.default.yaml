@@ -1,0 +1,140 @@
+# Rampart audit rules — built-in default set (embedded in the binary).
+#
+# Override or extend at runtime by placing a rules.yaml next to the app data
+# (in the Docker volume: /data/rules.yaml). Entries are merged by `key`:
+# any field set here replaces the default (severity, enabled, params, …);
+# new keys add rules; `enabled: false` disables a default rule.
+#
+# Each rule names a `check` — a logic function registered in Go
+# (internal/audit/checks_*.go). The YAML only configures it; it cannot
+# introduce new logic.
+#
+# Fields:
+#   key      stable rule id (used for overrides, cache, UI filter)
+#   check    registered check name
+#   vendor   any | mikrotik | fortigate
+#   category policy | object | zone | vpn | settings | hygiene
+#   severity critical | serious | warning | info   (default per check)
+#   enabled  true | false
+#   title    short label shown in the UI
+#   cis      free-text benchmark reference shown as tooltip
+#   params   check-specific parameters (see the check in checks_*.go)
+
+rules:
+  # ---- policy rules ----
+  - key: policy-disabled
+    check: policy_disabled
+    vendor: any
+    category: policy
+    severity: info
+    title: "Disabled rule"
+    cis: "CIS: remove or document disabled rules"
+  - key: policy-unnamed
+    check: policy_unnamed
+    vendor: any
+    category: policy
+    severity: info
+    title: "Rule without name/comment"
+  - key: policy-all-service
+    check: policy_all_service
+    vendor: any
+    category: policy
+    severity: serious
+    title: "Accepts ALL services"
+    cis: "CIS: least-privilege services in permit rules"
+  - key: policy-any-source-wan
+    check: policy_any_source_wan
+    vendor: any
+    category: policy
+    severity: critical
+    title: "Any source from the internet"
+    cis: "CIS: no 0.0.0.0/0 source in inbound permit rules"
+  - key: policy-not-logged
+    check: policy_not_logged
+    vendor: any
+    category: policy
+    severity: info
+    title: "Not fully logged"
+    cis: "CIS: log all permitted traffic"
+  - key: policy-no-inspection
+    check: policy_no_inspection
+    vendor: any
+    category: policy
+    severity: info
+    title: "No security profiles / UTM"
+    cis: "CIS FortiGate: apply security profiles to permit policies"
+  - key: policy-zero-traffic
+    check: policy_zero_traffic
+    vendor: any
+    category: policy
+    severity: info
+    title: "0 B traffic since counter reset"
+    cis: "hygiene: candidate for removal"
+  - key: policy-unknown-object
+    check: policy_unknown_object
+    vendor: any
+    category: policy
+    severity: warning
+    title: "References unknown object"
+  - key: policy-shadowed
+    check: policy_shadowed
+    vendor: any
+    category: policy
+    severity: warning
+    title: "Shadowed / redundant rule"
+    cis: "CIS: no shadowed or duplicate rules (first-match)"
+
+  # ---- object rules ----
+  - key: object-unused
+    check: object_unused
+    vendor: any
+    category: object
+    severity: info
+    title: "Object not used in any policy"
+    cis: "hygiene: remove unused objects"
+  - key: object-not-in-zone
+    check: object_not_in_zone
+    vendor: any
+    category: object
+    severity: warning
+    title: "Network object not in any zone"
+    params:
+      only_used: true
+
+  # ---- zone rules ----
+  - key: zone-no-subnets
+    check: zone_no_subnets
+    vendor: any
+    category: zone
+    severity: warning
+    title: "Zone without subnets"
+    params:
+      skip_kinds: [wireguard]
+  - key: zone-unused
+    check: zone_unused
+    vendor: any
+    category: zone
+    severity: info
+    title: "Zone not referenced by any policy"
+
+  # ---- vpn / crypto rules ----
+  - key: vpn-weak-crypto
+    check: vpn_weak_crypto
+    vendor: any
+    category: vpn
+    severity: serious
+    title: "Weak VPN crypto (algorithm / DH group / PFS)"
+    cis: "CIS: strong IPsec proposals (AES, SHA-256+, DH >= 14, PFS on)"
+    params:
+      weak_enc: [des, 3des]
+      weak_hash: [md5, sha1]
+      min_dh_group: 14
+      require_pfs: true
+  - key: vpn-wg-no-psk
+    check: vpn_wg_no_psk
+    vendor: any
+    category: vpn
+    severity: info
+    title: "WireGuard peer without preshared key"
+    params:
+      require_psk: true
