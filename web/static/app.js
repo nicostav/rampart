@@ -266,12 +266,15 @@ function selectView(v) {
   $("#sidebar").hidden = overview;
   $("#app-body").classList.toggle("no-sidebar", overview);
   if (overview) {
-    $("#subtitle").textContent = `Sites: ${RAW.sites.map(s => s.id).join(", ")} · generated ${RAW.generated}`;
+    // keep the top-bar line short enough to never ellipsize; full detail on hover
+    $("#subtitle").textContent = `Sites: ${RAW.sites.map(s => s.id).join(", ")}`;
+    $("#subtitle").title = `generated ${RAW.generated}`;
     renderOverview();
   } else {
     DATA = SITES[v];
     const m = DATA.meta;
-    $("#subtitle").textContent = `${m.hostname || v} · vendor: ${m.vendor || "?"} · sources: ${m.sources.join(", ")} · generated ${m.generated}` +
+    $("#subtitle").textContent = `${m.hostname || v} · ${m.vendor || "?"} · ${capList(m.sources, 2)}`;
+    $("#subtitle").title = `sources: ${m.sources.join(", ")} · generated ${m.generated}` +
       (m.counters ? " · hit counters attached" : "");
     $("#map-title").textContent = `Network derived from policies (${DATA.zones.length} zones)`;
     selectSection(state.section);
