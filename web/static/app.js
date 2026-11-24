@@ -1108,7 +1108,8 @@ function renderOverview() {
   root.replaceChildren();
   if (!RAW.links.length) root.append(el("p", "muted", "No IPsec tunnel between the loaded sites could be matched via the selectors."));
   RAW.links.forEach((l, i) => root.append(linkBlock(l, i)));
-  requestAnimationFrame(drawOverviewEdges);
+  drawOverviewEdges();                  // synchronous: rAF is paused in hidden tabs
+  requestAnimationFrame(drawOverviewEdges); // redraw once layout settles
 
   const dirSel = $("#x-dir");
   dirSel.replaceChildren(new Option("both", ""));
