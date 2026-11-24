@@ -1,6 +1,8 @@
 package audit
 
 import (
+	"strings"
+
 	"fwreview/internal/fwanalysis"
 	"fwreview/internal/model"
 )
@@ -31,7 +33,9 @@ func checkObjectUnused(site *model.Site, _ *fwanalysis.Ctx, _ any) []model.Findi
 	var out []model.Finding
 	for _, name := range sortedKeys(site.Addresses) {
 		a := site.Addresses[name]
-		if a.Kind == "builtin" || isAllAddr(name) {
+		// builtins and address-list members ("LIST/member" — represented via
+		// the list itself) are not independent objects
+		if a.Kind == "builtin" || isAllAddr(name) || strings.Contains(name, "/") {
 			continue
 		}
 		if len(a.UsedIn) == 0 {
@@ -82,7 +86,7 @@ func checkZoneNoSubnets(site *model.Site, _ *fwanalysis.Ctx, p any) []model.Find
 	}
 	var out []model.Finding
 	for _, z := range site.Zones {
-		if z == nil || skip[z.Kind] || len(z.Subnets) > 0 {
+		if z == nil || skip[z.Kind] || len(z.Subnets) > 0 || isAnyIntf(z.Name) || z.Name == "router" {
 			continue
 		}
 		out = append(out, fmtFinding("zone:"+z.Name, "zone has no subnets (kind %q)", z.Kind))
@@ -105,7 +109,7 @@ func checkZoneUnused(site *model.Site, _ *fwanalysis.Ctx, _ any) []model.Finding
 	}
 	var out []model.Finding
 	for _, z := range site.Zones {
-		if z == nil || used[z.Name] {
+		if z == nil || used[z.Name] || isAnyIntf(z.Name) || z.Name == "router" {
 			continue
 		}
 		out = append(out, fmtFinding("zone:"+z.Name, "zone is not referenced by any policy"))

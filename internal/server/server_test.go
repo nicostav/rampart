@@ -247,6 +247,78 @@ func TestReviewMatchesGolden(t *testing.T) {
 	}
 }
 
+func TestAuditEndpoint(t *testing.T) {
+	_, _, ts := newTestServer(t)
+	c := &client{t: t, base: ts.URL, jar: map[string]string{}}
+	c.do("POST", "/api/login", map[string]string{"name": "admin", "password": "test-password-123"}, "")
+	_, raw, _ := c.do("POST", "/api/firewalls", map[string]string{"name": "HQ"}, "")
+	var fw firewallJSON
+	json.Unmarshal(raw, &fw)
+	sample, _ := os.ReadFile("../../testdata/samples/mt_hq.rsc")
+	if code, raw := c.upload(t, fw.ID, "files", "mt_hq.rsc", string(sample)); code != 200 {
+		t.Fatalf("upload = %d %s", code, raw)
+	}
+	// unauthenticated audit is rejected
+	anon := &client{t: t, base: ts.URL, jar: map[string]string{}}
+	if code, _, _ := anon.do("GET", "/api/firewalls/"+fw.ID+"/audit", nil, ""); code != http.StatusUnauthorized {
+		t.Fatalf("anon audit = %d, want 401", code)
+	}
+	code, raw, _ := c.do("GET", "/api/firewalls/"+fw.ID+"/audit", nil, "")
+	if code != 200 {
+		t.Fatalf("audit = %d %s", code, raw)
+	}
+	var res struct {
+		Site         string `json:"site"`
+		Vendor       string `json:"vendor"`
+		RulesVersion string `json:"rules_version"`
+		Findings     []struct {
+			Key      string `json:"key"`
+			Severity string `json:"severity"`
+			Category string `json:"category"`
+			Ref      string `json:"ref"`
+			Text     string `json:"text"`
+		} `json:"findings"`
+	}
+	json.Unmarshal(raw, &res)
+	if res.Site != "HQ" || res.Vendor != "mikrotik" || res.RulesVersion == "" {
+		t.Fatalf("bad audit response: site=%q vendor=%q ver=%q", res.Site, res.Vendor, res.RulesVersion)
+	}
+	if len(res.Findings) == 0 {
+		t.Fatal("expected findings for the sample config")
+	}
+	for _, f := range res.Findings {
+		if f.Key == "" || f.Severity == "" || f.Category == "" || f.Text == "" {
+			t.Fatalf("incomplete finding: %+v", f)
+		}
+	}
+	// the sample's unrestricted outbound accept rule must be flagged
+	found := false
+	for _, f := range res.Findings {
+		if f.Key == "policy-any-source-wan" || f.Key == "policy-not-logged" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected policy findings on sample, got %+v", res.Findings)
+	}
+	// review payload carries the audits map
+	code, raw, _ = c.do("POST", "/api/review", map[string][]string{"ids": {fw.ID}}, "")
+	if code != 200 {
+		t.Fatalf("review = %d %s", code, raw)
+	}
+	var rev struct {
+		Audits map[string][]any `json:"audits"`
+	}
+	json.Unmarshal(raw, &rev)
+	if len(rev.Audits[fw.ID]) == 0 {
+		t.Fatalf("review audits missing for %s", fw.ID)
+	}
+	// unknown firewall -> 404
+	if code, _, _ := c.do("GET", "/api/firewalls/0000000000000000/audit", nil, ""); code != 404 {
+		t.Fatalf("audit unknown fw = %d, want 404", code)
+	}
+}
+
 func TestOwnership(t *testing.T) {
 	_, st, ts := newTestServer(t)
 	admin := &client{t: t, base: ts.URL, jar: map[string]string{}}

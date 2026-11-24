@@ -48,7 +48,23 @@ through the UI/API. (`testdata/` fixtures are used only at build time by the tes
 go run ./cmd/fwreview parse -s HQ samples/mt_hq.rsc -s BR samples/mt_branch.rsc   # print data.json payload
 go run ./cmd/fwreview parse -c samples/mt_hq.rsc --build-only                     # write web/static/data.json
 go run ./cmd/fwreview parse -c router.rsc -v mikrotik                             # force vendor
+go run ./cmd/fwreview audit -s HQ samples/mt_hq.rsc                               # config audit (findings)
+go run ./cmd/fwreview audit -c samples/fgt_hq.txt --json --fail-on serious        # JSON + CI exit code
 ```
+
+## Config audit
+
+Every parsed firewall can be audited against a configurable rule set
+(policy hygiene, unused objects, zones, VPN crypto, and CIS-style device
+settings like management services / admin trusthost). The rules are **data**:
+the built-in set is embedded (`internal/audit/rules.default.yaml`); to
+override, extend or disable rules at runtime, place a `rules.yaml` in the
+data volume (`/data/rules.yaml`, i.e. the `fwreview_fw-data` volume) — entries
+merge by `key` over the defaults (`enabled: false` disables, `severity`/`params`
+override) and are hot-reloaded without restart. In the server the Audit
+section of the review UI reads `GET /api/firewalls/<id>/audit`; the CLI has
+`fwreview audit` (same rules). Findings never enter `data.json` (the golden
+contract is unchanged).
 
 MikroTik notes: parse a RouterOS `/export` (Winbox/WebFig "Download", or
 `/export file=…` on the CLI). Zones are interface/interface-list names plus one

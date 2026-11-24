@@ -46,7 +46,8 @@ func checkPolicyUnnamed(site *model.Site, _ *fwanalysis.Ctx, _ any) []model.Find
 func checkPolicyAllService(site *model.Site, _ *fwanalysis.Ctx, _ any) []model.Finding {
 	var out []model.Finding
 	for _, p := range site.Policies {
-		if p.Implicit || p.Action != "accept" || !containsAllSvc(p.Service) {
+		// synthesized tunnel policies must stay broad — not a finding
+		if p.Implicit || p.Tunnel || p.Action != "accept" || !containsAllSvc(p.Service) {
 			continue
 		}
 		out = append(out, fmtFinding(polRef(p), "accept rule allows ALL services"))
@@ -67,7 +68,7 @@ func checkPolicyAnySourceWAN(site *model.Site, _ *fwanalysis.Ctx, _ any) []model
 	}
 	var out []model.Finding
 	for _, p := range site.Policies {
-		if p.Implicit || p.Action != "accept" || !containsAll(p.Srcaddr) {
+		if p.Implicit || p.Tunnel || p.Action != "accept" || !containsAll(p.Srcaddr) {
 			continue
 		}
 		// explicit WAN zone, or "(any)"/"any" which includes the WAN zone
@@ -88,7 +89,7 @@ func checkPolicyAnySourceWAN(site *model.Site, _ *fwanalysis.Ctx, _ any) []model
 func checkPolicyNotLogged(site *model.Site, _ *fwanalysis.Ctx, _ any) []model.Finding {
 	var out []model.Finding
 	for _, p := range site.Policies {
-		if p.Implicit || p.Action != "accept" || p.Logtraffic == "all" {
+		if p.Implicit || p.Tunnel || p.Action != "accept" || p.Logtraffic == "all" {
 			continue
 		}
 		out = append(out, fmtFinding(polRef(p), "not all sessions logged (log=%q)", p.Logtraffic))
@@ -101,7 +102,7 @@ func checkPolicyNotLogged(site *model.Site, _ *fwanalysis.Ctx, _ any) []model.Fi
 func checkPolicyNoInspection(site *model.Site, _ *fwanalysis.Ctx, _ any) []model.Finding {
 	var out []model.Finding
 	for _, p := range site.Policies {
-		if p.Implicit || p.Action != "accept" {
+		if p.Implicit || p.Tunnel || p.Action != "accept" {
 			continue
 		}
 		if p.UTMStatus != nil && *p.UTMStatus != "enable" {

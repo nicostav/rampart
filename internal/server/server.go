@@ -9,8 +9,11 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"time"
+
+	"fwreview/internal/audit"
 )
 
 type ctxKey int
@@ -23,10 +26,17 @@ type Server struct {
 	WebDir  string
 	cache   *parseCache
 	limiter *rateLimiter
+	rules   *audit.Store // YAML rule set, hot-reloaded from <DataDir>/rules.yaml
 }
 
 func New(st *Store, webDir string) *Server {
-	return &Server{Store: st, WebDir: webDir, cache: newParseCache(), limiter: newRateLimiter(10, 5*time.Minute)}
+	return &Server{
+		Store:   st,
+		WebDir:  webDir,
+		cache:   newParseCache(),
+		limiter: newRateLimiter(10, 5*time.Minute),
+		rules:   audit.NewStore(filepath.Join(st.DataDir, "rules.yaml")),
+	}
 }
 
 // Handler builds the root http.Handler: no-store everywhere, API behind auth.
@@ -47,6 +57,7 @@ func (s *Server) Handler() http.Handler {
 	authed.HandleFunc("GET /api/firewalls/{id}/files", s.handleListFiles)
 	authed.HandleFunc("DELETE /api/firewalls/{id}/files/{name}", s.handleDeleteFile)
 	authed.HandleFunc("GET /api/firewalls/{id}/data", s.handleFirewallData)
+	authed.HandleFunc("GET /api/firewalls/{id}/audit", s.handleFirewallAudit)
 	authed.HandleFunc("POST /api/review", s.handleReview)
 	mux.Handle("/api/", s.requireAuth(authed))
 

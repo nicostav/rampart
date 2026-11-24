@@ -4,6 +4,9 @@
 //
 //	fwreview parse [-s Name files...] [-c files...] [-j counters.json]
 //	               [-v auto|fortigate|mikrotik] [-o out.json | --build-only]
+//	fwreview audit [-s Name files...] [-c files...] [-j counters.json]
+//	               [-v auto|fortigate|mikrotik] [-rules FILE] [--json]
+//	               [--fail-on critical|serious|warning|info]
 //	fwreview serve [-addr 127.0.0.1:8000] [-data data/]
 //	fwreview init-admin -name admin   (phase 3)
 package main
@@ -22,6 +25,8 @@ func main() {
 	switch os.Args[1] {
 	case "parse":
 		code = runParse(os.Args[2:])
+	case "audit":
+		code = runAudit(os.Args[2:])
 	case "serve":
 		code = runServe(os.Args[2:])
 	case "init-admin":
@@ -38,6 +43,7 @@ func usage() {
 
 Usage:
   fwreview parse [flags]   parse export files, print the data.json payload
+  fwreview audit [flags]   run the YAML-configured config audit over export files
   fwreview serve [flags]   run the HTTP server (phase 3)
   fwreview init-admin      create the first admin user (phase 3)
 
@@ -48,5 +54,10 @@ parse flags:
   -v, --vendor auto|fortigate|mikrotik   force vendor (default: auto-detect per site)
   -o, --out FILE               output path (default: stdout)
       --build-only             write web/static/data.json (legacy CLI behaviour)
+
+audit flags: same as parse, plus:
+  -rules, --rules FILE         audit rules YAML (default: embedded rules only)
+      --json                   machine-readable output
+      --fail-on SEVERITY       exit 3 if a finding of that severity or worse exists
 `)
 }

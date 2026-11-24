@@ -405,8 +405,31 @@ func (s *Server) handleFirewallData(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, pr.top)
 }
 
+// GET /api/firewalls/{id}/audit → the config-audit findings for one firewall,
+// computed from the YAML rule set (hot-reloaded from <dataDir>/rules.yaml).
+func (s *Server) handleFirewallAudit(w http.ResponseWriter, r *http.Request) {
+	fw := s.getFW(w, r)
+	if fw == nil {
+		return
+	}
+	pr := s.cache.parseFirewall(s.Store, fw)
+	if pr.err != nil {
+		writeErr(w, http.StatusUnprocessableEntity, "parse error: "+pr.err.Error())
+		return
+	}
+	findings, rs := s.rules.RunSite(&pr.top.Sites[0], pr.ctx)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"site":           pr.top.Sites[0].ID,
+		"vendor":         pr.top.Sites[0].Meta.Vendor,
+		"rules_version":  rs.Version,
+		"rules_warnings": rs.Warnings,
+		"findings":       findings,
+	})
+}
+
 // POST /api/review {"ids": [...]} → combined multi-site payload
-// ({sites, links, paths, one_sided}) via fwanalysis.LinkSites.
+// ({sites, links, paths, one_sided}) via fwanalysis.LinkSites, plus the
+// per-site audit findings under "audits".
 func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	var body struct {
@@ -445,12 +468,28 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, model.TopLevel{
-		Generated: now(),
-		Sites:     siteData,
-		Links:     links,
-		Paths:     paths,
-		OneSided:  oneSided,
+	rs := s.rules.Get()
+	audits := map[string][]model.Finding{}
+	for i, id := range body.IDs {
+		findings, _ := s.rules.RunSite(&siteData[i], sites[i].Ctx)
+		audits[id] = findings
+	}
+	writeJSON(w, http.StatusOK, struct {
+		model.TopLevel
+		Audits        map[string][]model.Finding `json:"audits"`
+		RulesVersion  string                     `json:"rules_version"`
+		RulesWarnings []string                   `json:"rules_warnings,omitempty"`
+	}{
+		TopLevel: model.TopLevel{
+			Generated: now(),
+			Sites:     siteData,
+			Links:     links,
+			Paths:     paths,
+			OneSided:  oneSided,
+		},
+		Audits:        audits,
+		RulesVersion:  rs.Version,
+		RulesWarnings: rs.Warnings,
 	})
 }
 
