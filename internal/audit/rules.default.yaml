@@ -66,7 +66,7 @@ rules:
   - key: policy-zero-traffic
     check: policy_zero_traffic
     vendor: any
-    category: policy
+    category: hygiene
     severity: info
     title: "0 B traffic since counter reset"
     cis: "hygiene: candidate for removal"
@@ -88,7 +88,7 @@ rules:
   - key: object-unused
     check: object_unused
     vendor: any
-    category: object
+    category: hygiene
     severity: info
     title: "Object not used in any policy"
     cis: "hygiene: remove unused objects"
@@ -113,7 +113,7 @@ rules:
   - key: zone-unused
     check: zone_unused
     vendor: any
-    category: zone
+    category: hygiene
     severity: info
     title: "Zone not referenced by any policy"
 

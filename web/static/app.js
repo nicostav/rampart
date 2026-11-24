@@ -1045,7 +1045,13 @@ function renderAudit() {
     tr.append(fTd, refTd);
     tb.append(tr);
   }
-  if (!rows.length) tb.append(el("tr", null, el("td", "muted", "No findings match the filters.")));
+  if (!rows.length) {
+    const tr = el("tr");
+    const td = el("td", "muted", "No findings match the filters.");
+    td.colSpan = 4;
+    tr.append(td);
+    tb.append(tr);
+  }
 }
 
 // ---------- overview ----------
