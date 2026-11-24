@@ -18,7 +18,7 @@ import (
 // a finding of that severity or worse exists (for CI).
 //
 //	fwreview audit [-s Name files...] [-c files...] [-j counters.json]
-//	               [-v auto|fortigate|mikrotik] [-rules FILE] [--json]
+//	               [-v auto|<vendor>] [-rules FILE] [--json]
 //	               [--fail-on critical|high|medium|low|info]
 func runAudit(args []string) int {
 	var siteGroups [][]string

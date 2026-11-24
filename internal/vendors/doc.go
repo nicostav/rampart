@@ -4,6 +4,7 @@
 //	Build(configFiles []string, countersFile string) (*model.Site, *fwanalysis.Ctx, error)
 //	Sniff(text string) bool
 //
-// and registers itself via Register. Vendor parsers themselves are ported in
-// phase 2 (fortigate.go, mikrotik.go).
+// and registers itself via Register. Vendor parsers themselves live in
+// fortigate.go/fortigate_build.go, mikrotik.go/mikrotik_build.go and
+// bsd.go/bsd_build.go (pfSense + OPNsense share one XML config format).
 package vendors

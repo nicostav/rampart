@@ -86,7 +86,7 @@ func Run(site *model.Site, ctx *fwanalysis.Ctx, rs *Rules) []model.Finding {
 		if !r.Enabled {
 			continue
 		}
-		if r.Vendor != "any" && r.Vendor != vendor {
+		if !r.matchesVendor(vendor) {
 			continue
 		}
 		for _, f := range r.def.Run(site, ctx, r.params) {

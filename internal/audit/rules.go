@@ -7,13 +7,16 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
+	"strings"
 	"sync"
 
 	"gopkg.in/yaml.v3"
 
 	"fwreview/internal/fwanalysis"
 	"fwreview/internal/model"
+	"fwreview/internal/vendors"
 )
 
 // rules.default.yaml is the built-in rule set, embedded in the binary.
@@ -44,7 +47,8 @@ type rulesFile struct {
 type Rule struct {
 	Key      string
 	Check    string
-	Vendor   string // any | mikrotik | fortigate
+	Vendor   string   // raw vendor field (may be a comma-separated list)
+	Vendors  []string // parsed vendor list: "any" and/or registered vendor names
 	Category string
 	Severity string
 	Enabled  bool
@@ -53,6 +57,16 @@ type Rule struct {
 
 	def    *CheckDef
 	params any
+}
+
+// matchesVendor reports whether the rule applies to a site of the given vendor.
+func (r *Rule) matchesVendor(vendor string) bool {
+	for _, v := range r.Vendors {
+		if v == "any" || v == vendor {
+			return true
+		}
+	}
+	return false
 }
 
 // Rules is a compiled rule set.
@@ -215,8 +229,18 @@ func compileRule(r ruleYAML) (*Rule, error) {
 	if r.Vendor != nil {
 		out.Vendor = *r.Vendor
 	}
-	if out.Vendor != "any" && out.Vendor != "mikrotik" && out.Vendor != "fortigate" {
-		return nil, fmt.Errorf("rule %q: bad vendor %q (any|mikrotik|fortigate)", r.Key, out.Vendor)
+	for _, v := range strings.Split(out.Vendor, ",") {
+		v = strings.TrimSpace(v)
+		if v == "" {
+			continue
+		}
+		out.Vendors = append(out.Vendors, v)
+		if v != "any" && !slices.Contains(vendors.Names(), v) {
+			return nil, fmt.Errorf("rule %q: bad vendor %q (any|%s)", r.Key, v, strings.Join(vendors.Names(), "|"))
+		}
+	}
+	if len(out.Vendors) == 0 {
+		out.Vendors = []string{"any"}
 	}
 	out.Category = def.Category
 	if r.Category != nil {

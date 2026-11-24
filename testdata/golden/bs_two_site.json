@@ -1,0 +1,1604 @@
+{
+ "generated": "2026-11-24T15:07:36",
+ "sites": [
+  {
+   "meta": {
+    "hostname": "pf-hq.example.com",
+    "vendor": "pfsense",
+    "sources": [
+     "pf_hq.xml"
+    ],
+    "generated": "2026-11-24T15:07:36",
+    "counters": false,
+    "warnings": []
+   },
+   "zones": [
+    {
+     "name": "wan",
+     "kind": "wan",
+     "info": [
+      "Internet / untrusted"
+     ],
+     "subnet_source": "interface address on wan",
+     "subnets": [
+      {
+       "name": "wan-subnet",
+       "values": [
+        "203.0.113.0/24 (subnet of interface wan)"
+       ]
+      }
+     ],
+     "objects": [],
+     "mismatch": {}
+    },
+    {
+     "name": "lan",
+     "kind": "internal",
+     "info": [],
+     "subnet_source": "interface address on lan",
+     "subnets": [
+      {
+       "name": "lan-subnet",
+       "values": [
+        "10.10.0.0/24 (subnet of interface lan)"
+       ]
+      }
+     ],
+     "objects": [
+      "10.10.0.0/24",
+      "lan-subnet"
+     ],
+     "mismatch": {}
+    },
+    {
+     "name": "dmz",
+     "kind": "internal",
+     "info": [],
+     "subnet_source": "interface address on dmz",
+     "subnets": [
+      {
+       "name": "dmz-subnet",
+       "values": [
+        "10.10.10.0/24 (subnet of interface dmz)"
+       ]
+      }
+     ],
+     "objects": [
+      "10.10.10.20",
+      "SRV",
+      "dmz-subnet"
+     ],
+     "mismatch": {}
+    },
+    {
+     "name": "(any)",
+     "kind": "internal",
+     "info": [],
+     "subnet_source": "",
+     "subnets": [],
+     "objects": [],
+     "mismatch": {}
+    },
+    {
+     "name": "ipsec:to-branch",
+     "kind": "ipsec",
+     "info": [
+      "IPsec tunnel to 198.51.100.20",
+      "Peer phase 1: to-branch",
+      "Peer: BR, tunnel ipsec:to-hq (phase 2 selectors mirror each other)"
+     ],
+     "subnet_source": "IPsec phase 2 remote selector",
+     "subnets": [
+      {
+       "name": "10.20.0.0/16",
+       "values": [
+        "10.20.0.0/16"
+       ]
+      }
+     ],
+     "objects": [
+      "10.20.0.0/16",
+      "REMOTE-NETS"
+     ],
+     "mismatch": {}
+    }
+   ],
+   "policies": [
+    {
+     "seq": 1,
+     "id": "1700000001",
+     "name": "LAN to Internet",
+     "srcintf": [
+      "lan"
+     ],
+     "dstintf": [
+      "wan"
+     ],
+     "srcaddr": [
+      "lan-subnet"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "enable",
+     "poolname": [
+      "interface address (Masquerade LAN)"
+     ],
+     "logtraffic": "all",
+     "comments": "LAN to Internet",
+     "flags": [
+      {
+       "key": "all-service",
+       "text": "Allows ALL services"
+      }
+     ],
+     "summary": "Allow lan-subnet in lan to reach any address in wan on any service, source NAT to interface address (Masquerade LAN)."
+    },
+    {
+     "seq": 2,
+     "id": "1700000002",
+     "name": "Branch to LAN via IPsec",
+     "srcintf": [
+      "ipsec:to-branch"
+     ],
+     "dstintf": [
+      "lan"
+     ],
+     "srcaddr": [
+      "REMOTE-NETS"
+     ],
+     "dstaddr": [
+      "lan-subnet"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "all",
+     "comments": "Branch to LAN via IPsec",
+     "flags": [
+      {
+       "key": "all-service",
+       "text": "Allows ALL services"
+      }
+     ],
+     "summary": "Allow REMOTE-NETS in ipsec:to-branch to reach lan-subnet in lan on any service."
+    },
+    {
+     "seq": 3,
+     "id": "1700000003",
+     "name": "HTTPS to web server",
+     "srcintf": [
+      "wan"
+     ],
+     "dstintf": [
+      "dmz"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "10.10.10.20"
+     ],
+     "service": [
+      "TCP 443"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "all",
+     "comments": "HTTPS to web server",
+     "flags": [
+      {
+       "key": "any-source",
+       "text": "Any source from the internet"
+      }
+     ],
+     "summary": "Allow any address in wan to reach 10.10.10.20 in dmz on TCP 443."
+    },
+    {
+     "seq": 4,
+     "id": "1700000004",
+     "name": "LAN to web server ports",
+     "srcintf": [
+      "lan"
+     ],
+     "dstintf": [
+      "dmz"
+     ],
+     "srcaddr": [
+      "lan-subnet"
+     ],
+     "dstaddr": [
+      "SRV"
+     ],
+     "service": [
+      "WEB_PORTS"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "disable",
+     "comments": "LAN to web server ports",
+     "flags": [
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      }
+     ],
+     "summary": "Allow lan-subnet in lan to reach SRV in dmz on WEB_PORTS."
+    },
+    {
+     "seq": 5,
+     "id": "1700000005",
+     "name": "Block unsolicited WAN",
+     "srcintf": [
+      "wan"
+     ],
+     "dstintf": [
+      "lan"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "lan-subnet"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "deny",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "all",
+     "comments": "Block unsolicited WAN",
+     "flags": [],
+     "summary": "Deny any address in wan to reach lan-subnet in lan on any service."
+    },
+    {
+     "seq": 6,
+     "id": "1700000006",
+     "name": "DMZ temporary open",
+     "srcintf": [
+      "dmz"
+     ],
+     "dstintf": [
+      "wan"
+     ],
+     "srcaddr": [
+      "dmz-subnet"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "disable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "enable",
+     "poolname": [
+      "outbound hybrid"
+     ],
+     "logtraffic": "disable",
+     "comments": "DMZ temporary open",
+     "flags": [
+      {
+       "key": "all-service",
+       "text": "Allows ALL services"
+      },
+      {
+       "key": "log",
+       "text": "Rule does not log all sessions"
+      },
+      {
+       "key": "disabled",
+       "text": "Rule is disabled"
+      }
+     ],
+     "summary": "Allow dmz-subnet in dmz to reach any address in wan on any service, source NAT to outbound hybrid."
+    },
+    {
+     "seq": 7,
+     "id": "tunnel-7",
+     "name": "IPsec tunnel to-branch",
+     "chain": "ipsec",
+     "srcintf": [
+      "lan"
+     ],
+     "dstintf": [
+      "ipsec:to-branch"
+     ],
+     "srcaddr": [
+      "10.10.0.0/24"
+     ],
+     "dstaddr": [
+      "10.20.0.0/16"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "all",
+     "comments": "IPsec tunnel to-branch",
+     "flags": [],
+     "summary": "Allow 10.10.0.0/24 in lan to reach 10.20.0.0/16 in ipsec:to-branch on any service.",
+     "tunnel": true
+    },
+    {
+     "seq": 8,
+     "id": "tunnel-8",
+     "name": "IPsec tunnel to-branch",
+     "chain": "ipsec",
+     "srcintf": [
+      "ipsec:to-branch"
+     ],
+     "dstintf": [
+      "lan"
+     ],
+     "srcaddr": [
+      "10.20.0.0/16"
+     ],
+     "dstaddr": [
+      "10.10.0.0/24"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "all",
+     "comments": "IPsec tunnel to-branch",
+     "flags": [],
+     "summary": "Allow 10.20.0.0/16 in ipsec:to-branch to reach 10.10.0.0/24 in lan on any service.",
+     "tunnel": true
+    }
+   ],
+   "flows": [
+    {
+     "from": "lan",
+     "to": "wan",
+     "policies": [
+      "1700000001"
+     ],
+     "all_service": true,
+     "bytes_num": 0
+    },
+    {
+     "from": "ipsec:to-branch",
+     "to": "lan",
+     "policies": [
+      "1700000002"
+     ],
+     "all_service": true,
+     "bytes_num": 0
+    },
+    {
+     "from": "wan",
+     "to": "dmz",
+     "policies": [
+      "1700000003"
+     ],
+     "all_service": false,
+     "bytes_num": 0
+    },
+    {
+     "from": "lan",
+     "to": "dmz",
+     "policies": [
+      "1700000004"
+     ],
+     "all_service": false,
+     "bytes_num": 0
+    },
+    {
+     "from": "wan",
+     "to": "lan",
+     "policies": [
+      "1700000005"
+     ],
+     "all_service": false,
+     "bytes_num": 0
+    },
+    {
+     "from": "dmz",
+     "to": "wan",
+     "policies": [
+      "1700000006"
+     ],
+     "all_service": true,
+     "bytes_num": 0
+    }
+   ],
+   "addresses": {
+    "(self)": {
+     "name": "(self)",
+     "kind": "group",
+     "type": "group",
+     "comment": "this firewall (all interface subnets)",
+     "members": [
+      "wan-subnet",
+      "lan-subnet",
+      "dmz-subnet"
+     ],
+     "resolved": [
+      "wan-subnet: 203.0.113.0/24 (subnet of interface wan)",
+      "lan-subnet: 10.10.0.0/24 (subnet of interface lan)",
+      "dmz-subnet: 10.10.10.0/24 (subnet of interface dmz)"
+     ],
+     "used_in": [],
+     "zones": []
+    },
+    "10.10.0.0/24": {
+     "name": "10.10.0.0/24",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.10.0.0/24"
+     ],
+     "comment": "",
+     "used_in": [
+      "tunnel-7",
+      "tunnel-8"
+     ],
+     "zones": [
+      "lan"
+     ]
+    },
+    "10.10.10.20": {
+     "name": "10.10.10.20",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.10.10.20/32 (host)"
+     ],
+     "comment": "",
+     "used_in": [
+      "1700000003"
+     ],
+     "zones": [
+      "dmz"
+     ]
+    },
+    "10.20.0.0/16": {
+     "name": "10.20.0.0/16",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.20.0.0/16"
+     ],
+     "comment": "",
+     "used_in": [
+      "tunnel-7",
+      "tunnel-8"
+     ],
+     "zones": [
+      "ipsec:to-branch"
+     ]
+    },
+    "LAN-NETS": {
+     "name": "LAN-NETS",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.10.0.0/24"
+     ],
+     "comment": "LAN subnet",
+     "is_network": true,
+     "used_in": [],
+     "zones": []
+    },
+    "MULTI-HOSTS": {
+     "name": "MULTI-HOSTS",
+     "kind": "group",
+     "type": "group",
+     "comment": "Two hosts",
+     "members": [
+      "MULTI-HOSTS/10.10.10.20",
+      "MULTI-HOSTS/10.10.10.21"
+     ],
+     "resolved": [
+      "MULTI-HOSTS/10.10.10.20: 10.10.10.20/32 (host)",
+      "MULTI-HOSTS/10.10.10.21: 10.10.10.21/32 (host)"
+     ],
+     "used_in": [],
+     "zones": []
+    },
+    "MULTI-HOSTS/10.10.10.20": {
+     "name": "MULTI-HOSTS/10.10.10.20",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.10.10.20/32 (host)"
+     ],
+     "comment": "",
+     "is_network": false,
+     "used_in": [],
+     "zones": []
+    },
+    "MULTI-HOSTS/10.10.10.21": {
+     "name": "MULTI-HOSTS/10.10.10.21",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.10.10.21/32 (host)"
+     ],
+     "comment": "",
+     "is_network": false,
+     "used_in": [],
+     "zones": []
+    },
+    "REMOTE-NETS": {
+     "name": "REMOTE-NETS",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.20.0.0/16"
+     ],
+     "comment": "Branch site",
+     "is_network": true,
+     "used_in": [
+      "1700000002"
+     ],
+     "zones": [
+      "ipsec:to-branch"
+     ]
+    },
+    "SRV": {
+     "name": "SRV",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.10.10.20/32 (host)"
+     ],
+     "comment": "Web server",
+     "is_network": false,
+     "used_in": [
+      "1700000004"
+     ],
+     "zones": [
+      "dmz"
+     ]
+    },
+    "all": {
+     "name": "all",
+     "kind": "builtin",
+     "type": "any",
+     "values": [
+      "0.0.0.0/0 (any)"
+     ],
+     "used_in": [
+      "1700000001",
+      "1700000003",
+      "1700000005",
+      "1700000006"
+     ],
+     "zones": []
+    },
+    "dmz-subnet": {
+     "name": "dmz-subnet",
+     "kind": "address",
+     "type": "interface-subnet",
+     "values": [
+      "10.10.10.0/24 (subnet of interface dmz)"
+     ],
+     "comment": "DMZ",
+     "interface": "dmz",
+     "used_in": [
+      "1700000006"
+     ],
+     "zones": [
+      "dmz"
+     ]
+    },
+    "lan-subnet": {
+     "name": "lan-subnet",
+     "kind": "address",
+     "type": "interface-subnet",
+     "values": [
+      "10.10.0.0/24 (subnet of interface lan)"
+     ],
+     "comment": "LAN",
+     "interface": "lan",
+     "used_in": [
+      "1700000001",
+      "1700000002",
+      "1700000004",
+      "1700000005"
+     ],
+     "zones": [
+      "lan"
+     ]
+    },
+    "wan-subnet": {
+     "name": "wan-subnet",
+     "kind": "address",
+     "type": "interface-subnet",
+     "values": [
+      "203.0.113.0/24 (subnet of interface wan)"
+     ],
+     "comment": "WAN uplink",
+     "interface": "wan",
+     "used_in": [],
+     "zones": []
+    }
+   },
+   "services": {
+    "ALL": {
+     "name": "ALL",
+     "kind": "service",
+     "values": [
+      "Any protocol / any port"
+     ],
+     "category": "",
+     "used_in": [
+      "1700000001",
+      "1700000002",
+      "1700000005",
+      "1700000006"
+     ]
+    },
+    "TCP 443": {
+     "name": "TCP 443",
+     "kind": "service",
+     "values": [
+      "TCP 443"
+     ],
+     "category": "",
+     "used_in": [
+      "1700000003"
+     ]
+    },
+    "WEB_PORTS": {
+     "name": "WEB_PORTS",
+     "kind": "service",
+     "values": [
+      "TCP 80, 443"
+     ],
+     "category": "",
+     "used_in": [
+      "1700000004"
+     ]
+    }
+   },
+   "vpn": {
+    "ipsec": [
+     {
+      "name": "ipsec:to-branch",
+      "settings": {
+       "descr": "to-branch",
+       "dhgroup": "14",
+       "encryption": "aes256",
+       "hash": "sha256",
+       "ikev2": "1",
+       "lifetime": "28800",
+       "mode": "main",
+       "phase2": {
+        "descr": "LAN-to-BRANCH",
+        "encryption": "aes256",
+        "hash": "sha256",
+        "lifetime": "3600",
+        "localid": {
+         "address": "10.10.0.0/24",
+         "type": "network"
+        },
+        "pfsgroup": "14",
+        "protocol": "esp",
+        "remoteid": {
+         "address": "10.20.0.0/16",
+         "type": "network"
+        }
+       },
+       "pre-shared-key": "[redacted]",
+       "remote-gateway": "198.51.100.20"
+      },
+      "phase2": [
+       {
+        "name": "LAN-to-BRANCH",
+        "settings": {
+         "descr": "LAN-to-BRANCH",
+         "encryption": "aes256",
+         "hash": "sha256",
+         "lifetime": "3600",
+         "localid": {
+          "address": "10.10.0.0/24",
+          "type": "network"
+         },
+         "pfsgroup": "14",
+         "protocol": "esp",
+         "remoteid": {
+          "address": "10.20.0.0/16",
+          "type": "network"
+         }
+        }
+       }
+      ],
+      "local": [
+       {
+        "name": "10.10.0.0/24",
+        "values": [
+         "10.10.0.0/24"
+        ]
+       }
+      ],
+      "remote": [
+       {
+        "name": "10.20.0.0/16",
+        "values": [
+         "10.20.0.0/16"
+        ]
+       }
+      ]
+     }
+    ],
+    "ssl": {
+     "settings": {},
+     "auth_rules": [],
+     "portals": []
+    }
+   },
+   "id": "HQ"
+  },
+  {
+   "meta": {
+    "hostname": "opnsense-branch.example.com",
+    "vendor": "opnsense",
+    "sources": [
+     "opnsense_branch.xml"
+    ],
+    "generated": "2026-11-24T15:07:36",
+    "counters": false,
+    "warnings": []
+   },
+   "zones": [
+    {
+     "name": "wan",
+     "kind": "wan",
+     "info": [
+      "Internet / untrusted"
+     ],
+     "subnet_source": "interface address on wan",
+     "subnets": [
+      {
+       "name": "wan-subnet",
+       "values": [
+        "198.51.100.0/24 (subnet of interface wan)"
+       ]
+      }
+     ],
+     "objects": [],
+     "mismatch": {}
+    },
+    {
+     "name": "lan",
+     "kind": "internal",
+     "info": [],
+     "subnet_source": "interface address on lan",
+     "subnets": [
+      {
+       "name": "lan-subnet",
+       "values": [
+        "10.20.0.0/16 (subnet of interface lan)"
+       ]
+      }
+     ],
+     "objects": [
+      "10.20.0.0/16",
+      "lan-subnet"
+     ],
+     "mismatch": {}
+    },
+    {
+     "name": "wg0",
+     "kind": "wireguard",
+     "info": [],
+     "subnet_source": "interface address on wg0",
+     "subnets": [
+      {
+       "name": "wg0-subnet",
+       "values": [
+        "10.30.0.0/24 (subnet of interface wg0)"
+       ]
+      }
+     ],
+     "objects": [],
+     "mismatch": {}
+    },
+    {
+     "name": "(any)",
+     "kind": "internal",
+     "info": [],
+     "subnet_source": "",
+     "subnets": [],
+     "objects": [],
+     "mismatch": {}
+    },
+    {
+     "name": "ipsec:to-hq",
+     "kind": "ipsec",
+     "info": [
+      "IPsec tunnel to 203.0.113.10",
+      "Peer phase 1: to-hq",
+      "Peer: HQ, tunnel ipsec:to-branch (phase 2 selectors mirror each other)"
+     ],
+     "subnet_source": "IPsec phase 2 remote selector",
+     "subnets": [
+      {
+       "name": "10.10.0.0/24",
+       "values": [
+        "10.10.0.0/24"
+       ]
+      }
+     ],
+     "objects": [
+      "10.10.0.0/24",
+      "REMOTE-NETS"
+     ],
+     "mismatch": {}
+    }
+   ],
+   "policies": [
+    {
+     "seq": 1,
+     "id": "1700000101",
+     "name": "LAN to Internet",
+     "srcintf": [
+      "lan"
+     ],
+     "dstintf": [
+      "wan"
+     ],
+     "srcaddr": [
+      "lan-subnet"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "enable",
+     "poolname": [
+      "outbound automatic"
+     ],
+     "logtraffic": "all",
+     "comments": "LAN to Internet",
+     "flags": [
+      {
+       "key": "all-service",
+       "text": "Allows ALL services"
+      }
+     ],
+     "summary": "Allow lan-subnet in lan to reach any address in wan on any service, source NAT to outbound automatic."
+    },
+    {
+     "seq": 2,
+     "id": "1700000102",
+     "name": "HQ to LAN via IPsec",
+     "srcintf": [
+      "ipsec:to-hq"
+     ],
+     "dstintf": [
+      "lan"
+     ],
+     "srcaddr": [
+      "REMOTE-NETS"
+     ],
+     "dstaddr": [
+      "lan-subnet"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "all",
+     "comments": "HQ to LAN via IPsec",
+     "flags": [
+      {
+       "key": "all-service",
+       "text": "Allows ALL services"
+      }
+     ],
+     "summary": "Allow REMOTE-NETS in ipsec:to-hq to reach lan-subnet in lan on any service."
+    },
+    {
+     "seq": 3,
+     "id": "1700000103",
+     "name": "Block unsolicited WAN",
+     "srcintf": [
+      "wan"
+     ],
+     "dstintf": [
+      "lan"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "lan-subnet"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "deny",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "all",
+     "comments": "Block unsolicited WAN",
+     "flags": [],
+     "summary": "Deny any address in wan to reach lan-subnet in lan on any service."
+    },
+    {
+     "seq": 4,
+     "id": "tunnel-4",
+     "name": "IPsec tunnel to-hq",
+     "chain": "ipsec",
+     "srcintf": [
+      "lan"
+     ],
+     "dstintf": [
+      "ipsec:to-hq"
+     ],
+     "srcaddr": [
+      "10.20.0.0/16"
+     ],
+     "dstaddr": [
+      "10.10.0.0/24"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "all",
+     "comments": "IPsec tunnel to-hq",
+     "flags": [],
+     "summary": "Allow 10.20.0.0/16 in lan to reach 10.10.0.0/24 in ipsec:to-hq on any service.",
+     "tunnel": true
+    },
+    {
+     "seq": 5,
+     "id": "tunnel-5",
+     "name": "IPsec tunnel to-hq",
+     "chain": "ipsec",
+     "srcintf": [
+      "ipsec:to-hq"
+     ],
+     "dstintf": [
+      "lan"
+     ],
+     "srcaddr": [
+      "10.10.0.0/24"
+     ],
+     "dstaddr": [
+      "10.20.0.0/16"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "accept",
+     "status": "enable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "all",
+     "comments": "IPsec tunnel to-hq",
+     "flags": [],
+     "summary": "Allow 10.10.0.0/24 in ipsec:to-hq to reach 10.20.0.0/16 in lan on any service.",
+     "tunnel": true
+    }
+   ],
+   "flows": [
+    {
+     "from": "lan",
+     "to": "wan",
+     "policies": [
+      "1700000101"
+     ],
+     "all_service": true,
+     "bytes_num": 0
+    },
+    {
+     "from": "ipsec:to-hq",
+     "to": "lan",
+     "policies": [
+      "1700000102"
+     ],
+     "all_service": true,
+     "bytes_num": 0
+    },
+    {
+     "from": "wan",
+     "to": "lan",
+     "policies": [
+      "1700000103"
+     ],
+     "all_service": false,
+     "bytes_num": 0
+    }
+   ],
+   "addresses": {
+    "(self)": {
+     "name": "(self)",
+     "kind": "group",
+     "type": "group",
+     "comment": "this firewall (all interface subnets)",
+     "members": [
+      "wan-subnet",
+      "lan-subnet",
+      "wg0-subnet"
+     ],
+     "resolved": [
+      "wan-subnet: 198.51.100.0/24 (subnet of interface wan)",
+      "lan-subnet: 10.20.0.0/16 (subnet of interface lan)",
+      "wg0-subnet: 10.30.0.0/24 (subnet of interface wg0)"
+     ],
+     "used_in": [],
+     "zones": []
+    },
+    "10.10.0.0/24": {
+     "name": "10.10.0.0/24",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.10.0.0/24"
+     ],
+     "comment": "",
+     "used_in": [
+      "tunnel-4",
+      "tunnel-5"
+     ],
+     "zones": [
+      "ipsec:to-hq"
+     ]
+    },
+    "10.20.0.0/16": {
+     "name": "10.20.0.0/16",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.20.0.0/16"
+     ],
+     "comment": "",
+     "used_in": [
+      "tunnel-4",
+      "tunnel-5"
+     ],
+     "zones": [
+      "lan"
+     ]
+    },
+    "LAN-NETS": {
+     "name": "LAN-NETS",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.20.0.0/16"
+     ],
+     "comment": "LAN subnet",
+     "is_network": true,
+     "used_in": [],
+     "zones": []
+    },
+    "REMOTE-NETS": {
+     "name": "REMOTE-NETS",
+     "kind": "address",
+     "type": "ipmask",
+     "values": [
+      "10.10.0.0/24"
+     ],
+     "comment": "HQ site",
+     "is_network": true,
+     "used_in": [
+      "1700000102"
+     ],
+     "zones": [
+      "ipsec:to-hq"
+     ]
+    },
+    "all": {
+     "name": "all",
+     "kind": "builtin",
+     "type": "any",
+     "values": [
+      "0.0.0.0/0 (any)"
+     ],
+     "used_in": [
+      "1700000101",
+      "1700000103"
+     ],
+     "zones": []
+    },
+    "lan-subnet": {
+     "name": "lan-subnet",
+     "kind": "address",
+     "type": "interface-subnet",
+     "values": [
+      "10.20.0.0/16 (subnet of interface lan)"
+     ],
+     "comment": "LAN",
+     "interface": "lan",
+     "used_in": [
+      "1700000101",
+      "1700000102",
+      "1700000103"
+     ],
+     "zones": [
+      "lan"
+     ]
+    },
+    "wan-subnet": {
+     "name": "wan-subnet",
+     "kind": "address",
+     "type": "interface-subnet",
+     "values": [
+      "198.51.100.0/24 (subnet of interface wan)"
+     ],
+     "comment": "WAN uplink",
+     "interface": "wan",
+     "used_in": [],
+     "zones": []
+    },
+    "wg0-subnet": {
+     "name": "wg0-subnet",
+     "kind": "address",
+     "type": "interface-subnet",
+     "values": [
+      "10.30.0.0/24 (subnet of interface wg0)"
+     ],
+     "comment": "Roadwarrior WG",
+     "interface": "wg0",
+     "used_in": [],
+     "zones": []
+    }
+   },
+   "services": {
+    "ALL": {
+     "name": "ALL",
+     "kind": "service",
+     "values": [
+      "Any protocol / any port"
+     ],
+     "category": "",
+     "used_in": [
+      "1700000101",
+      "1700000102",
+      "1700000103"
+     ]
+    }
+   },
+   "vpn": {
+    "ipsec": [
+     {
+      "name": "ipsec:to-hq",
+      "settings": {
+       "descr": "to-hq",
+       "dhgroup": "14",
+       "encryption": "aes256",
+       "hash": "sha256",
+       "ikev2": "1",
+       "lifetime": "28800",
+       "mode": "main",
+       "phase2": {
+        "descr": "LAN-to-HQ",
+        "encryption": "aes256",
+        "hash": "sha256",
+        "lifetime": "3600",
+        "localid": {
+         "address": "10.20.0.0/16",
+         "type": "network"
+        },
+        "pfsgroup": "14",
+        "protocol": "esp",
+        "remoteid": {
+         "address": "10.10.0.0/24",
+         "type": "network"
+        }
+       },
+       "pre-shared-key": "[redacted]",
+       "remote-gateway": "203.0.113.10"
+      },
+      "phase2": [
+       {
+        "name": "LAN-to-HQ",
+        "settings": {
+         "descr": "LAN-to-HQ",
+         "encryption": "aes256",
+         "hash": "sha256",
+         "lifetime": "3600",
+         "localid": {
+          "address": "10.20.0.0/16",
+          "type": "network"
+         },
+         "pfsgroup": "14",
+         "protocol": "esp",
+         "remoteid": {
+          "address": "10.10.0.0/24",
+          "type": "network"
+         }
+        }
+       }
+      ],
+      "local": [
+       {
+        "name": "10.20.0.0/16",
+        "values": [
+         "10.20.0.0/16"
+        ]
+       }
+      ],
+      "remote": [
+       {
+        "name": "10.10.0.0/24",
+        "values": [
+         "10.10.0.0/24"
+        ]
+       }
+      ]
+     }
+    ],
+    "ssl": {
+     "settings": {},
+     "auth_rules": [],
+     "portals": []
+    },
+    "wireguard": [
+     {
+      "name": "wg0",
+      "settings": {
+       "descr": "Roadwarrior WG",
+       "enable": "",
+       "if": "wg0",
+       "ipaddr": "10.30.0.1",
+       "private-key": "[redacted]",
+       "subnet": "24",
+       "type": "wireguard"
+      },
+      "peers": [
+       {
+        "name": "roadwarrior",
+        "settings": {
+         "allowed-ips": "10.30.0.2/32",
+         "descr": "roadwarrior",
+         "preshared-key": "[redacted]",
+         "public-key": "WG-PEER-PUBKEY=="
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "id": "BR"
+  }
+ ],
+ "links": [
+  {
+   "a": {
+    "site": "HQ",
+    "tunnel": "ipsec:to-branch",
+    "local": [
+     {
+      "name": "10.10.0.0/24",
+      "values": [
+       "10.10.0.0/24"
+      ]
+     }
+    ],
+    "remote": [
+     {
+      "name": "10.20.0.0/16",
+      "values": [
+       "10.20.0.0/16"
+      ]
+     }
+    ]
+   },
+   "b": {
+    "site": "BR",
+    "tunnel": "ipsec:to-hq",
+    "local": [
+     {
+      "name": "10.20.0.0/16",
+      "values": [
+       "10.20.0.0/16"
+      ]
+     }
+    ],
+    "remote": [
+     {
+      "name": "10.10.0.0/24",
+      "values": [
+       "10.10.0.0/24"
+      ]
+     }
+    ]
+   },
+   "selectors_match": true
+  }
+ ],
+ "paths": [
+  {
+   "from_site": "HQ",
+   "from_zone": "lan",
+   "to_site": "BR",
+   "to_zone": "lan",
+   "tunnel": "ipsec:to-branch ⇄ ipsec:to-hq",
+   "src": [
+    {
+     "cidr": "10.10.0.0/24",
+     "names": [
+      "LAN-NETS",
+      "lan-subnet",
+      "10.10.0.0/24"
+     ]
+    }
+   ],
+   "dst": [
+    {
+     "cidr": "10.20.0.0/16",
+     "names": [
+      "LAN-NETS",
+      "lan-subnet",
+      "10.20.0.0/16"
+     ]
+    }
+   ],
+   "services": [
+    "ALL"
+   ],
+   "ports": "any service",
+   "any": true,
+   "unknown": false,
+   "groups": [],
+   "out": {
+    "site": "HQ",
+    "id": "tunnel-7",
+    "name": "IPsec tunnel to-branch",
+    "log": "all",
+    "services": [
+     "ALL"
+    ],
+    "bytes": null
+   },
+   "in": {
+    "site": "BR",
+    "id": "1700000102",
+    "name": "HQ to LAN via IPsec",
+    "log": "all",
+    "services": [
+     "ALL"
+    ],
+    "bytes": null
+   },
+   "logged": true
+  },
+  {
+   "from_site": "HQ",
+   "from_zone": "lan",
+   "to_site": "BR",
+   "to_zone": "lan",
+   "tunnel": "ipsec:to-branch ⇄ ipsec:to-hq",
+   "src": [
+    {
+     "cidr": "10.10.0.0/24",
+     "names": [
+      "LAN-NETS",
+      "lan-subnet",
+      "10.10.0.0/24"
+     ]
+    }
+   ],
+   "dst": [
+    {
+     "cidr": "10.20.0.0/16",
+     "names": [
+      "LAN-NETS",
+      "lan-subnet",
+      "10.20.0.0/16"
+     ]
+    }
+   ],
+   "services": [
+    "ALL"
+   ],
+   "ports": "any service",
+   "any": true,
+   "unknown": false,
+   "groups": [],
+   "out": {
+    "site": "HQ",
+    "id": "tunnel-7",
+    "name": "IPsec tunnel to-branch",
+    "log": "all",
+    "services": [
+     "ALL"
+    ],
+    "bytes": null
+   },
+   "in": {
+    "site": "BR",
+    "id": "tunnel-5",
+    "name": "IPsec tunnel to-hq",
+    "log": "all",
+    "services": [
+     "ALL"
+    ],
+    "bytes": null
+   },
+   "logged": true
+  },
+  {
+   "from_site": "BR",
+   "from_zone": "lan",
+   "to_site": "HQ",
+   "to_zone": "lan",
+   "tunnel": "ipsec:to-hq ⇄ ipsec:to-branch",
+   "src": [
+    {
+     "cidr": "10.20.0.0/16",
+     "names": [
+      "LAN-NETS",
+      "lan-subnet",
+      "10.20.0.0/16"
+     ]
+    }
+   ],
+   "dst": [
+    {
+     "cidr": "10.10.0.0/24",
+     "names": [
+      "LAN-NETS",
+      "lan-subnet",
+      "10.10.0.0/24"
+     ]
+    }
+   ],
+   "services": [
+    "ALL"
+   ],
+   "ports": "any service",
+   "any": true,
+   "unknown": false,
+   "groups": [],
+   "out": {
+    "site": "BR",
+    "id": "tunnel-4",
+    "name": "IPsec tunnel to-hq",
+    "log": "all",
+    "services": [
+     "ALL"
+    ],
+    "bytes": null
+   },
+   "in": {
+    "site": "HQ",
+    "id": "1700000002",
+    "name": "Branch to LAN via IPsec",
+    "log": "all",
+    "services": [
+     "ALL"
+    ],
+    "bytes": null
+   },
+   "logged": true
+  },
+  {
+   "from_site": "BR",
+   "from_zone": "lan",
+   "to_site": "HQ",
+   "to_zone": "lan",
+   "tunnel": "ipsec:to-hq ⇄ ipsec:to-branch",
+   "src": [
+    {
+     "cidr": "10.20.0.0/16",
+     "names": [
+      "LAN-NETS",
+      "lan-subnet",
+      "10.20.0.0/16"
+     ]
+    }
+   ],
+   "dst": [
+    {
+     "cidr": "10.10.0.0/24",
+     "names": [
+      "LAN-NETS",
+      "lan-subnet",
+      "10.10.0.0/24"
+     ]
+    }
+   ],
+   "services": [
+    "ALL"
+   ],
+   "ports": "any service",
+   "any": true,
+   "unknown": false,
+   "groups": [],
+   "out": {
+    "site": "BR",
+    "id": "tunnel-4",
+    "name": "IPsec tunnel to-hq",
+    "log": "all",
+    "services": [
+     "ALL"
+    ],
+    "bytes": null
+   },
+   "in": {
+    "site": "HQ",
+    "id": "tunnel-8",
+    "name": "IPsec tunnel to-branch",
+    "log": "all",
+    "services": [
+     "ALL"
+    ],
+    "bytes": null
+   },
+   "logged": true
+  }
+ ],
+ "one_sided": []
+}

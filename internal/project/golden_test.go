@@ -32,6 +32,10 @@ func TestGolden(t *testing.T) {
 		// the Python removal) — its fixture is a Go CLI capture, see
 		// testdata/golden/README.md. Guards the wireguard/dialup parsing.
 		{"mt_anon", nil, []string{"../../testdata/samples/mikrotik-anon.rsc"}},
+		// bs_two_site likewise has no Python reference (the BSD vendors were
+		// added after the Python removal) — Go CLI capture, guards the
+		// pfSense/OPNsense parsing incl. the S2S IPsec link between them.
+		{"bs_two_site", [][]string{{"HQ", "../../testdata/samples/pf_hq.xml"}, {"BR", "../../testdata/samples/opnsense_branch.xml"}}, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

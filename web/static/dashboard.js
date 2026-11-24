@@ -15,7 +15,7 @@ let FWS = [];          // [{id,name,vendor,owner,created,files,file_count}]
 let SELECTED = new Set();
 let UPLOAD_FW = null;  // firewall currently shown in the upload card
 
-const VENDOR_TYPES = ["fortigate", "mikrotik"]; // no "auto": the type is always fixed
+const VENDOR_TYPES = ["fortigate", "mikrotik", "opnsense", "pfsense"]; // no "auto": the type is always fixed
 
 function closeMenus() {
   $$(".menu").forEach(m => { m.hidden = true; });

@@ -10,6 +10,15 @@ Supported vendors (auto-detected per firewall, or forced in the UI):
 |--------|-------|
 | `fortigate` | FortiOS `show …` exports (`.txt`) + optional GUI policy list JSON (hit counters) |
 | `mikrotik` | RouterOS `/export` text (`.rsc`) + optional counters JSON |
+| `pfsense` | pfSense `config.xml` backup (`.xml`) + optional counters JSON (matched by rule `tracker`) |
+| `opnsense` | OPNsense `config.xml` backup (`.xml`) + optional counters JSON (matched by rule `tracker`) |
+
+`pfsense` and `opnsense` share one parser (`internal/vendors/bsd*.go`, both
+forks use the same XML config schema) and are registered as two vendors; the
+XML root element (`<pfsense>` vs `<opnsense>`) drives auto-detection. IPsec
+phase-2 selectors become cross-site tunnels like for the other vendors;
+OpenVPN servers render under the SSL-VPN card, OPNsense WireGuard under
+WireGuard.
 
 Each vendor parser lives in `internal/vendors/<name>.go` and normalizes its
 export into the same data model (`internal/model`), so the web UI and the
@@ -48,6 +57,7 @@ through the UI/API. (`testdata/` fixtures are used only at build time by the tes
 go run ./cmd/fwreview parse -s HQ samples/mt_hq.rsc -s BR samples/mt_branch.rsc   # print data.json payload
 go run ./cmd/fwreview parse -c samples/mt_hq.rsc --build-only                     # write web/static/data.json
 go run ./cmd/fwreview parse -c router.rsc -v mikrotik                             # force vendor
+go run ./cmd/fwreview parse -s HQ samples/pf_hq.xml -s BR samples/opnsense_branch.xml   # pfSense ↔ OPNsense S2S
 go run ./cmd/fwreview audit -s HQ samples/mt_hq.rsc                               # config audit (findings)
 go run ./cmd/fwreview audit -c samples/fgt_hq.txt --json --fail-on serious        # JSON + CI exit code
 ```

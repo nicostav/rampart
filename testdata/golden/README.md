@@ -24,3 +24,12 @@ now a Go-parser regression baseline (it covers the WireGuard parsing):
 ```bash
 go run ./cmd/fwreview parse -c testdata/samples/mikrotik-anon.rsc --build-only && cp web/static/data.json testdata/golden/mt_anon.json
 ```
+
+`bs_two_site.json` is the same kind of Go-parser regression baseline: the
+pfSense/OPNsense vendors (`testdata/samples/pf_hq.xml` +
+`testdata/samples/opnsense_branch.xml`, synthetic pair connected by a
+site-to-site IPsec tunnel) were added after the Python removal:
+
+```bash
+go run ./cmd/fwreview parse -s HQ testdata/samples/pf_hq.xml -s BR testdata/samples/opnsense_branch.xml --build-only && cp web/static/data.json testdata/golden/bs_two_site.json
+```

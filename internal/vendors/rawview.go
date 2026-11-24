@@ -1,5 +1,7 @@
 package vendors
 
+import "strings"
+
 // Exported read-only views over the raw config trees, for consumers outside
 // this package (the audit checks). The trees themselves stay unexported;
 // Ctx.Raw carries them as `any` and these helpers type-assert.
@@ -61,4 +63,63 @@ func ParseFgConfig(text string) any {
 	t := newFgTree()
 	fgParseConfig(text, t)
 	return t
+}
+
+// BsEntry is a read-only view of one pfSense/OPNsense config.xml node.
+type BsEntry struct {
+	n *bsNode
+}
+
+// Name/Text are the element name and trimmed text.
+func (e BsEntry) Name() string {
+	if e.n == nil {
+		return ""
+	}
+	return e.n.Name
+}
+func (e BsEntry) Text() string {
+	if e.n == nil {
+		return ""
+	}
+	return strings.TrimSpace(e.n.Text)
+}
+func (e BsEntry) Attr(k string) string {
+	if e.n == nil {
+		return ""
+	}
+	return e.n.Attrs[k]
+}
+
+// Val returns the trimmed text of the first child at path ("" when absent).
+func (e BsEntry) Val(path ...string) string { return e.n.val(path...) }
+
+// Has reports whether the element at path exists (empty elements count).
+func (e BsEntry) Has(path ...string) bool { return e.n.has(path...) }
+
+// Kids returns the children named name ("" = all), in document order.
+func (e BsEntry) Kids(name string) []BsEntry {
+	if e.n == nil {
+		return nil
+	}
+	var out []BsEntry
+	for _, c := range e.n.kids(name) {
+		out = append(out, BsEntry{c})
+	}
+	return out
+}
+
+// BsLookup returns the element at path within a raw tree (Ctx.Raw).
+// A nil/unknown raw yields an empty entry — checks simply find nothing.
+func BsLookup(raw any, path ...string) BsEntry {
+	t, _ := raw.(*bsNode)
+	if t == nil {
+		return BsEntry{}
+	}
+	return BsEntry{t.at(path...)}
+}
+
+// ParseBsXML parses a pfSense/OPNsense config.xml document into a raw tree
+// (for tests and for Ctx.Raw).
+func ParseBsXML(text string) (any, error) {
+	return parseBsXML(text)
 }

@@ -3,9 +3,9 @@
 // `python3 app.py` CLI (used for sanity checks and golden tests).
 //
 //	fwreview parse [-s Name files...] [-c files...] [-j counters.json]
-//	               [-v auto|fortigate|mikrotik] [-o out.json | --build-only]
+//	               [-v auto|<vendor>] [-o out.json | --build-only]
 //	fwreview audit [-s Name files...] [-c files...] [-j counters.json]
-//	               [-v auto|fortigate|mikrotik] [-rules FILE] [--json]
+//	               [-v auto|<vendor>] [-rules FILE] [--json]
 //	               [--fail-on critical|high|medium|low|info]
 //	fwreview serve [-addr 127.0.0.1:8000] [-data data/]
 //	fwreview init-admin -name admin   (phase 3)
@@ -14,6 +14,9 @@ package main
 import (
 	"fmt"
 	"os"
+	"strings"
+
+	"fwreview/internal/vendors"
 )
 
 func main() {
@@ -39,7 +42,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprint(os.Stderr, `fwreview — firewall config review server (Go rewrite)
+	fmt.Fprintf(os.Stderr, `fwreview — firewall config review server (Go rewrite)
 
 Usage:
   fwreview parse [flags]   parse export files, print the data.json payload
@@ -51,7 +54,8 @@ parse flags:
   -s, --site NAME_OR_FILE...   one site: optional name followed by its files (repeatable)
   -c, --config FILE...         single site: config export files
   -j, --counters FILE          counters JSON export (optional)
-  -v, --vendor auto|fortigate|mikrotik   force vendor (default: auto-detect per site)
+  -v, --vendor auto|<vendor>           force vendor (default: auto-detect per site);
+                                       known vendors: %s
   -o, --out FILE               output path (default: stdout)
       --build-only             write web/static/data.json (legacy CLI behaviour)
 
@@ -59,5 +63,5 @@ audit flags: same as parse, plus:
   -rules, --rules FILE         audit rules YAML (default: embedded rules only)
       --json                   machine-readable output
       --fail-on SEVERITY       exit 3 if a finding of that severity or worse exists
-`)
+`, strings.Join(vendors.Names(), ", "))
 }

@@ -12,7 +12,8 @@
 # Fields:
 #   key      stable rule id (used for overrides, cache, UI filter)
 #   check    registered check name
-#   vendor   any | mikrotik | fortigate
+#   vendor   any | a registered vendor name | comma-separated list
+#            (e.g. "pfsense,opnsense" for checks shared by both BSD forks)
 #   category policy | object | zone | vpn | settings | hygiene
 #   severity critical | high | medium | low | info   (default per check)
 #   enabled  true | false
@@ -225,3 +226,49 @@ rules:
     cis: "CIS FortiGate Benchmark — allowaccess: no http/telnet"
     params:
       deny: [http, telnet, ftp]
+
+  # ---- settings: pfSense / OPNsense (raw config.xml, CIS pfSense style) ----
+  - key: bsd-webgui-http
+    check: bsd_webgui_http
+    vendor: pfsense,opnsense
+    category: settings
+    severity: high
+    title: "Web UI over plaintext HTTP"
+    cis: "CIS pfSense/OPNsense — webConfigurator protocol https"
+    params:
+      deny: [http]
+  - key: bsd-webgui-protocol-unset
+    check: bsd_webgui_protocol_unset
+    vendor: pfsense,opnsense
+    category: settings
+    severity: low
+    title: "Web UI protocol not set explicitly"
+  - key: bsd-ssh-enabled
+    check: bsd_ssh_enabled
+    vendor: pfsense,opnsense
+    category: settings
+    severity: medium
+    title: "SSH management access enabled"
+    cis: "CIS pfSense/OPNsense — restrict/disable SSH"
+  - key: bsd-admin-default
+    check: bsd_admin_default
+    vendor: pfsense,opnsense
+    category: settings
+    severity: high
+    title: "Default 'admin' account present"
+    cis: "CIS pfSense/OPNsense — remove/rename default admin"
+  - key: bsd-snmp-public
+    check: bsd_snmp_public
+    vendor: pfsense,opnsense
+    category: settings
+    severity: medium
+    title: "SNMP with well-known community"
+    params:
+      public_community: public
+  - key: bsd-dns-open-resolver
+    check: bsd_dns_open_resolver
+    vendor: pfsense,opnsense
+    category: settings
+    severity: high
+    title: "DNS forwarder listening on all/WAN (open resolver)"
+    cis: "CIS pfSense/OPNsense — do not expose DNS to WAN"
