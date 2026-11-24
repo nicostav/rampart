@@ -20,12 +20,13 @@ import (
 // Severity levels (order = display rank).
 const (
 	SevCritical = "critical"
-	SevSerious  = "serious"
-	SevWarning  = "warning"
+	SevHigh     = "high"
+	SevMedium   = "medium"
+	SevLow      = "low"
 	SevInfo     = "info"
 )
 
-var sevRank = map[string]int{SevCritical: 0, SevSerious: 1, SevWarning: 2, SevInfo: 3}
+var sevRank = map[string]int{SevCritical: 0, SevHigh: 1, SevMedium: 2, SevLow: 3, SevInfo: 4}
 
 // Valid categories.
 const (

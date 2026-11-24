@@ -11,13 +11,13 @@ import (
 // FortiGate settings checks (CIS FortiGate Benchmark style) over the raw tree.
 
 func init() {
-	RegisterCheck(CheckDef{Name: "fg_admin_default", Category: CatSettings, DefaultSeverity: SevSerious,
+	RegisterCheck(CheckDef{Name: "fg_admin_default", Category: CatSettings, DefaultSeverity: SevHigh,
 		NewParams: func() any { return &struct{}{} },
 		Run:       checkFgAdminDefault})
 	RegisterCheck(CheckDef{Name: "fg_admin_trusthost", Category: CatSettings, DefaultSeverity: SevCritical,
 		NewParams: func() any { return &struct{}{} },
 		Run:       checkFgAdminTrusthost})
-	RegisterCheck(CheckDef{Name: "fg_intf_mgmt_access", Category: CatSettings, DefaultSeverity: SevSerious,
+	RegisterCheck(CheckDef{Name: "fg_intf_mgmt_access", Category: CatSettings, DefaultSeverity: SevHigh,
 		NewParams: func() any {
 			return &fgIntfParams{Deny: []string{"http", "telnet", "ftp"}}
 		},

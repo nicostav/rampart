@@ -11,10 +11,10 @@ import (
 
 func init() {
 	RegisterCheck(CheckDef{Name: "object_unused", Category: CatObject, DefaultSeverity: SevInfo, Run: checkObjectUnused})
-	RegisterCheck(CheckDef{Name: "object_not_in_zone", Category: CatObject, DefaultSeverity: SevWarning,
+	RegisterCheck(CheckDef{Name: "object_not_in_zone", Category: CatObject, DefaultSeverity: SevMedium,
 		NewParams: func() any { return &noZoneParams{} },
 		Run:       checkObjectNotInZone})
-	RegisterCheck(CheckDef{Name: "zone_no_subnets", Category: CatZone, DefaultSeverity: SevWarning,
+	RegisterCheck(CheckDef{Name: "zone_no_subnets", Category: CatZone, DefaultSeverity: SevMedium,
 		NewParams: func() any { return &skipKindsParams{SkipKinds: []string{"wireguard"}} },
 		Run:       checkZoneNoSubnets})
 	RegisterCheck(CheckDef{Name: "zone_unused", Category: CatZone, DefaultSeverity: SevInfo, Run: checkZoneUnused})

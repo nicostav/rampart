@@ -11,7 +11,7 @@ import (
 // MikroTik settings checks (CIS RouterOS Benchmark style) over the raw tree.
 
 func init() {
-	RegisterCheck(CheckDef{Name: "mt_service_enabled", Category: CatSettings, DefaultSeverity: SevSerious,
+	RegisterCheck(CheckDef{Name: "mt_service_enabled", Category: CatSettings, DefaultSeverity: SevHigh,
 		NewParams: func() any {
 			return &mtServiceParams{Allowed: []string{"ssh", "winbox", "www-ssl", "api-ssl"}, Critical: []string{"telnet", "ftp", "www", "api"}}
 		},
@@ -19,16 +19,16 @@ func init() {
 	RegisterCheck(CheckDef{Name: "mt_service_open", Category: CatSettings, DefaultSeverity: SevCritical,
 		NewParams: func() any { return &struct{}{} },
 		Run:       checkMtServicesOpen})
-	RegisterCheck(CheckDef{Name: "mt_default_admin", Category: CatSettings, DefaultSeverity: SevSerious,
+	RegisterCheck(CheckDef{Name: "mt_default_admin", Category: CatSettings, DefaultSeverity: SevHigh,
 		NewParams: func() any { return &struct{}{} },
 		Run:       checkMtDefaultAdmin})
 	RegisterCheck(CheckDef{Name: "mt_user_group", Category: CatSettings, DefaultSeverity: SevInfo,
 		NewParams: func() any { return &mtUserGroupParams{RequireGroup: "full"} },
 		Run:       checkMtUserGroup})
-	RegisterCheck(CheckDef{Name: "mt_snmp", Category: CatSettings, DefaultSeverity: SevWarning,
+	RegisterCheck(CheckDef{Name: "mt_snmp", Category: CatSettings, DefaultSeverity: SevMedium,
 		NewParams: func() any { return &mtSNMPParams{PublicCommunity: "public"} },
 		Run:       checkMtSNMP})
-	RegisterCheck(CheckDef{Name: "mt_dns_open_resolver", Category: CatSettings, DefaultSeverity: SevWarning,
+	RegisterCheck(CheckDef{Name: "mt_dns_open_resolver", Category: CatSettings, DefaultSeverity: SevMedium,
 		NewParams: func() any { return &struct{}{} },
 		Run:       checkMtDNS})
 	RegisterCheck(CheckDef{Name: "mt_bandwidth_server", Category: CatSettings, DefaultSeverity: SevInfo,
@@ -129,7 +129,7 @@ func checkMtSNMP(site *model.Site, ctx *fwanalysis.Ctx, p any) []model.Finding {
 	}
 	f := fmtFinding("setting:snmp", "SNMP is enabled (community %q)", s["community"])
 	if params.PublicCommunity != "" && s["community"] == params.PublicCommunity {
-		f.Severity = SevSerious
+		f.Severity = SevHigh
 		f.Text = "SNMP is enabled with the well-known community '" + s["community"] + "'"
 	}
 	return []model.Finding{f}

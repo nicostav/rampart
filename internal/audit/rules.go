@@ -230,7 +230,7 @@ func compileRule(r ruleYAML) (*Rule, error) {
 		out.Severity = *r.Severity
 	}
 	if _, ok := sevRank[out.Severity]; !ok {
-		return nil, fmt.Errorf("rule %q: bad severity %q (critical|serious|warning|info)", r.Key, out.Severity)
+		return nil, fmt.Errorf("rule %q: bad severity %q (critical|high|medium|low|info)", r.Key, out.Severity)
 	}
 	if r.Enabled != nil {
 		out.Enabled = *r.Enabled

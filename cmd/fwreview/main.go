@@ -6,7 +6,7 @@
 //	               [-v auto|fortigate|mikrotik] [-o out.json | --build-only]
 //	fwreview audit [-s Name files...] [-c files...] [-j counters.json]
 //	               [-v auto|fortigate|mikrotik] [-rules FILE] [--json]
-//	               [--fail-on critical|serious|warning|info]
+//	               [--fail-on critical|high|medium|low|info]
 //	fwreview serve [-addr 127.0.0.1:8000] [-data data/]
 //	fwreview init-admin -name admin   (phase 3)
 package main

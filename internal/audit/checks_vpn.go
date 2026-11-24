@@ -12,7 +12,7 @@ import (
 // VPN / crypto checks over model.VPN (settings maps as exported).
 
 func init() {
-	RegisterCheck(CheckDef{Name: "vpn_weak_crypto", Category: CatVPN, DefaultSeverity: SevSerious,
+	RegisterCheck(CheckDef{Name: "vpn_weak_crypto", Category: CatVPN, DefaultSeverity: SevHigh,
 		NewParams: func() any {
 			return &weakCryptoParams{
 				WeakEnc:    []string{"des", "3des"},

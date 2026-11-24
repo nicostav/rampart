@@ -34,7 +34,7 @@
   --grid: var(--border);
   --axis: var(--border-strong);
   --critical: var(--error);
-  --serious: var(--warning);
+  --high: var(--warning);
   --good: var(--success);
   --edge: var(--text-muted);
   /* zone palette (dataviz; design system has no categorical palette) */
@@ -219,8 +219,10 @@ tr.selected-row td { background: var(--brand-subtle); }
   border: var(--border-w) solid var(--border-strong); color: var(--text-light); white-space: nowrap; cursor: help;
 }
 .flag.sev-critical { border-color: var(--error); color: var(--error); }
-.flag.sev-serious { border-color: var(--warning); color: var(--warning); }
-.flag.sev-info { border-color: var(--border-strong); color: var(--text-light); }
+.flag.sev-high { border-color: var(--warning); color: var(--warning); }
+.flag.sev-medium { border-color: var(--warning); color: color-mix(in srgb, var(--warning) 65%, var(--text-light)); }
+.flag.sev-low { border-color: var(--border-strong); color: var(--text-light); }
+.flag.sev-info { border-color: var(--border); color: var(--muted); }
 .bar { height: 4px; border-radius: 0 4px 4px 0; background: var(--brand); margin-top: 3px; min-width: 1px; }
 
 /* ---------- VPN ---------- */

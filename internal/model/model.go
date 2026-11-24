@@ -65,7 +65,7 @@ type Flag struct {
 // rule set and served via the /api/.../audit endpoints.
 type Finding struct {
 	Key      string `json:"key"`           // rule key from rules.yaml
-	Severity string `json:"severity"`      // critical | serious | warning | info
+	Severity string `json:"severity"`      // critical | high | medium | low | info
 	Category string `json:"category"`      // policy | object | zone | vpn | settings | hygiene
 	Title    string `json:"title"`         // rule title from rules.yaml
 	Text     string `json:"text"`          // concrete detail (which rule/object/value)

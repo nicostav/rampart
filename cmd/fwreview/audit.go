@@ -19,7 +19,7 @@ import (
 //
 //	fwreview audit [-s Name files...] [-c files...] [-j counters.json]
 //	               [-v auto|fortigate|mikrotik] [-rules FILE] [--json]
-//	               [--fail-on critical|serious|warning|info]
+//	               [--fail-on critical|high|medium|low|info]
 func runAudit(args []string) int {
 	var siteGroups [][]string
 	var configArgs []string
@@ -168,9 +168,9 @@ func runAudit(args []string) int {
 	}
 
 	if failOn != "" {
-		rank, ok := map[string]int{"critical": 0, "serious": 1, "warning": 2, "info": 3}[failOn]
+		rank, ok := map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}[failOn]
 		if !ok {
-			fmt.Fprintf(os.Stderr, "error: --fail-on must be critical|serious|warning|info\n")
+			fmt.Fprintf(os.Stderr, "error: --fail-on must be critical|high|medium|low|info\n")
 			return 2
 		}
 		if worst <= rank {
@@ -184,18 +184,20 @@ func sevRankOf(sev string) int {
 	switch sev {
 	case "critical":
 		return 0
-	case "serious":
+	case "high":
 		return 1
-	case "warning":
+	case "medium":
 		return 2
-	default:
+	case "low":
 		return 3
+	default:
+		return 4
 	}
 }
 
 func summaryCounts(counts map[string]int) string {
 	var parts []string
-	for _, sev := range []string{"critical", "serious", "warning", "info"} {
+	for _, sev := range []string{"critical", "high", "medium", "low", "info"} {
 		if counts[sev] > 0 {
 			parts = append(parts, fmt.Sprintf("%d %s", counts[sev], sev))
 		}

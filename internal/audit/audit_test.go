@@ -111,7 +111,7 @@ func TestLoadOverrideMerge(t *testing.T) {
 	override := `
 rules:
   - key: policy-any-source-wan
-    severity: warning      # override severity only
+    severity: medium      # override severity only
   - key: policy-disabled
     enabled: false         # disable a default rule
   - key: custom-min-dh
@@ -137,7 +137,7 @@ rules:
 	for _, r := range rs.List {
 		byKey[r.Key] = r
 	}
-	if got := byKey["policy-any-source-wan"].Severity; got != "warning" {
+	if got := byKey["policy-any-source-wan"].Severity; got != "medium" {
 		t.Errorf("severity override not applied: %q", got)
 	}
 	if byKey["policy-any-source-wan"].Check != "policy_any_source_wan" {
@@ -212,7 +212,7 @@ func TestStoreHotReload(t *testing.T) {
 	}
 	v1 := r1.Version
 	// change the file -> version must change on next Get
-	os.WriteFile(path, []byte("rules:\n  - key: policy-disabled\n    enabled: true\n    severity: warning\n# changed\n"), 0o644)
+	os.WriteFile(path, []byte("rules:\n  - key: policy-disabled\n    enabled: true\n    severity: medium\n# changed\n"), 0o644)
 	r2 := s.Get()
 	if r2.Version == v1 {
 		t.Error("store did not reload after file change")

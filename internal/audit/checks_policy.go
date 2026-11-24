@@ -12,13 +12,13 @@ import (
 func init() {
 	RegisterCheck(CheckDef{Name: "policy_disabled", Category: CatPolicy, DefaultSeverity: SevInfo, Run: checkPolicyDisabled})
 	RegisterCheck(CheckDef{Name: "policy_unnamed", Category: CatPolicy, DefaultSeverity: SevInfo, Run: checkPolicyUnnamed})
-	RegisterCheck(CheckDef{Name: "policy_all_service", Category: CatPolicy, DefaultSeverity: SevSerious, Run: checkPolicyAllService})
+	RegisterCheck(CheckDef{Name: "policy_all_service", Category: CatPolicy, DefaultSeverity: SevHigh, Run: checkPolicyAllService})
 	RegisterCheck(CheckDef{Name: "policy_any_source_wan", Category: CatPolicy, DefaultSeverity: SevCritical, Run: checkPolicyAnySourceWAN})
 	RegisterCheck(CheckDef{Name: "policy_not_logged", Category: CatPolicy, DefaultSeverity: SevInfo, Run: checkPolicyNotLogged})
 	RegisterCheck(CheckDef{Name: "policy_no_inspection", Category: CatPolicy, DefaultSeverity: SevInfo, Run: checkPolicyNoInspection})
 	RegisterCheck(CheckDef{Name: "policy_zero_traffic", Category: CatPolicy, DefaultSeverity: SevInfo, Run: checkPolicyZeroTraffic})
-	RegisterCheck(CheckDef{Name: "policy_unknown_object", Category: CatPolicy, DefaultSeverity: SevWarning, Run: checkPolicyUnknownObject})
-	RegisterCheck(CheckDef{Name: "policy_shadowed", Category: CatPolicy, DefaultSeverity: SevWarning, Run: checkPolicyShadowed})
+	RegisterCheck(CheckDef{Name: "policy_unknown_object", Category: CatPolicy, DefaultSeverity: SevMedium, Run: checkPolicyUnknownObject})
+	RegisterCheck(CheckDef{Name: "policy_shadowed", Category: CatPolicy, DefaultSeverity: SevMedium, Run: checkPolicyShadowed})
 }
 
 func checkPolicyDisabled(site *model.Site, _ *fwanalysis.Ctx, _ any) []model.Finding {

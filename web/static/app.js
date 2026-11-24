@@ -29,12 +29,12 @@ const fmtBytes = n => {
 
 const KIND_LABEL = { internal: "internal", wan: "WAN", ipsec: "IPsec tunnel", sslvpn: "SSL-VPN", wireguard: "WireGuard" };
 const FLAG_META = {
-  "all-service": ["sev-serious", "ALL services"],
+  "all-service": ["sev-high", "ALL services"],
   "any-source": ["sev-critical", "any source from internet"],
   "log": ["sev-info", "not fully logged"],
   "no-inspection": ["sev-info", "no security profiles"],
   "zero": ["sev-info", "0 B traffic"],
-  "zone-mismatch": ["sev-serious", "zone mismatch"],
+  "zone-mismatch": ["sev-high", "zone mismatch"],
   "unnamed": ["sev-info", "no name"],
   "disabled": ["sev-info", "disabled"],
 };
@@ -1094,10 +1094,10 @@ function renderOverview() {
   tile("Paths not fully logged", unlogged, "log ≠ all on at least one side", unlogged > 0);
   tile("Tunnel policies without counterpart", RAW.one_sided.length, "allowed on one side only", RAW.one_sided.length > 0);
   // audit summary across sites (per-site detail: site tab → Audit section)
-  const acounts = { critical: 0, serious: 0, warning: 0, info: 0 };
+  const acounts = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
   RAW.sites.forEach(s => (AUDITS[s.id]?.findings || []).forEach(f => { if (f.severity in acounts) acounts[f.severity]++; }));
   const atotal = Object.values(acounts).reduce((a, b) => a + b, 0);
-  const asub = ["critical", "serious", "warning", "info"].filter(k => acounts[k]).map(k => `${acounts[k]} ${k}`).join(", ");
+  const asub = ["critical", "high", "medium", "low", "info"].filter(k => acounts[k]).map(k => `${acounts[k]} ${k}`).join(", ");
   tile("Audit findings", atotal, asub || "none — see the Audit section per site", acounts.critical > 0);
 
   const root = $("#xnetwork");

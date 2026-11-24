@@ -14,7 +14,7 @@
 #   check    registered check name
 #   vendor   any | mikrotik | fortigate
 #   category policy | object | zone | vpn | settings | hygiene
-#   severity critical | serious | warning | info   (default per check)
+#   severity critical | high | medium | low | info   (default per check)
 #   enabled  true | false
 #   title    short label shown in the UI
 #   cis      free-text benchmark reference shown as tooltip
@@ -39,7 +39,7 @@ rules:
     check: policy_all_service
     vendor: any
     category: policy
-    severity: serious
+    severity: high
     title: "Accepts ALL services"
     cis: "CIS: least-privilege services in permit rules"
   - key: policy-any-source-wan
@@ -74,13 +74,13 @@ rules:
     check: policy_unknown_object
     vendor: any
     category: policy
-    severity: warning
+    severity: medium
     title: "References unknown object"
   - key: policy-shadowed
     check: policy_shadowed
     vendor: any
     category: policy
-    severity: warning
+    severity: medium
     title: "Shadowed / redundant rule"
     cis: "CIS: no shadowed or duplicate rules (first-match)"
 
@@ -96,7 +96,7 @@ rules:
     check: object_not_in_zone
     vendor: any
     category: object
-    severity: warning
+    severity: medium
     title: "Network object not in any zone"
     params:
       only_used: true
@@ -106,7 +106,7 @@ rules:
     check: zone_no_subnets
     vendor: any
     category: zone
-    severity: warning
+    severity: medium
     title: "Zone without subnets"
     params:
       skip_kinds: [wireguard]
@@ -122,7 +122,7 @@ rules:
     check: vpn_weak_crypto
     vendor: any
     category: vpn
-    severity: serious
+    severity: high
     title: "Weak VPN crypto (algorithm / DH group / PFS)"
     cis: "CIS: strong IPsec proposals (AES, SHA-256+, DH >= 14, PFS on)"
     params:
@@ -144,7 +144,7 @@ rules:
     check: mt_service_enabled
     vendor: mikrotik
     category: settings
-    severity: serious
+    severity: high
     title: "Management service enabled"
     cis: "CIS MikroTik RouterOS Benchmark — disable unused/plaintext services"
     params:
@@ -161,7 +161,7 @@ rules:
     check: mt_default_admin
     vendor: mikrotik
     category: settings
-    severity: serious
+    severity: high
     title: "Default 'admin' account enabled"
     cis: "CIS MikroTik RouterOS Benchmark — rename/remove default admin"
   - key: mt-user-group
@@ -176,7 +176,7 @@ rules:
     check: mt_snmp
     vendor: mikrotik
     category: settings
-    severity: warning
+    severity: medium
     title: "SNMP enabled"
     cis: "CIS MikroTik RouterOS Benchmark — SNMP community & access"
     params:
@@ -185,7 +185,7 @@ rules:
     check: mt_dns_open_resolver
     vendor: mikrotik
     category: settings
-    severity: warning
+    severity: medium
     title: "DNS open resolver (allow-remote-requests)"
   - key: mt-bandwidth-server
     check: mt_bandwidth_server
@@ -206,7 +206,7 @@ rules:
     check: fg_admin_default
     vendor: fortigate
     category: settings
-    severity: serious
+    severity: high
     title: "Default 'admin' account exists"
     cis: "CIS FortiGate Benchmark — remove/rename default admin"
   - key: fg-admin-trusthost
@@ -220,7 +220,7 @@ rules:
     check: fg_intf_mgmt_access
     vendor: fortigate
     category: settings
-    severity: serious
+    severity: high
     title: "Plaintext management access on an interface"
     cis: "CIS FortiGate Benchmark — allowaccess: no http/telnet"
     params:

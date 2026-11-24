@@ -66,8 +66,8 @@ func TestMtSettingsChecks(t *testing.T) {
 	}
 
 	fs = runRuleCtx(t, rs, "mt-snmp", site, ctx)
-	if len(fs) != 1 || fs[0].Severity != SevSerious {
-		t.Errorf("public-community SNMP should be serious, got %v", keysOf(fs))
+	if len(fs) != 1 || fs[0].Severity != SevHigh {
+		t.Errorf("public-community SNMP should be high, got %v", keysOf(fs))
 	}
 
 	fs = runRuleCtx(t, rs, "mt-dns-open-resolver", site, ctx)
