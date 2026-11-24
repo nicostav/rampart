@@ -47,7 +47,7 @@ let DATA = null;         // current site
 let VIEW = null;
 let zoneColor = {};
 const state = { search: "", from: "", to: "", flag: "", zoneAny: "", zoneSide: null, sort: "seq", dir: 1, mapRouter: false, mapNoDeny: false, mapView: "sankey", section: "map" };
-const xstate = { search: "", dir: "", any: false };
+const xstate = { search: "", dir: "", any: false, pair: "", mapView: "links" };
 const astate = { search: "", sev: "", cat: "" };
 
 // ---------- boot ----------
@@ -173,7 +173,20 @@ function init() {
     }
   });
   new ResizeObserver(() => { if (VIEW !== "overview") renderMap(); }).observe($("#network"));
-  new ResizeObserver(() => { if (VIEW === "overview") drawOverviewEdges(); }).observe($("#xnetwork"));
+  new ResizeObserver(() => { if (VIEW === "overview" && xstate.mapView === "links") drawOverviewEdges(); }).observe($("#xnetwork"));
+  // overview graphic view toggle: links overlay vs zone×zone matrix
+  for (const [id, mode] of [["#xv-links", "links"], ["#xv-matrix", "matrix"]]) {
+    $(id).addEventListener("click", () => {
+      xstate.mapView = mode;
+      $$("#overview .map-toggle button").forEach(b => b.classList.toggle("on", b.id === id));
+      $$("#xnetwork .xlink").forEach(w => { w.hidden = mode !== "links"; });
+      $$("#xnetwork .xmatrix-block").forEach(w => { w.hidden = mode !== "matrix"; });
+      if (mode === "links" && VIEW === "overview") {
+        drawOverviewEdges();
+        requestAnimationFrame(drawOverviewEdges);
+      }
+    });
+  }
 
   // warnings
   const wbox = $("#warnings");
@@ -1107,9 +1120,19 @@ function renderOverview() {
   const root = $("#xnetwork");
   root.replaceChildren();
   if (!RAW.links.length) root.append(el("p", "muted", "No IPsec tunnel between the loaded sites could be matched via the selectors."));
-  RAW.links.forEach((l, i) => root.append(linkBlock(l, i)));
-  drawOverviewEdges();                  // synchronous: rAF is paused in hidden tabs
-  requestAnimationFrame(drawOverviewEdges); // redraw once layout settles
+  RAW.links.forEach((l, i) => {
+    const lb = linkBlock(l, i);
+    lb.hidden = xstate.mapView !== "links";
+    root.append(lb);
+    const mb = overviewMatrix(l, i);
+    mb.hidden = xstate.mapView !== "matrix";
+    root.append(mb);
+  });
+  $$("#overview .map-toggle button").forEach(b => b.classList.toggle("on", b.id === "#xv-" + xstate.mapView));
+  if (xstate.mapView === "links") {
+    drawOverviewEdges();                  // synchronous: rAF is paused in hidden tabs
+    requestAnimationFrame(drawOverviewEdges); // redraw once layout settles
+  }
 
   const dirSel = $("#x-dir");
   dirSel.replaceChildren(new Option("both", ""));
@@ -1149,13 +1172,74 @@ function linkBlock(l, i) {
   return wrap;
 }
 
+// overviewMatrix renders one link as a zone×zone matrix (rows = site A zones,
+// cols = site B zones); a cell holds the number of end-to-end paths between the
+// two zones. Clicking a cell filters the paths table to that zone pair.
+function overviewMatrix(l, i) {
+  const wrap = el("div", "xmatrix-block");
+  wrap.dataset.link = i;
+  const a = SITES[l.a.site], b = SITES[l.b.site];
+  const paths = RAW.paths.filter(p => (p.from_site === l.a.site && p.to_site === l.b.site) || (p.from_site === l.b.site && p.to_site === l.a.site));
+  const byCell = {};
+  paths.forEach(p => {
+    const from = p.from_site === l.a.site ? p.from_zone : p.to_zone; // direction A→B
+    const to = p.from_site === l.a.site ? p.to_zone : p.from_zone;
+    const k = `${from}→${to}`;
+    (byCell[k] ||= { n: 0, pair: pairKey(p) });
+    byCell[k].n++;
+  });
+  const anames = a.zones.map(z => z.name), bnames = b.zones.map(z => z.name);
+  const maxV = Math.max(1, ...Object.values(byCell).map(c => c.n));
+  const table = el("table", "matrix");
+  const thead = el("thead"), hr = el("tr");
+  hr.append(el("th", null, `${l.a.site} \\ ${l.b.site}`));
+  bnames.forEach(n => {
+    const th = el("th", "zone-h");
+    const sw = el("span", "mx-swatch"); sw.style.background = zoneColor[n] || "var(--muted)";
+    th.append(sw, document.createTextNode(n));
+    hr.append(th);
+  });
+  thead.append(hr); table.append(thead);
+  const tbody = el("tbody");
+  for (const from of anames) {
+    const tr = el("tr");
+    const rh = el("th", "row-h");
+    const sw = el("span", "mx-swatch"); sw.style.background = zoneColor[from] || "var(--muted)";
+    rh.append(sw, document.createTextNode(from));
+    tr.append(rh);
+    for (const to of bnames) {
+      const td = el("td", "mx");
+      td.dataset.f = from; td.dataset.t = to;
+      const c = byCell[`${from}→${to}`];
+      if (from === to) { td.classList.add("empty"); td.textContent = "–"; }
+      else if (c) {
+        const alpha = 0.10 + 0.55 * (c.n / maxV);
+        td.style.background = `color-mix(in srgb, var(--series-1) ${Math.round(alpha * 100)}%, transparent)`;
+        td.textContent = String(c.n);
+        td.dataset.pair = c.pair;
+        td.tabIndex = 0;
+        td.addEventListener("click", () => { xstate.pair = c.pair; renderPaths(); });
+      } else { td.classList.add("empty"); td.textContent = "·"; }
+      tr.append(td);
+    }
+    tbody.append(tr);
+  }
+  table.append(tbody);
+  const tw = el("div", "table-wrap");
+  tw.append(table);
+  wrap.append(tw);
+  return wrap;
+}
+
 function drawOverviewEdges() {
+  if (xstate.mapView !== "links") return;
   $$("#xnetwork .xlink").forEach(wrap => {
     const i = +wrap.dataset.link;
     const l = RAW.links[i];
     const svg = wrap.querySelector("svg.xedges");
     svg.replaceChildren();
     const wr = wrap.getBoundingClientRect();
+    if (!wr.width && !wr.height) return; // hidden: ResizeObserver redraws on show
     const boxOf = (site, zone) => {
       const col = [...wrap.querySelectorAll(".site-col")][site === l.a.site ? 0 : 1];
       const b = col.querySelector(`.zone[data-zone="${CSS.escape(zone)}"]`);
@@ -1165,14 +1249,23 @@ function drawOverviewEdges() {
     };
     RAW.paths.filter(p => (p.from_site === l.a.site && p.to_site === l.b.site) || (p.from_site === l.b.site && p.to_site === l.a.site))
       .forEach(p => {
-        const a = p.from_site === l.a.site ? boxOf(p.from_site, p.from_zone) : boxOf(p.from_site, p.from_zone);
-        const b = p.to_site === l.a.site ? boxOf(p.to_site, p.to_zone) : boxOf(p.to_site, p.to_zone);
+        const a = boxOf(p.from_site, p.from_zone);
+        const b = boxOf(p.to_site, p.to_zone);
         if (!a || !b) return;
-        svg.append(svgEl("line", {
+        const line = svgEl("line", {
           x1: a.x, y1: a.y, x2: b.x, y2: b.y,
           class: "edge",
           "stroke-width": 2,
-        }));
+        });
+        line.dataset.pair = pairKey(p);
+        line.addEventListener("click", () => { xstate.pair = pairKey(p); renderPaths(); });
+        const hit = svgEl("line", {
+          x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+          class: "edge-hit", "stroke-width": 12,
+        });
+        hit.dataset.pair = pairKey(p);
+        hit.addEventListener("click", () => { xstate.pair = pairKey(p); renderPaths(); });
+        svg.append(line, hit);
       });
   });
 }
@@ -1182,7 +1275,7 @@ function setupPathFilters() {
   $("#x-dir").addEventListener("change", e => { xstate.dir = e.target.value; renderPaths(); });
   $("#x-any").addEventListener("change", e => { xstate.any = e.target.checked; renderPaths(); });
   $("#x-reset").addEventListener("click", () => {
-    Object.assign(xstate, { search: "", dir: "", any: false });
+    Object.assign(xstate, { search: "", dir: "", any: false, pair: "" });
     $("#x-search").value = ""; $("#x-dir").value = ""; $("#x-any").checked = false;
     renderPaths();
   });
@@ -1214,6 +1307,7 @@ function renderPaths() {
     if (xstate.dir && `${p.from_site} → ${p.to_site}` !== xstate.dir) return false;
     if (xstate.any && !p.any) return false;
     if (xstate.search && !pathHay(p).includes(xstate.search)) return false;
+    if (xstate.pair && pairKey(p) !== xstate.pair && `${p.to_site}|${p.to_zone}|${p.from_site}|${p.from_zone}` !== xstate.pair) return false;
     return true;
   });
   $("#path-count").textContent = `${rows.length} of ${RAW.paths.length} paths`;
@@ -1272,7 +1366,7 @@ function setupTooltip() {
     tip.style.left = `${Math.max(8, left)}px`;
     tip.style.top = `${Math.max(8, top)}px`;
   };
-  const targetOf = e => e.target.closest?.("[data-addr],[data-svc],[data-zone-tip],[data-flow],[data-flag]");
+  const targetOf = e => e.target.closest?.("[data-addr],[data-svc],[data-zone-tip],[data-flow],[data-flag],[data-pair]");
   const show = (t, x, y) => {
     const content = buildTip(t);
     if (!content.length) return;
@@ -1338,6 +1432,16 @@ function buildTip(t) {
       out.push(el("div", "tt-title", `${from} → ${to}`));
       out.push(el("div", "tt-val", `${f.policies.length} policies`));
       out.push(el("div", "tt-note", `policy IDs: ${f.policies.join(", ")} · traffic: ${fmtBytes(f.bytes_num)}`));
+      return out;
+    }
+  }
+  if (t.dataset.pair) { // overview: end-to-end path between two sites' zones
+    const ps = RAW.paths.filter(p => pairKey(p) === t.dataset.pair);
+    if (ps.length) {
+      const p = ps[0];
+      out.push(el("div", "tt-title", `${p.from_site} · ${p.from_zone} → ${p.to_site} · ${p.to_zone}`));
+      out.push(el("div", "tt-val", `${ps.length} policy combination(s) · services: ${p.services.join(", ") || "–"} ${p.ports}`));
+      out.push(el("div", "tt-note", `out: #${p.out.id} ${p.out.name} · in: #${p.in.id} ${p.in.name}${p.logged ? "" : " · not fully logged"}`));
       return out;
     }
   }
