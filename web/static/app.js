@@ -1167,8 +1167,10 @@ function linkBlock(l, i) {
     el("div", l.selectors_match ? "ok" : "bad",
        l.selectors_match ? "selectors mirror each other" : "selectors differ!"),
   );
-  mid.append(svgEl("svg", { class: "xedges" }));
-  wrap.append(mkCol(l.a), mid, mkCol(l.b));
+  // the edge svg must be a direct child of the (position:relative) wrap so
+  // inset:0 spans the whole link block; nested in .tunnel-box it would span
+  // only the middle column and the wrap-relative line coords would overshoot
+  wrap.append(mkCol(l.a), mid, mkCol(l.b), svgEl("svg", { class: "xedges" }));
   return wrap;
 }
 
