@@ -978,20 +978,37 @@ function setupAuditFilters() {
 
 function auditRefLink(ref) {
   // policy:<id> / object:<name> / zone:<name> jump to the matching section
-  // with the search filter pre-applied; vpn:/setting: refs are plain text
+  // with the search filter pre-applied; vpn:/setting: refs are plain text.
+  // The label is enriched from the loaded site data (policy name, object
+  // type, zone kind) so the reference is readable without switching tabs.
   const span = el("span", "cell-list");
   const [kind, ...rest] = (ref || "").split(":");
   const val = rest.join(":");
   if (!kind || !val) return el("span", "muted", ref || "–");
   if (kind === "policy" || kind === "object" || kind === "zone") {
-    const b = el("button", "ghost ref-link", ref);
+    let label = ref;
+    if (DATA && kind === "policy") {
+      const p = DATA.policies.find(p => p.id === val);
+      if (p) label = p.name ? `${ref} · ${p.name}` : `${ref} · ${p.chain ? p.chain + " rule" : "(no name)"}`;
+    } else if (DATA && kind === "object") {
+      const o = DATA.addresses[val] || DATA.services[val];
+      if (o) label = `${ref} · ${o.type || o.kind}`;
+    } else if (DATA && kind === "zone") {
+      const z = DATA.zones.find(z => z.name === val);
+      if (z) label = `${ref} · ${KIND_LABEL[z.kind] || z.kind}`;
+    }
+    const b = el("button", "ghost ref-link", label);
     b.type = "button";
+    b.title = ref;
     b.addEventListener("click", () => {
       if (kind === "policy") {
         state.search = val.toLowerCase();
         $("#f-search").value = val;
         goSection("policies");
-        renderPolicies(val);
+        // goSection's hashchange re-renders policies without a highlight;
+        // re-apply the highlight after it ran (setTimeout, not rAF — rAF is
+        // paused in hidden tabs)
+        setTimeout(() => renderPolicies(val), 0);
       } else if (kind === "object") {
         $("#o-search").value = val;
         goSection("objects");
