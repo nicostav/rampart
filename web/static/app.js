@@ -119,7 +119,14 @@ async function loadInitial() {
 loadInitial().then(d => {
   if (!d) return;
   RAW = d.sites ? d : { sites: [d], links: [], paths: [], one_sided: [] };
-  AUDITS = RAW.audits || {};
+  // normalize the audits map: /api/review sends site -> findings[] (bare
+  // array), /api/firewalls/<id>/audit sends one object with .findings
+  AUDITS = {};
+  for (const [k, v] of Object.entries(RAW.audits || {})) {
+    AUDITS[k] = Array.isArray(v)
+      ? { findings: v, rules_version: RAW.rules_version, rules_warnings: RAW.rules_warnings }
+      : v;
+  }
   init();
 });
 
@@ -129,7 +136,7 @@ window.addEventListener("hashchange", () => {
   if (!h) return;
   const target = `#${h.mode}=${h.ids}`;
   if (target !== LOADED_TARGET) { location.reload(); return; }
-  if (h.mode === "fw") selectSection(h.section);
+  selectSection(h.section); // works in fw and review mode (section links only exist in site views)
 });
 
 function init() {
@@ -192,8 +199,12 @@ function init() {
     e.preventDefault();
     goSection(a.dataset.section);
   }));
-  selectView(views[0]);
+  // apply the section from the URL hash BEFORE selectView, because selectView
+  // syncs the hash using state.section — reading the hash after it would
+  // always see the default "map" and the deep link (#…/audit) would be lost
   const h0 = parseHash();
+  if (h0 && SECTIONS.includes(h0.section)) state.section = h0.section;
+  selectView(views[0]);
   if (h0 && h0.mode === "fw") selectSection(h0.section);
 }
 
@@ -254,13 +265,15 @@ function selectView(v) {
   }
   // server mode: keep the URL hash in sync when a site view is selected
   // programmatically (top-bar tab click, policy link from the overview) —
-  // otherwise later section-nav clicks would write a stale #review=… hash
-  // which the hashchange handler ignores (mode !== "fw")
+  // otherwise later section-nav clicks would write a stale hash. The hash
+  // keeps the ORIGINAL mode+ids from the URL (firewall hex ids in fw mode,
+  // not the site display name) so the URL stays reloadable: the API only
+  // accepts the hex id, a site name would 404 on reload.
   const h = parseHash();
   if (h && v !== "overview") {
-    const want = `#fw=${v}/${state.section}`;
+    const want = `#${h.mode}=${h.ids}/${state.section}`;
     if (location.hash !== want) {
-      LOADED_TARGET = `#fw=${v}`;
+      LOADED_TARGET = `#${h.mode}=${h.ids}`;
       location.hash = want;
     }
   }
@@ -1024,10 +1037,12 @@ function renderAudit() {
     const tr = el("tr");
     const sev = el("span", `flag sev-${f.severity}`, f.severity);
     sev.title = f.cis ? `${f.key} — ${f.cis}` : f.key;
-    tr.append(el("td", null, sev), el("td", null, f.category));
+    const sevTd = el("td"); sevTd.append(sev); // el() takes text, not elements
+    const refTd = el("td"); refTd.append(auditRefLink(f.ref));
+    tr.append(sevTd, el("td", null, f.category));
     const fTd = el("td");
     fTd.append(el("div", "pname", f.title || f.key), el("div", "psum", f.text));
-    tr.append(fTd, el("td", null, auditRefLink(f.ref)));
+    tr.append(fTd, refTd);
     tb.append(tr);
   }
   if (!rows.length) tb.append(el("tr", null, el("td", "muted", "No findings match the filters.")));
