@@ -196,6 +196,10 @@ tr.selected-row td { background: var(--brand-subtle); }
 .pname { font-weight: 600; }
 #policy-table td:nth-child(3) { min-width: 300px; } /* policy name + summary column */
 .psum { color: var(--text-light); font-size: 12px; margin-top: 2px; max-width: 420px; }
+/* audit table: clickable references jump to the policy/object/zone */
+#audit-table .ref-link { font-family: var(--font-mono); font-size: 12px; padding: 1px 6px; }
+#audit-table .ref-link:hover { text-decoration: underline; }
+#audit-table td:nth-child(3) { min-width: 320px; } /* finding title + detail */
 .pcomment { color: var(--muted); font-size: 11px; margin-top: 2px; }
 .cell-list { display: flex; flex-wrap: wrap; gap: 3px; }
 .zone-badge { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-family: var(--font-mono); font-size: 12px; }

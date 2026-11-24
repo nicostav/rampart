@@ -470,9 +470,9 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 	}
 	rs := s.rules.Get()
 	audits := map[string][]model.Finding{}
-	for i, id := range body.IDs {
+	for i := range siteData {
 		findings, _ := s.rules.RunSite(&siteData[i], sites[i].Ctx)
-		audits[id] = findings
+		audits[siteData[i].ID] = findings // keyed by site id, like RAW.sites in the UI
 	}
 	writeJSON(w, http.StatusOK, struct {
 		model.TopLevel

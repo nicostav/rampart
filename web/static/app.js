@@ -40,20 +40,22 @@ const FLAG_META = {
 };
 
 // ---------- state ----------
-let RAW = null;          // {generated, sites:[], links:[], paths:[], one_sided:[]}
+let RAW = null;          // {generated, sites:[], links:[], paths:[], one_sided:[], audits?}
 let SITES = {};          // id -> site data
+let AUDITS = {};         // site id -> {findings, rules_version, rules_warnings} (server mode only)
 let DATA = null;         // current site
 let VIEW = null;
 let zoneColor = {};
 const state = { search: "", from: "", to: "", flag: "", zoneAny: "", zoneSide: null, sort: "seq", dir: 1, mapRouter: false, mapNoDeny: false, mapView: "sankey", section: "map" };
 const xstate = { search: "", dir: "", any: false };
+const astate = { search: "", sev: "", cat: "" };
 
 // ---------- boot ----------
 // Data source: server mode via URL hash — #fw=<id>[/section] for one firewall,
-// #review=<id,id,...> for a cross-site review; sections: map|policies|objects|vpn.
+// #review=<id,id,...> for a cross-site review; sections: map|policies|objects|vpn|audit.
 // Falls back to static/data.json for the local CLI build (parse --build-only).
 let LOADED_TARGET = "";
-const SECTIONS = ["map", "policies", "objects", "vpn"];
+const SECTIONS = ["map", "policies", "objects", "vpn", "audit"];
 
 function parseHash() {
   const m = location.hash.match(/^#(fw|review)=([^/#]+)(?:\/(\w+))?/);
@@ -77,7 +79,15 @@ async function loadInitial() {
       LOADED_TARGET = `#fw=${h.ids}`;
       const r = await api(`/api/firewalls/${encodeURIComponent(h.ids)}/data`);
       if (!r.ok) throw new Error((await r.json()).error || r.status);
-      return await r.json();
+      const d = await r.json();
+      // audit findings for the single-firewall view (best effort: the data
+      // payload alone still renders fine if the audit call fails)
+      const ar = await api(`/api/firewalls/${encodeURIComponent(h.ids)}/audit`).catch(() => null);
+      if (ar && ar.ok) {
+        const a = await ar.json();
+        d.audits = { [d.sites[0].id]: a };
+      }
+      return d;
     }
     if (h && h.mode === "review") {
       LOADED_TARGET = `#review=${h.ids}`;
@@ -109,6 +119,7 @@ async function loadInitial() {
 loadInitial().then(d => {
   if (!d) return;
   RAW = d.sites ? d : { sites: [d], links: [], paths: [], one_sided: [] };
+  AUDITS = RAW.audits || {};
   init();
 });
 
@@ -136,6 +147,7 @@ function init() {
   setupPolicyFilters();
   setupObjectFilter();
   setupPathFilters();
+  setupAuditFilters();
   $("#map-router").addEventListener("change", e => { state.mapRouter = e.target.checked; renderMap(); });
   $("#map-nodeny").addEventListener("change", e => { state.mapNoDeny = e.target.checked; updateZoneSelection(); renderMap(); });
   for (const [id, mode] of [["#mv-sankey", "sankey"], ["#mv-boxes", "boxes"], ["#mv-matrix", "matrix"]]) {
@@ -185,7 +197,7 @@ function init() {
   if (h0 && h0.mode === "fw") selectSection(h0.section);
 }
 
-// show exactly one section of the current view (Network / Policies / Objects / VPN)
+// show exactly one section of the current view (Network / Policies / Objects / VPN / Audit)
 function selectSection(sec) {
   state.section = SECTIONS.includes(sec) ? sec : "map";
   const overview = VIEW === "overview";
@@ -197,6 +209,7 @@ function selectSection(sec) {
     else if (state.section === "policies") renderPolicies();
     else if (state.section === "objects") renderObjects($("#o-search").value.trim().toLowerCase());
     else if (state.section === "vpn") renderVpn();
+    else if (state.section === "audit") renderAudit();
     window.dispatchEvent(new Event("resize"));
   }
 }
@@ -934,6 +947,92 @@ function renderVpn() {
   if (!root.children.length) root.append(el("p", "muted", "No VPN configuration in the export."));
 }
 
+// ---------- audit ----------
+// Findings come from the server (GET /api/firewalls/<id>/audit, or the
+// "audits" map in the /api/review payload) — computed from the YAML rule
+// set. Static/CLI mode (data.json) has no audits. Findings are listed in
+// the table only, never marked in the graphics.
+function setupAuditFilters() {
+  $("#a-search").addEventListener("input", e => { astate.search = e.target.value.trim().toLowerCase(); renderAudit(); });
+  $("#a-sev").addEventListener("change", e => { astate.sev = e.target.value; renderAudit(); });
+  $("#a-cat").addEventListener("change", e => { astate.cat = e.target.value; renderAudit(); });
+  $("#a-reset").addEventListener("click", () => {
+    Object.assign(astate, { search: "", sev: "", cat: "" });
+    $("#a-search").value = ""; $("#a-sev").value = ""; $("#a-cat").value = "";
+    renderAudit();
+  });
+}
+
+function auditRefLink(ref) {
+  // policy:<id> / object:<name> / zone:<name> jump to the matching section
+  // with the search filter pre-applied; vpn:/setting: refs are plain text
+  const span = el("span", "cell-list");
+  const [kind, ...rest] = (ref || "").split(":");
+  const val = rest.join(":");
+  if (!kind || !val) return el("span", "muted", ref || "–");
+  if (kind === "policy" || kind === "object" || kind === "zone") {
+    const b = el("button", "ghost ref-link", ref);
+    b.type = "button";
+    b.addEventListener("click", () => {
+      if (kind === "policy") {
+        state.search = val.toLowerCase();
+        $("#f-search").value = val;
+        goSection("policies");
+        renderPolicies(val);
+      } else if (kind === "object") {
+        $("#o-search").value = val;
+        goSection("objects");
+        renderObjects(val.toLowerCase());
+      } else {
+        state.zoneAny = val; state.zoneSide = null;
+        updateZoneSelection(); goSection("map");
+      }
+    });
+    span.append(b);
+    return span;
+  }
+  span.append(el("span", "mono", ref));
+  return span;
+}
+
+function renderAudit() {
+  if (!DATA) return;
+  const tb = $("#audit-table tbody");
+  tb.replaceChildren();
+  const res = AUDITS[DATA.id];
+  const note = $("#audit-rules-note");
+  if (!res) {
+    $("#audit-count").textContent = "";
+    note.textContent = "No audit data in static mode — use the server (or `fwreview audit` on the CLI).";
+    return;
+  }
+  const findings = res.findings || [];
+  const warns = res.rules_warnings || [];
+  note.textContent = `rules version ${res.rules_version || "?"}` +
+    (warns.length ? ` · warnings: ${warns.join("; ")}` : "");
+  const rows = findings.filter(f => {
+    if (astate.sev && f.severity !== astate.sev) return false;
+    if (astate.cat && f.category !== astate.cat) return false;
+    if (astate.search) {
+      const hay = `${f.key} ${f.title} ${f.text} ${f.ref} ${f.cis || ""} ${f.category}`.toLowerCase();
+      if (!hay.includes(astate.search)) return false;
+    }
+    return true;
+  });
+  $("#audit-count").textContent = `${rows.length} of ${findings.length} findings`;
+  for (const f of rows) {
+    const tr = el("tr");
+    const sev = el("span", `flag sev-${f.severity}`, f.severity);
+    sev.title = f.cis ? `${f.key} — ${f.cis}` : f.key;
+    tr.append(el("td", null, sev), el("td", null, f.category));
+    const fTd = el("td");
+    fTd.append(el("div", "pname", f.title || f.key), el("div", "psum", f.text));
+    tr.append(fTd, el("td", null, auditRefLink(f.ref)));
+    tb.append(tr);
+  }
+  if (!rows.length) tb.append(el("tr", null, el("td", "muted", "No findings match the filters.")));
+}
+
 // ---------- overview ----------
 function pairKey(p) { return `${p.from_site}|${p.from_zone}|${p.to_site}|${p.to_zone}`; }
 
@@ -956,6 +1055,12 @@ function renderOverview() {
   tile("…of which with any service", anyPairs, "both firewalls allow ALL for these zone pairs", anyPairs > 0);
   tile("Paths not fully logged", unlogged, "log ≠ all on at least one side", unlogged > 0);
   tile("Tunnel policies without counterpart", RAW.one_sided.length, "allowed on one side only", RAW.one_sided.length > 0);
+  // audit summary across sites (per-site detail: site tab → Audit section)
+  const acounts = { critical: 0, serious: 0, warning: 0, info: 0 };
+  RAW.sites.forEach(s => (AUDITS[s.id]?.findings || []).forEach(f => { if (f.severity in acounts) acounts[f.severity]++; }));
+  const atotal = Object.values(acounts).reduce((a, b) => a + b, 0);
+  const asub = ["critical", "serious", "warning", "info"].filter(k => acounts[k]).map(k => `${acounts[k]} ${k}`).join(", ");
+  tile("Audit findings", atotal, asub || "none — see the Audit section per site", acounts.critical > 0);
 
   const root = $("#xnetwork");
   root.replaceChildren();

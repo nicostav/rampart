@@ -38,6 +38,7 @@
           <a href="#policies" data-section="policies">Policies</a>
           <a href="#objects" data-section="objects">Objects</a>
           <a href="#vpn" data-section="vpn">VPN</a>
+          <a href="#audit" data-section="audit">Audit</a>
         </nav>
       </aside>
 
@@ -165,6 +166,42 @@
             <span class="muted">Values as exported with <code>show</code> – settings at their default value are not listed.</span>
           </div>
           <div id="vpn-content" class="vpn-grid"></div>
+        </section>
+
+        <section id="audit" class="card site-view">
+          <div class="section-head">
+            <h2>Config audit</h2>
+            <span id="audit-count" class="muted"></span>
+          </div>
+          <div class="filters">
+            <input id="a-search" type="search" placeholder="Search findings…" aria-label="Search findings">
+            <label>Severity <select id="a-sev">
+              <option value="">any</option>
+              <option value="critical">critical</option>
+              <option value="serious">serious</option>
+              <option value="warning">warning</option>
+              <option value="info">info</option>
+            </select></label>
+            <label>Category <select id="a-cat">
+              <option value="">any</option>
+              <option value="policy">policy</option>
+              <option value="object">object</option>
+              <option value="zone">zone</option>
+              <option value="vpn">vpn</option>
+              <option value="settings">settings</option>
+              <option value="hygiene">hygiene</option>
+            </select></label>
+            <button id="a-reset" type="button">Reset</button>
+          </div>
+          <p id="audit-rules-note" class="muted note"></p>
+          <div class="table-wrap">
+            <table id="audit-table">
+              <thead><tr>
+                <th>Severity</th><th>Category</th><th>Finding</th><th>Reference</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
         </section>
       </main>
       </div>

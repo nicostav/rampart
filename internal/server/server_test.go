@@ -310,8 +310,8 @@ func TestAuditEndpoint(t *testing.T) {
 		Audits map[string][]any `json:"audits"`
 	}
 	json.Unmarshal(raw, &rev)
-	if len(rev.Audits[fw.ID]) == 0 {
-		t.Fatalf("review audits missing for %s", fw.ID)
+	if len(rev.Audits["HQ"]) == 0 {
+		t.Fatalf("review audits missing for site HQ (keys: %v)", rev.Audits)
 	}
 	// unknown firewall -> 404
 	if code, _, _ := c.do("GET", "/api/firewalls/0000000000000000/audit", nil, ""); code != 404 {
