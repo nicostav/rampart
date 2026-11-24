@@ -451,6 +451,9 @@ function drawEdges() {
   }
   svg.append(defs);
   const nr = net.getBoundingClientRect();
+  // map hidden (other section active): rects are all zero — skip, the
+  // ResizeObserver redraws when the map becomes visible again
+  if (!nr.width && !nr.height) return;
   const boxOf = name => {
     const b = $(`#network .zone[data-zone="${CSS.escape(name)}"]`);
     if (!b) return null;
@@ -466,7 +469,8 @@ function drawEdges() {
     const ux = dx / len, uy = dy / len;
     const tx = Math.abs(ux) > 1e-6 ? (box.r.width / 2) / Math.abs(ux) : Infinity;
     const ty = Math.abs(uy) > 1e-6 ? (box.r.height / 2) / Math.abs(uy) : Infinity;
-    const t = Math.max(0, Math.min(tx, ty) - 3);   // 3px overlap under the box
+    let t = Math.max(0, Math.min(tx, ty) - 3);       // 3px overlap under the box
+    if (!isFinite(t)) t = 0;                         // coincident centers (hidden box): no NaN
     return { x: box.x + ux * t, y: box.y + uy * t };
   };
   const usedZones = new Set();

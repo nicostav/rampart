@@ -25,15 +25,15 @@ func TestBsSniff(t *testing.T) {
 	if !op.Sniff(opXML) || op.Sniff(pfXML) {
 		t.Error("opnsense sniff wrong")
 	}
-	fgtText, _ := os.ReadFile("../../samples/fgt_hq.txt")
+	fgtText, _ := os.ReadFile("../../testdata/samples/fgt_hq.txt")
 	if pf.Sniff(string(fgtText)) || op.Sniff(string(fgtText)) {
 		t.Error("bsd sniffs must not match a FortiGate export")
 	}
 	// Detect picks the right vendor per sample file
-	if d := Detect([]string{"../../samples/pf_hq.xml"}); d != pfsenseVendor {
+	if d := Detect([]string{"../../testdata/samples/pf_hq.xml"}); d != pfsenseVendor {
 		t.Errorf("Detect(pf_hq.xml) = %q, want pfsense", d)
 	}
-	if d := Detect([]string{"../../samples/opnsense_branch.xml"}); d != opnsenseVendor {
+	if d := Detect([]string{"../../testdata/samples/opnsense_branch.xml"}); d != opnsenseVendor {
 		t.Errorf("Detect(opnsense_branch.xml) = %q, want opnsense", d)
 	}
 }
@@ -81,7 +81,7 @@ func buildSample(t *testing.T, flavor, file string) (*fwanalysis.SiteCtx, *model
 }
 
 func TestBsBuildPfSense(t *testing.T) {
-	sc, data := buildSample(t, pfsenseVendor, "../../samples/pf_hq.xml")
+	sc, data := buildSample(t, pfsenseVendor, "../../testdata/samples/pf_hq.xml")
 	ctx := sc.Ctx
 	if data.Meta.Vendor != "pfsense" {
 		t.Errorf("vendor = %q", data.Meta.Vendor)
@@ -156,7 +156,7 @@ func TestBsBuildPfSense(t *testing.T) {
 }
 
 func TestBsBuildOpnsense(t *testing.T) {
-	_, data := buildSample(t, opnsenseVendor, "../../samples/opnsense_branch.xml")
+	_, data := buildSample(t, opnsenseVendor, "../../testdata/samples/opnsense_branch.xml")
 	if len(data.VPN.Wireguard) != 1 || data.VPN.Wireguard[0].Name != "wg0" {
 		t.Fatalf("wireguard = %+v", data.VPN.Wireguard)
 	}
@@ -179,8 +179,8 @@ func TestBsBuildOpnsense(t *testing.T) {
 }
 
 func TestBsLinkSitesS2S(t *testing.T) {
-	hq, _ := buildSample(t, pfsenseVendor, "../../samples/pf_hq.xml")
-	br, _ := buildSample(t, opnsenseVendor, "../../samples/opnsense_branch.xml")
+	hq, _ := buildSample(t, pfsenseVendor, "../../testdata/samples/pf_hq.xml")
+	br, _ := buildSample(t, opnsenseVendor, "../../testdata/samples/opnsense_branch.xml")
 	hq.ID, br.ID = "HQ", "BR"
 	links, paths, oneSided, err := fwanalysis.LinkSites([]fwanalysis.SiteCtx{*hq, *br})
 	if err != nil {
@@ -209,7 +209,7 @@ func TestBsCountersByTracker(t *testing.T) {
 		t.Fatal(err)
 	}
 	v, _ := Get(pfsenseVendor)
-	data, _, err := v.Build([]string{"../../samples/pf_hq.xml"}, counters)
+	data, _, err := v.Build([]string{"../../testdata/samples/pf_hq.xml"}, counters)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +229,7 @@ func TestBsCountersByTracker(t *testing.T) {
 	rows[1]["tracker"] = "8888888888"
 	raw, _ = json.Marshal(rows)
 	os.WriteFile(counters, raw, 0o644)
-	data2, _, err := v.Build([]string{"../../samples/pf_hq.xml"}, counters)
+	data2, _, err := v.Build([]string{"../../testdata/samples/pf_hq.xml"}, counters)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,15 +238,15 @@ func TestBsCountersByTracker(t *testing.T) {
 	}
 }
 
-// TestBsUserSamplesS2S parses the generated sample pair in samples/
-// (classic pfSense shape + OPNsense MVC shape, connected by S2S IPsec) and
-// asserts the cross-site link is found. The files are used read-only — they
-// are generated and may change, so they are not frozen as a golden fixture.
+// TestBsUserSamplesS2S parses the generated sample pair (classic pfSense
+// shape + OPNsense MVC shape, connected by S2S IPsec) and asserts the
+// cross-site link is found. Frozen copies live in testdata/samples (the
+// originals in samples/ are generated and may be regenerated).
 func TestBsUserSamplesS2S(t *testing.T) {
-	bernFile := "../../samples/config-fw-bern-01-pfsense.xml"
-	zrhFile := "../../samples/config-fw-zrh-01-opnsense.xml"
+	bernFile := "../../testdata/samples/config-fw-bern-01-pfsense.xml"
+	zrhFile := "../../testdata/samples/config-fw-zrh-01-opnsense.xml"
 	if _, err := os.Stat(bernFile); err != nil {
-		t.Skip("generated user samples not present")
+		t.Skip("generated sample pair not present")
 	}
 	if d := Detect([]string{bernFile}); d != pfsenseVendor {
 		t.Errorf("Detect(bern) = %q", d)
@@ -302,7 +302,7 @@ func TestBsUserSamplesS2S(t *testing.T) {
 }
 
 func TestBsServiceAtoms(t *testing.T) {
-	sc, _ := buildSample(t, pfsenseVendor, "../../samples/pf_hq.xml")
+	sc, _ := buildSample(t, pfsenseVendor, "../../testdata/samples/pf_hq.xml")
 	obj := sc.Ctx.Obj.(*bsObjects)
 	// literal range + tcp/udp split
 	a := bsPortAtoms([]string{"tcp"}, bsPortFields("80,443,1024:65535"))
