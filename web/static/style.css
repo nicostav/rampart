@@ -242,8 +242,8 @@ tr.selected-row td { background: var(--brand-subtle); }
 }
 #tooltip .tt-title { font-weight: 600; font-size: 13px; }
 #tooltip .tt-sub { color: var(--text-light); margin-bottom: 4px; }
-#tooltip .tt-val { font-weight: 600; font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: 12px; }
-#tooltip .tt-note { color: var(--text-light); margin-top: 4px; }
+#tooltip .tt-val { font-weight: 600; font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
+#tooltip .tt-note { color: var(--text-light); margin-top: 4px; overflow-wrap: anywhere; }
 #tooltip ul { margin: 2px 0 0; padding-left: 16px; }
 
 @media (forced-colors: active) {

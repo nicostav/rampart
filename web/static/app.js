@@ -1392,6 +1392,21 @@ function setupTooltip() {
   window.addEventListener("scroll", hide, { passive: true });
 }
 
+// cap a comma list so tooltips stay compact ("a, b, c, +3 more")
+function capList(items, max) {
+  return items.length <= max ? items.join(", ") : `${items.slice(0, max).join(", ")}, +${items.length - max} more`;
+}
+// short label for an address object in a flow tooltip: resolve a single concrete
+// value when it fits ("LAN-NET (10.0.0.0/8)"), keep groups/builtins as their name
+function addrLabel(name) {
+  const a = DATA && DATA.addresses[name];
+  if (!a) return name;
+  if (a.type === "any") return "any";
+  const v = (a.values || [])[0];
+  if (a.values && a.values.length === 1 && v && v !== name && v.length <= 24) return `${name} (${v})`;
+  return name;
+}
+
 function buildTip(t) {
   const out = [];
   if (t.dataset.addr && DATA) {
@@ -1433,6 +1448,26 @@ function buildTip(t) {
     if (f) {
       out.push(el("div", "tt-title", `${from} → ${to}`));
       out.push(el("div", "tt-val", `${f.policies.length} policies`));
+      const pols = f.policies.map(id => DATA.policies.find(p => p.id === id)).filter(Boolean);
+      const accepts = pols.filter(p => p.action === "accept");
+      // "which services are allowed" = union over the accept policies; an empty
+      // service list or an ALL/any entry means everything is allowed
+      if (!accepts.length) {
+        out.push(el("div", "tt-note", "deny only"));
+      } else {
+        const services = [...new Set(accepts.flatMap(p => p.service || []))];
+        if (f.all_service || accepts.some(p => !(p.service && p.service.length)) || services.some(s => /^(all|any)$/i.test(s)))
+          out.push(el("div", "tt-val", "services: any"));
+        else if (services.length)
+          out.push(el("div", "tt-val", `services: ${capList(services, 6)}`));
+        else
+          out.push(el("div", "tt-val", "services: –"));
+      }
+      // source / destination address span of the flow (all its policies)
+      const srcs = [...new Set(pols.flatMap(p => p.srcaddr || []))];
+      const dsts = [...new Set(pols.flatMap(p => p.dstaddr || []))];
+      if (srcs.length) out.push(el("div", "tt-note", `src: ${capList(srcs.map(addrLabel), 5)}`));
+      if (dsts.length) out.push(el("div", "tt-note", `dst: ${capList(dsts.map(addrLabel), 5)}`));
       out.push(el("div", "tt-note", `policy IDs: ${f.policies.join(", ")} · traffic: ${fmtBytes(f.bytes_num)}`));
       return out;
     }
