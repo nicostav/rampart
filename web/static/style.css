@@ -138,11 +138,14 @@ main { padding: var(--space-4); padding-bottom: var(--space-6); display: grid; g
 #edges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 0; }
 /* wrap when there are many zones so the rows never run outside the card;
    min-width:0 lets the grid track shrink below the content's min-content size */
-.zone-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 60px 20px; align-items: flex-start; position: relative; z-index: 1; min-width: 0; }
+/* the row is pure layout: it sits above the edges svg (z-index 1) but must not eat
+   pointer events, or edge segments crossing the row band would not be hoverable —
+   only the zone boxes themselves re-enable hit-testing */
+.zone-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 60px 20px; align-items: flex-start; position: relative; z-index: 1; min-width: 0; pointer-events: none; }
 .zone {
   flex: 1 1 180px; max-width: 380px; min-width: 0; background: var(--surface-1);
   border: var(--border-w) solid var(--border-strong); border-radius: 0; /* square corners on purpose */
-  overflow: hidden; cursor: pointer;
+  overflow: hidden; cursor: pointer; pointer-events: auto;
 }
 .zone:hover { background: var(--surface-2); }
 .zone.dim { opacity: 0.35; }
