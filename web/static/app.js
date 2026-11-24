@@ -156,7 +156,7 @@ function init() {
   setupPathFilters();
   setupAuditFilters();
   $("#map-router").addEventListener("change", e => { state.mapRouter = e.target.checked; renderMap(); });
-  $("#map-nodeny").addEventListener("change", e => { state.mapNoDeny = e.target.checked; updateZoneSelection(); renderMap(); });
+  $("#map-nodeny").addEventListener("change", e => setNoDeny(e.target.checked));
   for (const [id, mode] of [["#mv-sankey", "sankey"], ["#mv-boxes", "boxes"], ["#mv-matrix", "matrix"]]) {
     $(id).addEventListener("click", () => {
       state.mapView = mode;
@@ -428,6 +428,18 @@ function clearZoneFilter() {
   if (!state.zoneAny) return;
   state.zoneAny = "";
   state.zoneSide = null;
+  updateZoneSelection();
+  renderMap();
+  renderPolicies();
+}
+
+// one "hide deny" state drives both the graphics and the policies table;
+// both checkboxes (#map-nodeny in the network tab, #f-nodeny in the policy
+// filter bar) stay in sync and Reset clears it
+function setNoDeny(on) {
+  state.mapNoDeny = on;
+  $("#map-nodeny").checked = on;
+  const fn = $("#f-nodeny"); if (fn) fn.checked = on;
   updateZoneSelection();
   renderMap();
   renderPolicies();
@@ -770,10 +782,11 @@ function setupPolicyFilters() {
   $("#f-from").addEventListener("change", e => { state.from = e.target.value; renderPolicies(); });
   $("#f-to").addEventListener("change", e => { state.to = e.target.value; renderPolicies(); });
   $("#f-flag").addEventListener("change", e => { state.flag = e.target.value; renderPolicies(); });
+  $("#f-nodeny").addEventListener("change", e => setNoDeny(e.target.checked));
   $("#f-reset").addEventListener("click", () => {
     Object.assign(state, { search: "", from: "", to: "", flag: "", zoneAny: "", zoneSide: null });
     $("#f-search").value = ""; $("#f-from").value = ""; $("#f-to").value = ""; $("#f-flag").value = "";
-    updateZoneSelection(); renderMap(); renderPolicies();
+    setNoDeny(false);
   });
   $$("#policy-table th[data-sort]").forEach(th => th.addEventListener("click", () => {
     const k = th.dataset.sort;
@@ -805,6 +818,8 @@ function buildHaystack(p) {
 }
 
 function policyVisible(p, hay) {
+  // "hide deny flows" also filters the policies table: deny rules are hidden
+  if (state.mapNoDeny && p.action === "deny") return false;
   if (state.zoneAny) {
     if (state.zoneSide === "L" && !p.srcintf.includes(state.zoneAny)) return false;
     else if (state.zoneSide === "R" && !p.dstintf.includes(state.zoneAny)) return false;
@@ -834,7 +849,9 @@ function renderPolicies(highlightId) {
       if (vb === undefined || vb === null) return -1;
       return (typeof va === "number" ? va - vb : String(va).localeCompare(String(vb))) * d;
     });
-  $("#policy-count").textContent = `${rows.length} of ${DATA.policies.length} policies`;
+  const fn = $("#f-nodeny"); if (fn) fn.checked = state.mapNoDeny;
+  const denyHidden = state.mapNoDeny ? DATA.policies.filter(p => p.action === "deny").length : 0;
+  $("#policy-count").textContent = `${rows.length} of ${DATA.policies.length} policies` + (denyHidden ? ` · ${denyHidden} deny rules hidden` : "");
   $$("#policy-table th[data-sort]").forEach(th => {
     th.classList.toggle("sorted-asc", th.dataset.sort === state.sort && state.dir === 1);
     th.classList.toggle("sorted-desc", th.dataset.sort === state.sort && state.dir === -1);
