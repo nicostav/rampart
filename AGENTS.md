@@ -4,6 +4,11 @@ Multi-user web app (Go rewrite on `feature/go-upload-server`) that parses firewa
 config exports (multi-vendor), derives zones/flows, and serves a review UI.
 **Status: the Go rewrite is complete** (plan phases 0–6 done: model/fwanalysis →
 vendor parsers → server → UI → Python removal → Docker; the Python app is deleted).
+**Done:** general config audit on `feature/config-audit` (8 commits, unmerged, unpushed):
+YAML-configurable rule set (embedded defaults + hot-reloaded `/data/rules.yaml`),
+policy/object/zone/VPN + CIS-style settings checks, severities
+critical|high|medium|low|info, served via `/api/firewalls/<id>/audit` + `audits` in
+`/api/review`, CLI `fwreview audit`, UI Audit section (see `internal/audit` below).
 Next work = improvements on top of this. **Branching rule: never commit directly to
 `main`** — each improvement lands on its own new feature branch off the current tip
 (the Go rewrite itself landed via `feature/go-upload-server`, since merged into `main`).

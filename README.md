@@ -54,6 +54,8 @@ go run ./cmd/fwreview audit -c samples/fgt_hq.txt --json --fail-on serious      
 
 ## Config audit
 
+(status: implemented on the `feature/config-audit` branch, not yet merged to `main`)
+
 Every parsed firewall can be audited against a configurable rule set
 (policy hygiene, unused objects, zones, VPN crypto, and CIS-style device
 settings like management services / admin trusthost). The rules are **data**:
