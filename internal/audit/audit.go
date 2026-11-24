@@ -90,7 +90,9 @@ func Run(site *model.Site, ctx *fwanalysis.Ctx, rs *Rules) []model.Finding {
 		}
 		for _, f := range r.def.Run(site, ctx, r.params) {
 			f.Key = r.Key
-			f.Severity = r.Severity
+			if f.Severity == "" {
+				f.Severity = r.Severity // checks may override (e.g. per-service)
+			}
 			f.Category = r.Category
 			if f.Title == "" {
 				f.Title = r.Title

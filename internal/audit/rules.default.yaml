@@ -138,3 +138,90 @@ rules:
     title: "WireGuard peer without preshared key"
     params:
       require_psk: true
+
+  # ---- settings: MikroTik (raw config, CIS RouterOS style) ----
+  - key: mt-service-enabled
+    check: mt_service_enabled
+    vendor: mikrotik
+    category: settings
+    severity: serious
+    title: "Management service enabled"
+    cis: "CIS MikroTik RouterOS Benchmark — disable unused/plaintext services"
+    params:
+      allowed: [ssh, winbox, www-ssl, api-ssl]
+      critical: [telnet, ftp, www, api]
+  - key: mt-service-open
+    check: mt_service_open
+    vendor: mikrotik
+    category: settings
+    severity: critical
+    title: "Management service reachable from any address"
+    cis: "CIS MikroTik RouterOS Benchmark — restrict service access by address"
+  - key: mt-default-admin
+    check: mt_default_admin
+    vendor: mikrotik
+    category: settings
+    severity: serious
+    title: "Default 'admin' account enabled"
+    cis: "CIS MikroTik RouterOS Benchmark — rename/remove default admin"
+  - key: mt-user-group
+    check: mt_user_group
+    vendor: mikrotik
+    category: settings
+    severity: info
+    title: "User not in the required group"
+    params:
+      require_group: full
+  - key: mt-snmp
+    check: mt_snmp
+    vendor: mikrotik
+    category: settings
+    severity: warning
+    title: "SNMP enabled"
+    cis: "CIS MikroTik RouterOS Benchmark — SNMP community & access"
+    params:
+      public_community: public
+  - key: mt-dns-open-resolver
+    check: mt_dns_open_resolver
+    vendor: mikrotik
+    category: settings
+    severity: warning
+    title: "DNS open resolver (allow-remote-requests)"
+  - key: mt-bandwidth-server
+    check: mt_bandwidth_server
+    vendor: mikrotik
+    category: settings
+    severity: info
+    title: "Bandwidth test server enabled"
+  - key: mt-mac-server
+    check: mt_mac_server
+    vendor: mikrotik
+    category: settings
+    severity: info
+    title: "MAC server enabled"
+    cis: "CIS MikroTik RouterOS Benchmark — disable MAC Winbox/telnet"
+
+  # ---- settings: FortiGate (raw config, CIS FortiGate style) ----
+  - key: fg-admin-default
+    check: fg_admin_default
+    vendor: fortigate
+    category: settings
+    severity: serious
+    title: "Default 'admin' account exists"
+    cis: "CIS FortiGate Benchmark — remove/rename default admin"
+  - key: fg-admin-trusthost
+    check: fg_admin_trusthost
+    vendor: fortigate
+    category: settings
+    severity: critical
+    title: "Admin account without trusthost restriction"
+    cis: "CIS FortiGate Benchmark — restrict admin logins by trusthost"
+  - key: fg-intf-mgmt-access
+    check: fg_intf_mgmt_access
+    vendor: fortigate
+    category: settings
+    severity: serious
+    title: "Plaintext management access on an interface"
+    cis: "CIS FortiGate Benchmark — allowaccess: no http/telnet"
+    params:
+      deny: [http, telnet, ftp]

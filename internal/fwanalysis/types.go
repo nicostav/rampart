@@ -67,13 +67,16 @@ type Tunnel struct {
 
 // Ctx is the per-site internal context returned by a vendor's Build.
 // Tunnels is a slice (not a map) to preserve the Python dict insertion order
-// in link output.
+// in link output. Raw is the vendor's parsed config tree (opaque; use the
+// vendors.MtLookup / vendors.FgLookup helpers) — it exists so audit checks
+// can inspect settings that are not part of the normalized model.
 type Ctx struct {
 	Obj      Objects
 	Zones    map[string]*ZoneCtx
 	Tunnels  []Tunnel
 	Data     *model.Site
 	Policies []model.Policy // non-implicit policies
+	Raw      any            // *mtNode or *fgTree, see vendors lookup helpers
 }
 
 // TunnelByName returns the tunnel with the given name, or nil.

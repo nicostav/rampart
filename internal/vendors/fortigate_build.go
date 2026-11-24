@@ -615,7 +615,7 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			ctxPolicies = append(ctxPolicies, p)
 		}
 	}
-	ctx := &fwanalysis.Ctx{Obj: obj, Zones: zoneCtx, Tunnels: tunnels, Data: data, Policies: ctxPolicies}
+	ctx := &fwanalysis.Ctx{Obj: obj, Zones: zoneCtx, Tunnels: tunnels, Data: data, Policies: ctxPolicies, Raw: tree}
 	return data, ctx, nil
 }
 
