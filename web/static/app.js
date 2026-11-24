@@ -444,6 +444,25 @@ function hasDeny(f) {
     return p && p.action === "deny";
   });
 }
+// deny-ONLY = no accept policy at all (a mixed accept+deny pair still allows traffic)
+function denyOnly(f) {
+  return !f.policies.some(id => {
+    const p = DATA.policies.find(p => p.id === id);
+    return p && p.action === "accept";
+  });
+}
+// per-flow display values; with "hide deny flows" on, only the accept policies
+// count (matrix cell then shows the accept-only value, e.g. 1 instead of 2)
+function flowAccepts(f) {
+  return f.policies.map(id => DATA.policies.find(p => p.id === id)).filter(p => p && p.action === "accept");
+}
+function flowBytes(f) {
+  if (!state.mapNoDeny) return f.bytes_num || 0;
+  return flowAccepts(f).reduce((s, p) => s + (Number(p.bytes_num) || 0), 0);
+}
+function flowCount(f) {
+  return state.mapNoDeny ? flowAccepts(f).length : f.policies.length;
+}
 // flows shown in the graphics right now (router-flow + deny-flow checkboxes, zone filter)
 function visibleFlows() {
   return DATA ? DATA.flows.filter(f => (state.mapRouter || f.forward || !f.router) && (!state.mapNoDeny || !hasDeny(f)) && flowVisible(f)) : [];
@@ -663,12 +682,17 @@ function renderMatrix() {
   const root = $("#matrix");
   if (!root || !DATA) return;
   root.replaceChildren();
-  const flows = visibleFlows();
+  // matrix-only deviation: with "hide deny flows" on, a mixed accept+deny flow
+  // keeps its cell and degrades to "total→accept" (e.g. 2→1); only deny-only
+  // flows drop out. The sankey and zone map keep using visibleFlows() unchanged.
+  const flows = state.mapNoDeny
+    ? DATA.flows.filter(f => (state.mapRouter || f.forward || !f.router) && !denyOnly(f) && flowVisible(f))
+    : visibleFlows();
   const kindRank = { sslvpn: 0, wan: 1, wireguard: 2, ipsec: 2, internal: 3 };
   const zones = [...DATA.zones].sort((a, b) => (kindRank[a.kind] ?? 3) - (kindRank[b.kind] ?? 3) || a.name.localeCompare(b.name));
   const names = zones.map(z => z.name);
-  const hasBytes = flows.some(f => f.bytes_num > 0);
-  const val = f => (hasBytes ? (f.bytes_num || 0) : 0) || f.policies.length || 1;
+  const hasBytes = flows.some(f => flowBytes(f) > 0);
+  const val = f => (hasBytes ? flowBytes(f) : 0) || flowCount(f) || 1;
   const byKey = {};
   flows.forEach(f => { byKey[f.from + "→" + f.to] = f; });
   const maxV = Math.max(1, ...flows.map(val));
@@ -712,7 +736,9 @@ function renderMatrix() {
           const v = val(f);
           const alpha = 0.10 + 0.55 * (v / maxV);
           td.style.background = `color-mix(in srgb, var(--series-1) ${Math.round(alpha * 100)}%, transparent)`;
-          td.textContent = hasBytes ? fmtBytes(v) : String(f.policies.length);
+          // with the toggle on, the cell shows the real accept-only value
+          // (accept bytes / accept policy count) instead of the total
+          td.textContent = hasBytes ? fmtBytes(v) : String(flowCount(f));
           td.dataset.flow = `${from}→${to}`;
           td.tabIndex = 0;
         } else {
