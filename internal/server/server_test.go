@@ -258,45 +258,49 @@ func TestActiveFile(t *testing.T) {
 		return f.ActiveFile
 	}
 
-	// default: no active file — all uploads merged (7 HQ + 5 BR policies)
-	if n, _ := dataPolicies(); n != 12 {
-		t.Fatalf("merged policies = %d, want 12", n)
-	}
-	if a := getActive(); a != "" {
-		t.Fatalf("active_file = %q, want empty (merge mode)", a)
-	}
-	// select one file: only it is parsed
-	code, raw, _ := c.do("PATCH", "/api/firewalls/"+fw.ID, map[string]string{"active_file": "mt_branch.rsc"}, "")
-	if code != 200 {
-		t.Fatalf("PATCH active_file = %d %s", code, raw)
-	}
+	// the latest upload is automatically the active config (branch: 5 policies)
 	if a := getActive(); a != "mt_branch.rsc" {
-		t.Fatalf("active_file = %q, want mt_branch.rsc", a)
+		t.Fatalf("active_file after uploads = %q, want mt_branch.rsc", a)
 	}
 	if n, id := dataPolicies(); n != 5 || id != "HQ" { // site id = firewall name; only the file changed
 		t.Fatalf("active data = %d policies site %q, want 5 / HQ", n, id)
+	}
+	// switch to the other file: only it is parsed
+	code, raw, _ := c.do("PATCH", "/api/firewalls/"+fw.ID, map[string]string{"active_file": "mt_hq.rsc"}, "")
+	if code != 200 {
+		t.Fatalf("PATCH active_file = %d %s", code, raw)
+	}
+	if n, _ := dataPolicies(); n != 7 {
+		t.Fatalf("after switch, policies = %d, want 7", n)
 	}
 	// unknown file is rejected
 	if code, _, _ := c.do("PATCH", "/api/firewalls/"+fw.ID, map[string]string{"active_file": "nope.rsc"}, ""); code != http.StatusBadRequest {
 		t.Fatalf("PATCH unknown file = %d, want 400", code)
 	}
-	// empty string switches back to merge-all
-	if code, _, _ := c.do("PATCH", "/api/firewalls/"+fw.ID, map[string]string{"active_file": ""}, ""); code != 200 {
-		t.Fatalf("PATCH clear = %d", code)
+	// "no active file" is no longer possible while files exist
+	if code, _, _ := c.do("PATCH", "/api/firewalls/"+fw.ID, map[string]string{"active_file": ""}, ""); code != http.StatusBadRequest {
+		t.Fatalf("PATCH empty active_file = %d, want 400", code)
 	}
-	if n, _ := dataPolicies(); n != 12 {
-		t.Fatalf("after clear, policies = %d, want 12", n)
-	}
-	// deleting the active file clears the selection
+	// deleting the active file re-points to the remaining one
 	c.do("PATCH", "/api/firewalls/"+fw.ID, map[string]string{"active_file": "mt_branch.rsc"}, "")
 	if code, _, _ := c.do("DELETE", "/api/firewalls/"+fw.ID+"/files/mt_branch.rsc", nil, ""); code != 200 {
 		t.Fatalf("delete active file = %d", code)
 	}
-	if a := getActive(); a != "" {
-		t.Fatalf("active_file after deleting it = %q, want empty", a)
+	if a := getActive(); a != "mt_hq.rsc" {
+		t.Fatalf("active_file after deleting it = %q, want mt_hq.rsc", a)
 	}
-	if n, id := dataPolicies(); n != 7 || id != "HQ" {
-		t.Fatalf("after delete, data = %d policies site %q, want 7 / HQ", n, id)
+	if n, _ := dataPolicies(); n != 7 {
+		t.Fatalf("after delete, policies = %d, want 7", n)
+	}
+	// deleting the last file leaves no active file and no parseable config
+	if code, _, _ := c.do("DELETE", "/api/firewalls/"+fw.ID+"/files/mt_hq.rsc", nil, ""); code != 200 {
+		t.Fatalf("delete last file = %d", code)
+	}
+	if a := getActive(); a != "" {
+		t.Fatalf("active_file with no files = %q, want empty", a)
+	}
+	if code, _, _ := c.do("GET", "/api/firewalls/"+fw.ID+"/data", nil, ""); code != http.StatusUnprocessableEntity {
+		t.Fatalf("data with no files = %d, want 422", code)
 	}
 }
 

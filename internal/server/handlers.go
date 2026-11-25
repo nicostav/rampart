@@ -262,31 +262,36 @@ func (s *Server) handleUpdateFirewall(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.ActiveFile != nil {
 		name := *body.ActiveFile
-		if name == "" {
-			fw.ActiveFile = "" // merge all uploaded files
-		} else {
-			if sanitizeName(name) != name {
-				writeErr(w, http.StatusBadRequest, "bad file name")
-				return
-			}
-			files, err := s.Store.ListFiles(fw.ID)
-			if err != nil {
-				writeErr(w, http.StatusInternalServerError, "db error")
-				return
-			}
-			exists := false
-			for _, f := range files {
-				if f.Name == name {
-					exists = true
-					break
-				}
-			}
-			if !exists {
-				writeErr(w, http.StatusBadRequest, "no such uploaded file: "+name)
-				return
-			}
-			fw.ActiveFile = name
+		files, err := s.Store.ListFiles(fw.ID)
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, "db error")
+			return
 		}
+		configs := 0
+		exists := false
+		for _, f := range files {
+			if strings.HasSuffix(f.Name, ".json") {
+				continue // counters file, not a selectable config
+			}
+			configs++
+			if f.Name == name {
+				exists = true
+			}
+		}
+		// there is always exactly one active config while files exist
+		if name == "" && configs > 0 {
+			writeErr(w, http.StatusBadRequest, "active_file must name one of the uploaded config files")
+			return
+		}
+		if sanitizeName(name) != name {
+			writeErr(w, http.StatusBadRequest, "bad file name")
+			return
+		}
+		if name != "" && !exists {
+			writeErr(w, http.StatusBadRequest, "no such uploaded file: "+name)
+			return
+		}
+		fw.ActiveFile = name
 	}
 	if err := s.Store.UpdateFirewall(fw.ID, fw.Name, fw.Vendor, fw.ActiveFile); err != nil {
 		writeErr(w, http.StatusInternalServerError, "db error")
@@ -370,6 +375,14 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.Store.Audit(u.Name, "upload", fw.ID+": "+strings.Join(saved, ", "))
+	// a fresh upload always becomes the active config (last non-.json file of the batch)
+	for i := len(saved) - 1; i >= 0; i-- {
+		if !strings.HasSuffix(saved[i], ".json") {
+			s.Store.SetActiveFile(fw.ID, saved[i])
+			fw.ActiveFile = saved[i]
+			break
+		}
+	}
 	s.cache.invalidate(fw.ID)
 
 	resp := map[string]any{"saved": saved, "rejected": rejected}

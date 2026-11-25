@@ -29,7 +29,7 @@ type Firewall struct {
 	ID         string
 	Name       string
 	Vendor     string // "auto" or a forced vendor name
-	ActiveFile string // "" = all uploaded files merged; else only this file is parsed
+	ActiveFile string // the one config file used for the review; "" only while no files exist
 	Owner      string
 	Created    string
 }
@@ -270,12 +270,21 @@ func (s *Store) ListFiles(fwID string) ([]FileEntry, error) {
 	return out, rows.Err()
 }
 
+// SetActiveFile points the firewall's review at one uploaded config file.
+func (s *Store) SetActiveFile(fwID, name string) error {
+	_, err := s.db.Exec("UPDATE firewalls SET active_file = ? WHERE id = ?", name, fwID)
+	return err
+}
+
 func (s *Store) DeleteFile(fwID, name string) error {
 	if _, err := s.db.Exec("DELETE FROM files WHERE firewall_id = ? AND name = ?", fwID, name); err != nil {
 		return err
 	}
-	// deleting the active file falls back to merging all remaining files
-	if _, err := s.db.Exec("UPDATE firewalls SET active_file = '' WHERE id = ? AND active_file = ?", fwID, name); err != nil {
+	// there is always exactly one active file while config files exist:
+	// deleting the active one re-points to the first remaining config file
+	if _, err := s.db.Exec(`UPDATE firewalls SET active_file = COALESCE(
+		(SELECT f.name FROM files f WHERE f.firewall_id = firewalls.id AND f.name NOT LIKE '%.json' ORDER BY f.name LIMIT 1), '')
+		WHERE id = ? AND active_file = ?`, fwID, name); err != nil {
 		return err
 	}
 	return os.Remove(filepath.Join(s.uploadDir(fwID), name))

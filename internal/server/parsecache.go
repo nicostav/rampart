@@ -63,6 +63,20 @@ func (c *parseCache) parseFirewall(s *Store, fw *Firewall) *parseResult {
 				}
 			}
 		}
+		// legacy rows (pre single-active): while config files exist, exactly one
+		// is active — pick the first by name and persist it
+		if r.err == nil && fw.ActiveFile == "" {
+			if files, ferr := s.ListFiles(fw.ID); ferr == nil {
+				for _, f := range files {
+					if !strings.HasSuffix(f.Name, ".json") {
+						if uerr := s.UpdateFirewall(fw.ID, fw.Name, fw.Vendor, f.Name); uerr == nil {
+							fw.ActiveFile = f.Name
+						}
+						break
+					}
+				}
+			}
+		}
 	}
 
 	c.mu.Lock()
@@ -72,31 +86,33 @@ func (c *parseCache) parseFirewall(s *Store, fw *Firewall) *parseResult {
 }
 
 // firewallSpec maps a firewall row + its files on disk to a project.Spec.
-// When fw.ActiveFile is set, only that file is parsed (all others stay on disk
-// but are ignored); otherwise all uploaded config files are merged into one spec.
+// Exactly one config file is ever parsed: the active one (fw.ActiveFile),
+// falling back to the first config file by name for legacy rows.
 func firewallSpec(s *Store, fw *Firewall) (project.Spec, error) {
 	files, err := s.ListFiles(fw.ID)
 	if err != nil {
 		return project.Spec{}, err
 	}
-	var cfg []string
+	var cfgAll []string
 	counters := ""
-	active := ""
 	for _, f := range files {
 		p := filepath.Join(s.uploadDir(fw.ID), f.Name)
 		if strings.HasSuffix(f.Name, ".json") {
 			counters = p
-		} else if fw.ActiveFile != "" && f.Name == fw.ActiveFile {
-			active = p
-		} else if fw.ActiveFile == "" {
-			cfg = append(cfg, p)
+		} else {
+			cfgAll = append(cfgAll, p)
 		}
 	}
-	if active != "" {
-		cfg = []string{active}
-	}
-	if len(cfg) == 0 {
+	if len(cfgAll) == 0 {
 		return project.Spec{}, fmt.Errorf("no config files uploaded yet")
 	}
-	return project.Spec{Name: fw.Name, Files: cfg, Counters: counters, Vendor: fw.Vendor}, nil
+	pick := cfgAll[0] // ListFiles is ORDER BY name
+	if fw.ActiveFile != "" {
+		for _, f := range files {
+			if f.Name == fw.ActiveFile && !strings.HasSuffix(f.Name, ".json") {
+				pick = filepath.Join(s.uploadDir(fw.ID), f.Name)
+			}
+		}
+	}
+	return project.Spec{Name: fw.Name, Files: []string{pick}, Counters: counters, Vendor: fw.Vendor}, nil
 }
