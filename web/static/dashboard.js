@@ -73,7 +73,9 @@ function renderTable() {
     cbTd.append(cb);
     tr.append(cbTd);
 
-    tr.append(el("td", "pname", fw.name));
+    const nameTd = el("td", "pname", fw.name);
+    if (fw.active_file) nameTd.append(" ", el("span", "muted", "· " + fw.active_file)); // active config shown here, not in the Files column
+    tr.append(nameTd);
 
     const vTd = el("td");
     const sel = el("select");
@@ -100,13 +102,8 @@ function renderTable() {
     SelectKit.upgrade(sel); // custom dropdown (native popup highlight can't be recolored) — after the select is in the DOM
 
     tr.append(el("td", null, fw.owner));
-    const filesTd = el("td", "num", String(fw.file_count));
-    if (fw.active_file) {
-      filesTd.append(" ", el("span", "muted", "· " + fw.active_file));
-      filesTd.title = `active config: ${fw.active_file}`;
-    } else {
-      filesTd.title = "all uploaded files are merged";
-    }
+    const filesTd = el("td", "num", String(fw.file_count)); // number only — must not change width when the active file name changes
+    filesTd.title = fw.active_file ? `active config: ${fw.active_file}` : "no config uploaded yet";
     tr.append(filesTd);
     tr.append(el("td", null, (fw.created || "").slice(0, 19).replace("T", " ")));
 
