@@ -244,33 +244,34 @@ async function setActiveFile(fw, name) {
   } catch (e) { toast(e.message, "err"); }
 }
 
-async function renderUploadCard() {
-  const fw = FWS.find(f => f.id === UPLOAD_FW);
-  if (!fw) { hideUpload(); return; }
-  $("#upload-title").textContent = `Manage configs — ${fw.name}`;
-  $("#upload-sub").textContent =
-    `vendor: ${fw.vendor || "auto"} · ${fw.file_count} file(s) uploaded · review uses: ${fw.active_file || "all (merged)"}`;
-  const list = $("#file-list");
-  list.replaceChildren();
-  const files = fw.files || [];
-  if (files.length > 1) {
-    const all = el("button", "chip use-all" + (fw.active_file ? "" : " active"), "all files (merged)");
-    all.type = "button";
-    all.title = "parse all uploaded config files together";
-    all.addEventListener("click", () => setActiveFile(fw, ""));
-    list.append(all);
-  }
-  for (const f of files) {
-    const isActive = fw.active_file === f.name;
-    const chip = el("span", "chip" + (isActive ? " active" : ""));
-    chip.title = `${f.name} — ${fmtBytes(f.size)}, uploaded by ${f.uploaded_by || "?"} at ${(f.uploaded_at || "").slice(0, 19).replace("T", " ")}`;
-    chip.append(f.name, el("span", "meta", `${fmtBytes(f.size)} · ${(f.uploaded_at || "").slice(5, 16).replace("T", " ")}`));
-    const use = el("button", "use", isActive ? "✓ active" : "use");
-    use.type = "button";
-    use.title = isActive ? "this config is used for the review" : `use ${f.name} for the review`;
-    if (isActive) use.disabled = true;
-    else use.addEventListener("click", () => setActiveFile(fw, f.name));
-    const x = el("button", null, "×");
+let fileSort = { key: "name", dir: 1 }; // name | size | uploaded_at
+
+// one row per uploaded file; f == null renders the "all files (merged)" row
+function fileRow(fw, f) {
+  const isActive = f ? fw.active_file === f.name : fw.active_file === "";
+  const tr = el("tr", isActive ? "active-row" : "");
+
+  const useTd = el("td");
+  const use = el("button", "use", isActive ? "✓ active" : "use");
+  use.type = "button";
+  use.title = f
+    ? (isActive ? "this config is used for the review" : `use ${f.name} for the review`)
+    : "parse all uploaded config files together";
+  if (isActive) use.disabled = true;
+  else use.addEventListener("click", () => setActiveFile(fw, f ? f.name : ""));
+  useTd.append(use);
+
+  const nameTd = el("td", "name", f ? f.name : "all files (merged)");
+  if (!f) nameTd.classList.add("muted");
+  if (f) nameTd.title = `${f.name} — ${fmtBytes(f.size)}, uploaded by ${f.uploaded_by || "?"} at ${(f.uploaded_at || "").slice(0, 19).replace("T", " ")}`;
+  const sizeTd = el("td", "num", f ? fmtBytes(f.size) : fmtBytes((fw.files || []).reduce((s, x) => s + x.size, 0)));
+  const byTd = el("td", null, f ? (f.uploaded_by || "—") : "—");
+  const atTd = el("td", null, f ? (f.uploaded_at || "").slice(0, 19).replace("T", " ") : "—");
+
+  const actTd = el("td");
+  if (f) {
+    const x = el("button", "del", "×");
+    x.type = "button";
     x.title = `delete ${f.name}`;
     x.addEventListener("click", async () => {
       try {
@@ -278,9 +279,38 @@ async function renderUploadCard() {
         await refresh();
       } catch (e) { toast(e.message, "err"); }
     });
-    chip.append(use, x);
-    list.append(chip);
+    actTd.append(x);
   }
+
+  tr.append(useTd, nameTd, sizeTd, byTd, atTd, actTd);
+  return tr;
+}
+
+function renderFileTable(fw) {
+  const tb = $("#file-rows");
+  tb.replaceChildren();
+  const files = [...(fw.files || [])];
+  const k = fileSort.key, d = fileSort.dir;
+  files.sort((a, b) => {
+    const va = k === "size" ? a.size : k === "uploaded_at" ? a.uploaded_at : a.name;
+    const vb = k === "size" ? b.size : k === "uploaded_at" ? b.uploaded_at : b.name;
+    return (va < vb ? -1 : va > vb ? 1 : 0) * d;
+  });
+  if (files.length > 1) tb.append(fileRow(fw, null));
+  for (const f of files) tb.append(fileRow(fw, f));
+  $$("#file-head th[data-sort]").forEach(th => {
+    th.classList.toggle("sorted-asc", th.dataset.sort === k && d === 1);
+    th.classList.toggle("sorted-desc", th.dataset.sort === k && d === -1);
+  });
+}
+
+async function renderUploadCard() {
+  const fw = FWS.find(f => f.id === UPLOAD_FW);
+  if (!fw) { hideUpload(); return; }
+  $("#upload-title").textContent = `Manage configs — ${fw.name}`;
+  $("#upload-sub").textContent =
+    `vendor: ${fw.vendor || "auto"} · ${fw.file_count} file(s) uploaded · review uses: ${fw.active_file || "all (merged)"}`;
+  renderFileTable(fw);
 }
 
 async function uploadFiles(files) {
@@ -391,6 +421,14 @@ async function uploadFiles(files) {
   $("#upload-close").addEventListener("click", hideUpload);
   upDialog.addEventListener("click", e => { if (e.target === upDialog) hideUpload(); });
   window.addEventListener("keydown", e => { if (e.key === "Escape" && !upDialog.hidden) hideUpload(); });
+
+  // sortable file table headers
+  $$("#file-head th[data-sort]").forEach(th => th.addEventListener("click", () => {
+    const k = th.dataset.sort;
+    if (fileSort.key === k) fileSort.dir *= -1; else fileSort = { key: k, dir: 1 };
+    const fw = FWS.find(f => f.id === UPLOAD_FW);
+    if (fw) renderFileTable(fw);
+  }));
 
   // drag & drop + click to choose
   const dz = $("#dropzone");

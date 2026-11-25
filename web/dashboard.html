@@ -88,7 +88,19 @@
       <h3 id="upload-title">Manage configs</h3>
       <div class="dialog-body">
         <p class="note muted" id="upload-sub"></p>
-        <div class="file-list" id="file-list"></div>
+        <div class="file-list">
+          <table class="file-table">
+            <thead><tr id="file-head">
+              <th></th>
+              <th data-sort="name">Config</th>
+              <th data-sort="size" class="num">Size</th>
+              <th>Uploaded by</th>
+              <th data-sort="uploaded_at">Uploaded</th>
+              <th></th>
+            </tr></thead>
+            <tbody id="file-rows"></tbody>
+          </table>
+        </div>
         <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Drop config files here or click to choose">
           Drop config exports here or click to choose files
           <input type="file" id="file-input" multiple>

@@ -378,16 +378,19 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 .select-menu button:hover { background: var(--surface-3); color: var(--text-strong); }
 .select-opt.current { background: var(--brand); color: var(--text-on-brand); font-weight: 600; }
 .select-opt.current:hover { background: var(--brand-link-hover); color: var(--text-on-brand); }
-.file-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.file-list .chip .meta { color: var(--muted); font-size: 10px; }
-.file-list .chip.active { border-color: var(--brand); background: var(--brand-subtle); }
-.file-list button.chip { cursor: pointer; font-family: var(--font-mono); }
-.file-list button.chip:hover { border-color: var(--brand); }
-.file-list .chip button.use { color: var(--brand-link); }
-.file-list .chip.active button.use { color: var(--brand); cursor: default; }
-.file-list .chip { cursor: default; }
-.file-list .chip button { border: 0; background: transparent; color: var(--text-muted); padding: 0 2px; font-size: 12px; border-radius: 0; }
-.file-list .chip button:hover { color: var(--error); background: transparent; }
+/* Manage configs: files as a sortable table, active row highlighted */
+.file-list { margin-top: 6px; overflow-x: auto; }
+.file-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.file-table th { font-family: var(--font-mono); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: var(--letter-mono); color: var(--text-light); cursor: pointer; user-select: none; white-space: nowrap; }
+.file-table th:not([data-sort]) { cursor: default; }
+.file-table th.num, .file-table td.num { text-align: right; }
+.file-table td.name { font-family: var(--font-mono); font-size: 12px; }
+.file-table tr.active-row td { background: var(--brand-subtle); }
+.file-table .use { border: 0; background: transparent; color: var(--brand-link); border-radius: var(--radius-sm); padding: 2px 8px; font-size: 12px; white-space: nowrap; }
+.file-table .use:hover { background: var(--surface-3); color: var(--text-strong); }
+.file-table .use[disabled], .file-table .use[disabled]:hover { color: var(--brand); background: transparent; cursor: default; }
+.file-table .del { border: 0; background: transparent; color: var(--text-muted); padding: 2px 6px; border-radius: var(--radius-sm); }
+.file-table .del:hover { color: var(--error); background: transparent; }
 .dropzone {
   border: 2px dashed var(--border-strong); border-radius: var(--radius-lg);
   padding: var(--space-4); text-align: center; color: var(--text-light); font-size: 14px;
