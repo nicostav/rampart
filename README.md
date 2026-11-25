@@ -1,10 +1,12 @@
-# Firewall Config Review – multi-user web app (Go, multi-vendor)
+# Rampart — firewall config review
 
-Upload firewall config exports per firewall through a web UI (login required),
-and get the derived network visualized with filterable policy/object/VPN tables,
-plus end-to-end paths through the IPsec tunnels between firewalls.
+Upload firewall config exports per firewall through a multi-user web UI (Go,
+login required) and get the derived network visualized with filterable
+policy/object/VPN tables, a rule-based audit of each config, and end-to-end
+paths through the IPsec tunnels between firewalls.
 
-Supported vendors (auto-detected per firewall, or forced in the UI):
+Supported vendors (pick one per firewall in the UI; the CLI auto-detects per
+site unless forced with `-v`):
 
 | Vendor | Input |
 |--------|-------|
@@ -30,7 +32,8 @@ vendor by creating `internal/vendors/<name>.go` with `Build(files, counters)` +
 ## Run with Docker (recommended for the server)
 
 Everything runs in a container; the Go binary never runs on the host directly.
-State (SQLite DB + uploaded configs) lives in the `fw-data` volume.
+State (SQLite DB + uploaded configs) lives in the named volume `fwreview_fw-data`
+(declared as `fw-data` in docker-compose.yml, mounted at `/data`).
 
 ```bash
 # 1. set the admin password once (first start creates the admin automatically)
@@ -46,7 +49,8 @@ Networking defaults to host mode (`FW_NETWORK_MODE=host`, app on host port 8000 
 On a normal host you can switch to the default bridge network + port mapping in `.env`:
 `FW_NETWORK_MODE=bridge` + `FW_BIND=8000:8000` (or `127.0.0.1:8000:8000` for localhost-only).
 In bridge mode the app listens on container port 8000 and `ports:` does the mapping.
-For internet exposure, put the included optional nginx TLS proxy (profile `proxy`) in front.
+For internet exposure, an optional nginx TLS proxy is included (profile `proxy`,
+bridge mode only — see Operations).
 
 The image contains **no sample data** — real configs are uploaded per firewall
 through the UI/API. (`testdata/` fixtures are used only at build time by the tests.)
@@ -59,12 +63,10 @@ go run ./cmd/fwreview parse -c samples/mt_hq.rsc --build-only                   
 go run ./cmd/fwreview parse -c router.rsc -v mikrotik                             # force vendor
 go run ./cmd/fwreview parse -s HQ samples/pf_hq.xml -s BR samples/opnsense_branch.xml   # pfSense ↔ OPNsense S2S
 go run ./cmd/fwreview audit -s HQ samples/mt_hq.rsc                               # config audit (findings)
-go run ./cmd/fwreview audit -c samples/fgt_hq.txt --json --fail-on serious        # JSON + CI exit code
+go run ./cmd/fwreview audit -c samples/fgt_hq.txt --json --fail-on high           # JSON + CI exit code (non-zero on high or worse)
 ```
 
 ## Config audit
-
-(status: implemented on the `feature/config-audit` branch, not yet merged to `main`)
 
 Every parsed firewall can be audited against a configurable rule set
 (policy hygiene, unused objects, zones, VPN crypto, and CIS-style device
@@ -90,12 +92,14 @@ Additional FortiGate sections such as `firewall vip`, `firewall ippool`,
 
 ## Operations
 
-- **Backup**: everything lives in the `fw-data` volume (`/data`): `fw-reviewer.db`
+- **Backup**: everything lives in the `fwreview_fw-data` volume (`/data`): `fw-reviewer.db`
   (users/sessions/firewalls/audit) + `uploads/<firewall_id>/`. Back up with
   `docker compose stop fwreview && docker run --rm -v fwreview_fw-data:/data -v "$PWD":/backup alpine tar czf /backup/fw-data.tgz /data && docker compose start fwreview`.
 - **Reset everything** (all users, firewalls, uploads): `docker compose down -v && docker compose up -d`.
 - **Logs**: `docker compose logs -f fwreview`. Audit trail (logins, uploads, deletes) is in the `audit` table.
-- **TLS**: `docker compose --profile proxy up -d` with `nginx.conf` + `certs/` (see file header).
+- **TLS** (bridge mode only): uncomment the `nginx` service in docker-compose.yml,
+  put `fullchain.pem` + `privkey.pem` into `./certs/`, then
+  `FW_NETWORK_MODE=bridge docker compose --profile proxy up -d` (listens on 443, see the nginx.conf header).
 
 ## CI (Forgejo + Woodpecker)
 
