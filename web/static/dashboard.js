@@ -117,7 +117,7 @@ function renderTable() {
     const menu = el("div", "menu");
     menu.setAttribute("role", "menu");
     menu.hidden = true;
-    const up = el("button", null, "Upload config…");
+    const up = el("button", null, "Manage configs…");
     up.setAttribute("role", "menuitem");
     up.addEventListener("click", () => { closeMenus(); openUploadDialog(fw.id); });
     const ren = el("button", null, "Rename…");
@@ -160,8 +160,8 @@ function updateReviewBtn() {
   b.textContent = `Open review (${SELECTED.size})`;
 }
 
-// upload now lives in a design-system Dialog (like Rename/Delete), not in a
-// block below the table
+// "Manage configs" lives in a design-system Dialog (like Rename/Delete), not in a
+// block below the table: lists the firewall's uploaded files (removable) + dropzone to add more
 function openUploadDialog(id) {
   UPLOAD_FW = id;
   renderUploadCard();
@@ -223,15 +223,20 @@ async function confirmDelete() {
   } catch (e) { toast(e.message, "err"); }
 }
 
+const fmtBytes = n =>
+  n == null ? "" : n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`;
+
 async function renderUploadCard() {
   const fw = FWS.find(f => f.id === UPLOAD_FW);
   if (!fw) { hideUpload(); return; }
-  $("#upload-title").textContent = `Upload config — ${fw.name}`;
-  $("#upload-sub").textContent = `vendor: ${fw.vendor || "auto"} · ${fw.file_count} file(s)`;
+  $("#upload-title").textContent = `Manage configs — ${fw.name}`;
+  $("#upload-sub").textContent = `vendor: ${fw.vendor || "auto"} · ${fw.file_count} file(s) uploaded`;
   const list = $("#file-list");
   list.replaceChildren();
   for (const f of fw.files || []) {
-    const chip = el("span", "chip", f.name);
+    const chip = el("span", "chip");
+    chip.title = `${f.name} — ${fmtBytes(f.size)}, uploaded by ${f.uploaded_by || "?"} at ${(f.uploaded_at || "").slice(0, 19).replace("T", " ")}`;
+    chip.append(f.name, el("span", "meta", `${fmtBytes(f.size)} · ${(f.uploaded_at || "").slice(5, 16).replace("T", " ")}`));
     const x = el("button", null, "×");
     x.title = `delete ${f.name}`;
     x.addEventListener("click", async () => {
@@ -348,7 +353,7 @@ async function uploadFiles(files) {
     location.href = `/index.html#review=${[...SELECTED].join(",")}`;
   });
 
-  // "Upload config" dialog — closes on Close / Escape / scrim click
+  // "Manage configs" dialog — closes on Close / Escape / scrim click
   const upDialog = $("#upload-dialog");
   $("#upload-close").addEventListener("click", hideUpload);
   upDialog.addEventListener("click", e => { if (e.target === upDialog) hideUpload(); });

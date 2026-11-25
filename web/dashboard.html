@@ -74,7 +74,7 @@
             <option value="pfsense">pfsense</option>
           </select>
         </label>
-        <p class="note muted">The config export is uploaded after creation, from the entry's “Upload” action.</p>
+        <p class="note muted">The config export is uploaded after creation, from the entry's “Manage configs” action.</p>
         <div class="dialog-actions">
           <button type="button" class="ghost" id="add-cancel">Cancel</button>
           <button type="submit" class="primary">Create</button>
@@ -85,15 +85,15 @@
 
   <div class="dialog-overlay" id="upload-dialog" hidden>
     <div class="dialog dialog-wide" role="dialog" aria-modal="true" aria-labelledby="upload-title">
-      <h3 id="upload-title">Upload config</h3>
+      <h3 id="upload-title">Manage configs</h3>
       <div class="dialog-body">
         <p class="note muted" id="upload-sub"></p>
+        <div class="file-list" id="file-list"></div>
         <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Drop config files here or click to choose">
-          Drop export files here, or click to choose
+          Drop config exports here or click to choose files
           <input type="file" id="file-input" multiple>
         </div>
         <div class="upload-status" id="upload-status"></div>
-        <div class="file-list" id="file-list"></div>
         <div class="dialog-actions">
           <button type="button" class="ghost" id="upload-close">Close</button>
         </div>
