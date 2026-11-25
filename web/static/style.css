@@ -116,6 +116,8 @@ button.danger:hover { background: var(--bg-elev-3); }
 button:disabled { opacity: 0.45; cursor: default; }
 :focus-visible { outline: 2px solid var(--brand-glow); outline-offset: 1px; border-color: var(--brand); }
 input:focus, select:focus { border-color: var(--brand); outline: 2px solid var(--brand-glow); }
+/* checkboxes keep the brand fill when checked, but no green ring when focused/hovered */
+input[type=checkbox]:focus, input[type=checkbox]:focus-visible { border-color: transparent; outline-color: rgba(255, 255, 255, 0.25); }
 label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-light); }
 
 main { padding: var(--space-4); padding-bottom: var(--space-6); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-content: start; }
