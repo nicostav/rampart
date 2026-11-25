@@ -97,6 +97,7 @@ function renderTable() {
     });
     vTd.append(sel);
     tr.append(vTd);
+    SelectKit.upgrade(sel); // custom dropdown (native popup highlight can't be recolored) — after the select is in the DOM
 
     tr.append(el("td", null, fw.owner));
     tr.append(el("td", "num", String(fw.file_count)));

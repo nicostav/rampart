@@ -29,4 +29,4 @@ steps:
     image: node:22-alpine
     commands:
       # the frontend has no build step — syntax-check the vanilla JS directly
-      - node --check web/static/app.js web/static/dashboard.js web/static/login.js
+      - node --check web/static/app.js web/static/dashboard.js web/static/login.js web/static/select.js

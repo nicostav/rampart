@@ -364,6 +364,20 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 .menu button:hover { background: var(--surface-3); color: var(--text-strong); }
 .menu button.danger { color: var(--error); }
 .menu button.danger:hover { background: var(--bg-elev-3); }
+/* custom select dropdown (select.js replaces the native <select>, whose popup highlight can't be recolored) */
+.select-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 110px; text-align: left; }
+.select-btn::after { content: "▾"; font-size: 10px; color: var(--text-light); }
+.select-btn[aria-expanded="true"] { border-color: var(--brand); outline: 2px solid var(--brand-glow); }
+.select-btn:disabled { opacity: 0.45; cursor: default; }
+/* own class, not .menu: dashboard.js hides all ".menu" elements on outside clicks */
+.select-menu {
+  position: fixed; z-index: 70; min-width: 160px; display: grid; gap: 2px; padding: 4px;
+  background: var(--bg-elev-2); border: var(--border-w) solid var(--border-strong); border-radius: var(--radius-sm);
+}
+.select-menu button { display: block; width: 100%; text-align: left; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); padding: 6px 10px; font-size: 13px; }
+.select-menu button:hover { background: var(--surface-3); color: var(--text-strong); }
+.select-opt.current { background: var(--brand); color: var(--text-on-brand); font-weight: 600; }
+.select-opt.current:hover { background: var(--brand-link-hover); color: var(--text-on-brand); }
 .file-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .file-list .chip { cursor: default; }
 .file-list .chip button { border: 0; background: transparent; color: var(--text-muted); padding: 0 2px; font-size: 12px; border-radius: 0; }
