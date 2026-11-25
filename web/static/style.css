@@ -370,9 +370,10 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 .select-btn::after { content: "▾"; font-size: 10px; color: var(--text-light); }
 .select-btn[aria-expanded="true"] { border-color: var(--brand); outline: 2px solid var(--brand-glow); }
 .select-btn:disabled { opacity: 0.45; cursor: default; }
-/* own class, not .menu: dashboard.js hides all ".menu" elements on outside clicks */
+/* own class, not .menu: dashboard.js hides all ".menu" elements on outside clicks
+   z-index above .dialog-overlay (100) so the dropdown stays clickable inside dialogs */
 .select-menu {
-  position: fixed; z-index: 70; min-width: 160px; display: grid; gap: 2px; padding: 4px;
+  position: fixed; z-index: 110; min-width: 160px; display: grid; gap: 2px; padding: 4px;
   background: var(--bg-elev-2); border: var(--border-w) solid var(--border-strong); border-radius: var(--radius-sm);
 }
 .select-menu button { display: block; width: 100%; text-align: left; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); padding: 6px 10px; font-size: 13px; }
