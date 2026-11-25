@@ -354,6 +354,12 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 .dialog input, .dialog select { width: 100%; padding: 8px 12px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .fw-table input[type=checkbox] { accent-color: var(--brand); }
+/* uniform row height: fixed column layout, no wrapping — long names ellipsize, controls stay one line */
+#fw-table { table-layout: fixed; width: 100%; }
+#fw-table th:nth-child(1), #fw-table td:nth-child(1) { width: 34px; } /* checkbox */
+#fw-table td:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* name */
+#fw-table .select-btn { width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#fw-table tbody td { vertical-align: middle; }
 .row-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .more-btn { min-width: 34px; }
 /* "⋯" overflow menu — fixed-positioned by JS so the table's overflow:auto can't clip it */
