@@ -345,8 +345,9 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 
 /* ---------- dialog (design system: dark scrim, elev-2 panel, 16px radius, hairline border, no shadow) ---------- */
 .dialog-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 100; }
-.dialog { background: var(--bg-elev-2); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); padding: var(--space-4); width: 360px; max-width: calc(100vw - 32px); }
-.dialog.dialog-wide { width: 480px; } /* content-heavy dialogs (e.g. upload) */
+.dialog { background: var(--bg-elev-2); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); padding: var(--space-4); width: 360px; max-width: calc(100vw - 32px); max-height: calc(100vh - 64px); overflow: auto; }
+.dialog.dialog-wide { width: 480px; } /* content-heavy dialogs */
+.dialog.dialog-xwide { width: 720px; } /* Manage configs: file table fits without a horizontal scrollbar */
 .dialog h3 { margin: 0 0 12px; color: var(--text-strong); font-size: 18px; font-weight: 600; }
 .dialog form, .dialog .dialog-body { display: grid; gap: 12px; }
 .dialog label { display: grid; gap: 6px; font-size: 13px; }
@@ -381,6 +382,7 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 /* Manage configs: files as a sortable table, active row highlighted */
 .file-list { margin-top: 6px; overflow-x: auto; }
 .file-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.file-table th, .file-table td { white-space: nowrap; }
 .file-table th { font-family: var(--font-mono); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: var(--letter-mono); color: var(--text-light); cursor: pointer; user-select: none; white-space: nowrap; }
 .file-table th:not([data-sort]) { cursor: default; }
 .file-table th.num, .file-table td.num { text-align: right; }
