@@ -73,9 +73,7 @@ function renderTable() {
     cbTd.append(cb);
     tr.append(cbTd);
 
-    const nameTd = el("td", "pname", fw.name);
-    if (fw.active_file) nameTd.append(" ", el("span", "muted", "· " + fw.active_file)); // active config shown here, not in the Files column
-    tr.append(nameTd);
+    tr.append(el("td", "pname", fw.name)); // active config name is only shown inside the Manage configs dialog
 
     const vTd = el("td");
     const sel = el("select");
@@ -102,9 +100,7 @@ function renderTable() {
     SelectKit.upgrade(sel); // custom dropdown (native popup highlight can't be recolored) — after the select is in the DOM
 
     tr.append(el("td", null, fw.owner));
-    const filesTd = el("td", "num", String(fw.file_count)); // number only — must not change width when the active file name changes
-    filesTd.title = fw.active_file ? `active config: ${fw.active_file}` : "no config uploaded yet";
-    tr.append(filesTd);
+    tr.append(el("td", "num", String(fw.file_count))); // number only — stable column width
     tr.append(el("td", null, (fw.created || "").slice(0, 19).replace("T", " ")));
 
     const act = el("td");
@@ -299,8 +295,6 @@ async function renderUploadCard() {
   const fw = FWS.find(f => f.id === UPLOAD_FW);
   if (!fw) { hideUpload(); return; }
   $("#upload-title").textContent = `Manage configs — ${fw.name}`;
-  $("#upload-sub").textContent =
-    `vendor: ${fw.vendor || "auto"} · ${fw.file_count} file(s) uploaded · review uses: ${fw.active_file || "—"}`;
   renderFileTable(fw);
 }
 
