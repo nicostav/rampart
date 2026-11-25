@@ -100,7 +100,14 @@ function renderTable() {
     SelectKit.upgrade(sel); // custom dropdown (native popup highlight can't be recolored) — after the select is in the DOM
 
     tr.append(el("td", null, fw.owner));
-    tr.append(el("td", "num", String(fw.file_count)));
+    const filesTd = el("td", "num", String(fw.file_count));
+    if (fw.active_file) {
+      filesTd.append(" ", el("span", "muted", "· " + fw.active_file));
+      filesTd.title = `active config: ${fw.active_file}`;
+    } else {
+      filesTd.title = "all uploaded files are merged";
+    }
+    tr.append(filesTd);
     tr.append(el("td", null, (fw.created || "").slice(0, 19).replace("T", " ")));
 
     const act = el("td");
@@ -226,17 +233,43 @@ async function confirmDelete() {
 const fmtBytes = n =>
   n == null ? "" : n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`;
 
+async function setActiveFile(fw, name) {
+  try {
+    await apiJSON(`/api/firewalls/${fw.id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ active_file: name }),
+    });
+    toast(name ? `review uses ${name}` : "review uses all uploaded files (merged)");
+    await refresh(); // re-renders the table and this dialog
+  } catch (e) { toast(e.message, "err"); }
+}
+
 async function renderUploadCard() {
   const fw = FWS.find(f => f.id === UPLOAD_FW);
   if (!fw) { hideUpload(); return; }
   $("#upload-title").textContent = `Manage configs — ${fw.name}`;
-  $("#upload-sub").textContent = `vendor: ${fw.vendor || "auto"} · ${fw.file_count} file(s) uploaded`;
+  $("#upload-sub").textContent =
+    `vendor: ${fw.vendor || "auto"} · ${fw.file_count} file(s) uploaded · review uses: ${fw.active_file || "all (merged)"}`;
   const list = $("#file-list");
   list.replaceChildren();
-  for (const f of fw.files || []) {
-    const chip = el("span", "chip");
+  const files = fw.files || [];
+  if (files.length > 1) {
+    const all = el("button", "chip use-all" + (fw.active_file ? "" : " active"), "all files (merged)");
+    all.type = "button";
+    all.title = "parse all uploaded config files together";
+    all.addEventListener("click", () => setActiveFile(fw, ""));
+    list.append(all);
+  }
+  for (const f of files) {
+    const isActive = fw.active_file === f.name;
+    const chip = el("span", "chip" + (isActive ? " active" : ""));
     chip.title = `${f.name} — ${fmtBytes(f.size)}, uploaded by ${f.uploaded_by || "?"} at ${(f.uploaded_at || "").slice(0, 19).replace("T", " ")}`;
     chip.append(f.name, el("span", "meta", `${fmtBytes(f.size)} · ${(f.uploaded_at || "").slice(5, 16).replace("T", " ")}`));
+    const use = el("button", "use", isActive ? "✓ active" : "use");
+    use.type = "button";
+    use.title = isActive ? "this config is used for the review" : `use ${f.name} for the review`;
+    if (isActive) use.disabled = true;
+    else use.addEventListener("click", () => setActiveFile(fw, f.name));
     const x = el("button", null, "×");
     x.title = `delete ${f.name}`;
     x.addEventListener("click", async () => {
@@ -245,7 +278,7 @@ async function renderUploadCard() {
         await refresh();
       } catch (e) { toast(e.message, "err"); }
     });
-    chip.append(x);
+    chip.append(use, x);
     list.append(chip);
   }
 }

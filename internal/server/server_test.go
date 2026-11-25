@@ -213,6 +213,93 @@ func TestAuthAndCRUD(t *testing.T) {
 	}
 }
 
+func TestActiveFile(t *testing.T) {
+	_, _, ts := newTestServer(t)
+	c := &client{t: t, base: ts.URL, jar: map[string]string{}}
+	c.do("POST", "/api/login", map[string]string{"name": "admin", "password": "test-password-123"}, "")
+	_, raw, _ := c.do("POST", "/api/firewalls", map[string]string{"name": "HQ"}, "")
+	var fw firewallJSON
+	json.Unmarshal(raw, &fw)
+	hq, _ := os.ReadFile("../../testdata/samples/mt_hq.rsc")
+	br, _ := os.ReadFile("../../testdata/samples/mt_branch.rsc")
+	if code, raw := c.upload(t, fw.ID, "files", "mt_hq.rsc", string(hq)); code != 200 {
+		t.Fatalf("upload hq = %d %s", code, raw)
+	}
+	if code, raw := c.upload(t, fw.ID, "files", "mt_branch.rsc", string(br)); code != 200 {
+		t.Fatalf("upload br = %d %s", code, raw)
+	}
+
+	dataPolicies := func() (int, string) {
+		t.Helper()
+		code, raw, _ := c.do("GET", "/api/firewalls/"+fw.ID+"/data", nil, "")
+		if code != 200 {
+			t.Fatalf("data = %d %s", code, raw)
+		}
+		var top struct {
+			Sites []struct {
+				ID       string `json:"id"`
+				Policies []any  `json:"policies"`
+			} `json:"sites"`
+		}
+		json.Unmarshal(raw, &top)
+		if len(top.Sites) != 1 {
+			t.Fatalf("want 1 merged site, got %d", len(top.Sites))
+		}
+		return len(top.Sites[0].Policies), top.Sites[0].ID
+	}
+	getActive := func() string {
+		t.Helper()
+		code, raw, _ := c.do("GET", "/api/firewalls/"+fw.ID, nil, "")
+		if code != 200 {
+			t.Fatalf("get fw = %d %s", code, raw)
+		}
+		var f firewallJSON
+		json.Unmarshal(raw, &f)
+		return f.ActiveFile
+	}
+
+	// default: no active file — all uploads merged (7 HQ + 5 BR policies)
+	if n, _ := dataPolicies(); n != 12 {
+		t.Fatalf("merged policies = %d, want 12", n)
+	}
+	if a := getActive(); a != "" {
+		t.Fatalf("active_file = %q, want empty (merge mode)", a)
+	}
+	// select one file: only it is parsed
+	code, raw, _ := c.do("PATCH", "/api/firewalls/"+fw.ID, map[string]string{"active_file": "mt_branch.rsc"}, "")
+	if code != 200 {
+		t.Fatalf("PATCH active_file = %d %s", code, raw)
+	}
+	if a := getActive(); a != "mt_branch.rsc" {
+		t.Fatalf("active_file = %q, want mt_branch.rsc", a)
+	}
+	if n, id := dataPolicies(); n != 5 || id != "HQ" { // site id = firewall name; only the file changed
+		t.Fatalf("active data = %d policies site %q, want 5 / HQ", n, id)
+	}
+	// unknown file is rejected
+	if code, _, _ := c.do("PATCH", "/api/firewalls/"+fw.ID, map[string]string{"active_file": "nope.rsc"}, ""); code != http.StatusBadRequest {
+		t.Fatalf("PATCH unknown file = %d, want 400", code)
+	}
+	// empty string switches back to merge-all
+	if code, _, _ := c.do("PATCH", "/api/firewalls/"+fw.ID, map[string]string{"active_file": ""}, ""); code != 200 {
+		t.Fatalf("PATCH clear = %d", code)
+	}
+	if n, _ := dataPolicies(); n != 12 {
+		t.Fatalf("after clear, policies = %d, want 12", n)
+	}
+	// deleting the active file clears the selection
+	c.do("PATCH", "/api/firewalls/"+fw.ID, map[string]string{"active_file": "mt_branch.rsc"}, "")
+	if code, _, _ := c.do("DELETE", "/api/firewalls/"+fw.ID+"/files/mt_branch.rsc", nil, ""); code != 200 {
+		t.Fatalf("delete active file = %d", code)
+	}
+	if a := getActive(); a != "" {
+		t.Fatalf("active_file after deleting it = %q, want empty", a)
+	}
+	if n, id := dataPolicies(); n != 7 || id != "HQ" {
+		t.Fatalf("after delete, data = %d policies site %q, want 7 / HQ", n, id)
+	}
+}
+
 func TestReviewMatchesGolden(t *testing.T) {
 	_, _, ts := newTestServer(t)
 	c := &client{t: t, base: ts.URL, jar: map[string]string{}}

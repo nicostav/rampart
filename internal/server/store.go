@@ -26,11 +26,12 @@ type User struct {
 }
 
 type Firewall struct {
-	ID      string
-	Name    string
-	Vendor  string // "auto" or a forced vendor name
-	Owner   string
-	Created string
+	ID         string
+	Name       string
+	Vendor     string // "auto" or a forced vendor name
+	ActiveFile string // "" = all uploaded files merged; else only this file is parsed
+	Owner      string
+	Created    string
 }
 
 type FileEntry struct {
@@ -57,6 +58,7 @@ CREATE TABLE IF NOT EXISTS firewalls (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   vendor TEXT NOT NULL DEFAULT 'auto',
+  active_file TEXT NOT NULL DEFAULT '',
   owner TEXT NOT NULL,
   created TEXT NOT NULL
 );
@@ -89,6 +91,30 @@ func OpenStore(dataDir string) (*Store, error) {
 	if _, err := db.Exec(schema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
+	}
+	// migrate: add active_file to DBs created before it existed
+	rows, err := db.Query("PRAGMA table_info(firewalls)")
+	if err != nil {
+		db.Close()
+		return nil, fmt.Errorf("pragma: %w", err)
+	}
+	hasActive := false
+	for rows.Next() {
+		var cid int
+		var name, ctype string
+		var notnull int
+		var dflt any
+		var pk int
+		if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err == nil && name == "active_file" {
+			hasActive = true
+		}
+	}
+	rows.Close()
+	if !hasActive {
+		if _, err := db.Exec("ALTER TABLE firewalls ADD COLUMN active_file TEXT NOT NULL DEFAULT ''"); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("migrate active_file: %w", err)
+		}
 	}
 	return &Store{db: db, DataDir: dataDir}, nil
 }
@@ -164,7 +190,7 @@ func (s *Store) DeleteSession(tokenHash string) error {
 // ---- firewalls ----
 
 func (s *Store) ListFirewalls() ([]Firewall, error) {
-	rows, err := s.db.Query("SELECT id, name, vendor, owner, created FROM firewalls ORDER BY created")
+	rows, err := s.db.Query("SELECT id, name, vendor, active_file, owner, created FROM firewalls ORDER BY created")
 	if err != nil {
 		return nil, err
 	}
@@ -172,7 +198,7 @@ func (s *Store) ListFirewalls() ([]Firewall, error) {
 	var out []Firewall
 	for rows.Next() {
 		var f Firewall
-		if err := rows.Scan(&f.ID, &f.Name, &f.Vendor, &f.Owner, &f.Created); err != nil {
+		if err := rows.Scan(&f.ID, &f.Name, &f.Vendor, &f.ActiveFile, &f.Owner, &f.Created); err != nil {
 			return nil, err
 		}
 		out = append(out, f)
@@ -191,16 +217,17 @@ func (s *Store) CreateFirewall(f Firewall) error {
 
 func (s *Store) GetFirewall(id string) (*Firewall, error) {
 	f := &Firewall{}
-	err := s.db.QueryRow("SELECT id, name, vendor, owner, created FROM firewalls WHERE id = ?",
-		id).Scan(&f.ID, &f.Name, &f.Vendor, &f.Owner, &f.Created)
+	err := s.db.QueryRow("SELECT id, name, vendor, active_file, owner, created FROM firewalls WHERE id = ?",
+		id).Scan(&f.ID, &f.Name, &f.Vendor, &f.ActiveFile, &f.Owner, &f.Created)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
 	return f, err
 }
 
-func (s *Store) UpdateFirewall(id, name, vendor string) error {
-	_, err := s.db.Exec("UPDATE firewalls SET name = ?, vendor = ? WHERE id = ?", name, vendor, id)
+func (s *Store) UpdateFirewall(id, name, vendor, activeFile string) error {
+	_, err := s.db.Exec("UPDATE firewalls SET name = ?, vendor = ?, active_file = ? WHERE id = ?",
+		name, vendor, activeFile, id)
 	return err
 }
 
@@ -245,6 +272,10 @@ func (s *Store) ListFiles(fwID string) ([]FileEntry, error) {
 
 func (s *Store) DeleteFile(fwID, name string) error {
 	if _, err := s.db.Exec("DELETE FROM files WHERE firewall_id = ? AND name = ?", fwID, name); err != nil {
+		return err
+	}
+	// deleting the active file falls back to merging all remaining files
+	if _, err := s.db.Exec("UPDATE firewalls SET active_file = '' WHERE id = ? AND active_file = ?", fwID, name); err != nil {
 		return err
 	}
 	return os.Remove(filepath.Join(s.uploadDir(fwID), name))

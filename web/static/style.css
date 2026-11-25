@@ -380,6 +380,11 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 .select-opt.current:hover { background: var(--brand-link-hover); color: var(--text-on-brand); }
 .file-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .file-list .chip .meta { color: var(--muted); font-size: 10px; }
+.file-list .chip.active { border-color: var(--brand); background: var(--brand-subtle); }
+.file-list button.chip { cursor: pointer; font-family: var(--font-mono); }
+.file-list button.chip:hover { border-color: var(--brand); }
+.file-list .chip button.use { color: var(--brand-link); }
+.file-list .chip.active button.use { color: var(--brand); cursor: default; }
 .file-list .chip { cursor: default; }
 .file-list .chip button { border: 0; background: transparent; color: var(--text-muted); padding: 0 2px; font-size: 12px; border-radius: 0; }
 .file-list .chip button:hover { color: var(--error); background: transparent; }

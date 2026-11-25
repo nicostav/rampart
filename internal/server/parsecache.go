@@ -58,7 +58,7 @@ func (c *parseCache) parseFirewall(s *Store, fw *Firewall) *parseResult {
 		if r.err == nil && len(r.top.Sites) > 0 {
 			detected := r.top.Sites[0].Meta.Vendor
 			if detected != "" && detected != "auto" && (fw.Vendor == "" || fw.Vendor == "auto") {
-				if uerr := s.UpdateFirewall(fw.ID, fw.Name, detected); uerr == nil {
+				if uerr := s.UpdateFirewall(fw.ID, fw.Name, detected, fw.ActiveFile); uerr == nil {
 					fw.Vendor = detected
 				}
 			}
@@ -72,6 +72,8 @@ func (c *parseCache) parseFirewall(s *Store, fw *Firewall) *parseResult {
 }
 
 // firewallSpec maps a firewall row + its files on disk to a project.Spec.
+// When fw.ActiveFile is set, only that file is parsed (all others stay on disk
+// but are ignored); otherwise all uploaded config files are merged into one spec.
 func firewallSpec(s *Store, fw *Firewall) (project.Spec, error) {
 	files, err := s.ListFiles(fw.ID)
 	if err != nil {
@@ -79,13 +81,19 @@ func firewallSpec(s *Store, fw *Firewall) (project.Spec, error) {
 	}
 	var cfg []string
 	counters := ""
+	active := ""
 	for _, f := range files {
 		p := filepath.Join(s.uploadDir(fw.ID), f.Name)
 		if strings.HasSuffix(f.Name, ".json") {
 			counters = p
-		} else {
+		} else if fw.ActiveFile != "" && f.Name == fw.ActiveFile {
+			active = p
+		} else if fw.ActiveFile == "" {
 			cfg = append(cfg, p)
 		}
+	}
+	if active != "" {
+		cfg = []string{active}
 	}
 	if len(cfg) == 0 {
 		return project.Spec{}, fmt.Errorf("no config files uploaded yet")

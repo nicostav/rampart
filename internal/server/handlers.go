@@ -147,18 +147,19 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 // ---- firewalls ----
 
 type firewallJSON struct {
-	ID       string      `json:"id"`
-	Name     string      `json:"name"`
-	Vendor   string      `json:"vendor"`
-	Owner    string      `json:"owner"`
-	Created  string      `json:"created"`
-	Files    []FileEntry `json:"files"`
-	FilesLen int         `json:"file_count"`
+	ID         string      `json:"id"`
+	Name       string      `json:"name"`
+	Vendor     string      `json:"vendor"`
+	ActiveFile string      `json:"active_file"` // "" = all uploaded files are merged
+	Owner      string      `json:"owner"`
+	Created    string      `json:"created"`
+	Files      []FileEntry `json:"files"`
+	FilesLen   int         `json:"file_count"`
 }
 
 func toFirewallJSON(f *Firewall, files []FileEntry) firewallJSON {
-	return firewallJSON{ID: f.ID, Name: f.Name, Vendor: f.Vendor, Owner: f.Owner,
-		Created: f.Created, Files: files, FilesLen: len(files)}
+	return firewallJSON{ID: f.ID, Name: f.Name, Vendor: f.Vendor, ActiveFile: f.ActiveFile,
+		Owner: f.Owner, Created: f.Created, Files: files, FilesLen: len(files)}
 }
 
 func (s *Server) handleListFirewalls(w http.ResponseWriter, r *http.Request) {
@@ -241,8 +242,9 @@ func (s *Server) handleUpdateFirewall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Name   string `json:"name"`
-		Vendor string `json:"vendor"`
+		Name       string  `json:"name"`
+		Vendor     string  `json:"vendor"`
+		ActiveFile *string `json:"active_file"` // nil = unchanged, "" = merge all files, else one file
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid JSON body")
@@ -258,11 +260,39 @@ func (s *Server) handleUpdateFirewall(w http.ResponseWriter, r *http.Request) {
 		}
 		fw.Vendor = body.Vendor
 	}
-	if err := s.Store.UpdateFirewall(fw.ID, fw.Name, fw.Vendor); err != nil {
+	if body.ActiveFile != nil {
+		name := *body.ActiveFile
+		if name == "" {
+			fw.ActiveFile = "" // merge all uploaded files
+		} else {
+			if sanitizeName(name) != name {
+				writeErr(w, http.StatusBadRequest, "bad file name")
+				return
+			}
+			files, err := s.Store.ListFiles(fw.ID)
+			if err != nil {
+				writeErr(w, http.StatusInternalServerError, "db error")
+				return
+			}
+			exists := false
+			for _, f := range files {
+				if f.Name == name {
+					exists = true
+					break
+				}
+			}
+			if !exists {
+				writeErr(w, http.StatusBadRequest, "no such uploaded file: "+name)
+				return
+			}
+			fw.ActiveFile = name
+		}
+	}
+	if err := s.Store.UpdateFirewall(fw.ID, fw.Name, fw.Vendor, fw.ActiveFile); err != nil {
 		writeErr(w, http.StatusInternalServerError, "db error")
 		return
 	}
-	s.Store.Audit(currentUser(r).Name, "firewall-update", fw.ID)
+	s.Store.Audit(currentUser(r).Name, "firewall-update", fw.ID+" active_file="+fw.ActiveFile)
 	s.cache.invalidate(fw.ID)
 	files, _ := s.Store.ListFiles(fw.ID)
 	writeJSON(w, http.StatusOK, toFirewallJSON(fw, files))
