@@ -239,48 +239,43 @@ async function setActiveFile(fw, name) {
       method: "PATCH", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ active_file: name }),
     });
-    toast(name ? `review uses ${name}` : "review uses all uploaded files (merged)");
+    toast(`review uses ${name}`);
     await refresh(); // re-renders the table and this dialog
   } catch (e) { toast(e.message, "err"); }
 }
 
 let fileSort = { key: "name", dir: 1 }; // name | size | uploaded_at
 
-// one row per uploaded file; f == null renders the "all files (merged)" row
+// one row per uploaded file; exactly one is active (the review always uses a single config)
 function fileRow(fw, f) {
-  const isActive = f ? fw.active_file === f.name : fw.active_file === "";
+  const isActive = fw.active_file === f.name;
   const tr = el("tr", isActive ? "active-row" : "");
 
   const useTd = el("td");
   const use = el("button", "use", isActive ? "✓ active" : "use");
   use.type = "button";
-  use.title = f
-    ? (isActive ? "this config is used for the review" : `use ${f.name} for the review`)
-    : "parse all uploaded config files together";
+  use.title = isActive ? "this config is used for the review" : `use ${f.name} for the review`;
   if (isActive) use.disabled = true;
-  else use.addEventListener("click", () => setActiveFile(fw, f ? f.name : ""));
+  else use.addEventListener("click", () => setActiveFile(fw, f.name));
   useTd.append(use);
 
-  const nameTd = el("td", "name", f ? f.name : "all files (merged)");
-  if (!f) nameTd.classList.add("muted");
-  if (f) nameTd.title = `${f.name} — ${fmtBytes(f.size)}, uploaded by ${f.uploaded_by || "?"} at ${(f.uploaded_at || "").slice(0, 19).replace("T", " ")}`;
-  const sizeTd = el("td", "num", f ? fmtBytes(f.size) : fmtBytes((fw.files || []).reduce((s, x) => s + x.size, 0)));
-  const byTd = el("td", null, f ? (f.uploaded_by || "—") : "—");
-  const atTd = el("td", null, f ? (f.uploaded_at || "").slice(0, 19).replace("T", " ") : "—");
+  const nameTd = el("td", "name", f.name);
+  nameTd.title = `${f.name} — ${fmtBytes(f.size)}, uploaded by ${f.uploaded_by || "?"} at ${(f.uploaded_at || "").slice(0, 19).replace("T", " ")}`;
+  const sizeTd = el("td", "num", fmtBytes(f.size));
+  const byTd = el("td", null, f.uploaded_by || "—");
+  const atTd = el("td", null, (f.uploaded_at || "").slice(0, 19).replace("T", " "));
 
   const actTd = el("td");
-  if (f) {
-    const x = el("button", "del", "×");
-    x.type = "button";
-    x.title = `delete ${f.name}`;
-    x.addEventListener("click", async () => {
-      try {
-        await apiJSON(`/api/firewalls/${fw.id}/files/${encodeURIComponent(f.name)}`, { method: "DELETE" });
-        await refresh();
-      } catch (e) { toast(e.message, "err"); }
-    });
-    actTd.append(x);
-  }
+  const x = el("button", "del", "×");
+  x.type = "button";
+  x.title = `delete ${f.name}`;
+  x.addEventListener("click", async () => {
+    try {
+      await apiJSON(`/api/firewalls/${fw.id}/files/${encodeURIComponent(f.name)}`, { method: "DELETE" });
+      await refresh();
+    } catch (e) { toast(e.message, "err"); }
+  });
+  actTd.append(x);
 
   tr.append(useTd, nameTd, sizeTd, byTd, atTd, actTd);
   return tr;
@@ -296,7 +291,6 @@ function renderFileTable(fw) {
     const vb = k === "size" ? b.size : k === "uploaded_at" ? b.uploaded_at : b.name;
     return (va < vb ? -1 : va > vb ? 1 : 0) * d;
   });
-  if (files.length > 1) tb.append(fileRow(fw, null));
   for (const f of files) tb.append(fileRow(fw, f));
   $$("#file-head th[data-sort]").forEach(th => {
     th.classList.toggle("sorted-asc", th.dataset.sort === k && d === 1);
@@ -309,7 +303,7 @@ async function renderUploadCard() {
   if (!fw) { hideUpload(); return; }
   $("#upload-title").textContent = `Manage configs — ${fw.name}`;
   $("#upload-sub").textContent =
-    `vendor: ${fw.vendor || "auto"} · ${fw.file_count} file(s) uploaded · review uses: ${fw.active_file || "all (merged)"}`;
+    `vendor: ${fw.vendor || "auto"} · ${fw.file_count} file(s) uploaded · review uses: ${fw.active_file || "—"}`;
   renderFileTable(fw);
 }
 
