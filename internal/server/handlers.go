@@ -168,8 +168,13 @@ func (s *Server) handleListFirewalls(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "db error")
 		return
 	}
+	// owners see their own firewalls, admins see all
+	u := currentUser(r)
 	out := []firewallJSON{}
 	for i := range fws {
+		if !canAccess(u, &fws[i]) {
+			continue
+		}
 		files, _ := s.Store.ListFiles(fws[i].ID)
 		out = append(out, toFirewallJSON(&fws[i], files))
 	}
@@ -221,7 +226,8 @@ func (s *Server) getFW(w http.ResponseWriter, r *http.Request) *Firewall {
 		return nil
 	}
 	if !canAccess(currentUser(r), fw) {
-		writeErr(w, http.StatusForbidden, "not your firewall (admin only)")
+		// 404, not 403: don't reveal that someone else's firewall ID exists
+		writeErr(w, http.StatusNotFound, "no such firewall")
 		return nil
 	}
 	return fw
@@ -490,12 +496,13 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		fw, err := s.Store.GetFirewall(id)
-		if err != nil || fw == nil {
-			writeErr(w, http.StatusNotFound, "no such firewall "+id)
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, "db error")
 			return
 		}
-		if !canAccess(u, fw) {
-			writeErr(w, http.StatusForbidden, "not your firewall: "+id)
+		if fw == nil || !canAccess(u, fw) {
+			// same answer for "missing" and "not yours": no existence oracle
+			writeErr(w, http.StatusNotFound, "no such firewall "+id)
 			return
 		}
 		pr := s.cache.parseFirewall(s.Store, fw)

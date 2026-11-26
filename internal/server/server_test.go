@@ -428,10 +428,45 @@ func TestOwnership(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("bob login = %d", code)
 	}
-	// bob cannot read admin's firewall data
-	code, _, _ = bob.do("GET", "/api/firewalls/"+fw.ID+"/data", nil, "")
-	if code != http.StatusForbidden {
-		t.Fatalf("bob GET admin firewall = %d, want 403", code)
+	// bob cannot touch admin's firewall through any endpoint, and the answer
+	// is the same 404 as for a nonexistent ID (no existence oracle)
+	missing := "0123456789abcdef"
+	for _, ep := range []struct{ method, path string }{
+		{"GET", ""}, {"PATCH", ""}, {"DELETE", ""},
+		{"GET", "/files"}, {"GET", "/data"}, {"GET", "/audit"},
+		{"POST", "/upload"}, {"DELETE", "/files/x"},
+	} {
+		code, _, _ = bob.do(ep.method, "/api/firewalls/"+fw.ID+ep.path, map[string]string{}, "")
+		codeMissing, _, _ := bob.do(ep.method, "/api/firewalls/"+missing+ep.path, map[string]string{}, "")
+		if code != http.StatusNotFound || codeMissing != http.StatusNotFound {
+			t.Fatalf("bob %s %s = %d (missing id: %d), want 404 for both", ep.method, ep.path, code, codeMissing)
+		}
+	}
+	code, _, _ = bob.do("POST", "/api/review", map[string]any{"ids": []string{fw.ID}}, "")
+	if code != http.StatusNotFound {
+		t.Fatalf("bob review of admin firewall = %d, want 404", code)
+	}
+	// the list only contains the caller's own firewalls (admin sees all)
+	_, raw, _ = bob.do("POST", "/api/firewalls", map[string]string{"name": "Bobs"}, "")
+	var bobFw firewallJSON
+	json.Unmarshal(raw, &bobFw)
+	listIDs := func(c *client) []string {
+		_, raw, _ := c.do("GET", "/api/firewalls", nil, "")
+		var l struct {
+			Firewalls []firewallJSON `json:"firewalls"`
+		}
+		json.Unmarshal(raw, &l)
+		var ids []string
+		for _, f := range l.Firewalls {
+			ids = append(ids, f.ID)
+		}
+		return ids
+	}
+	if ids := listIDs(bob); len(ids) != 1 || ids[0] != bobFw.ID {
+		t.Fatalf("bob's list = %v, want only %s", ids, bobFw.ID)
+	}
+	if ids := listIDs(admin); len(ids) != 2 {
+		t.Fatalf("admin's list = %v, want both firewalls", ids)
 	}
 	// non-admin cannot create users
 	code, _, _ = bob.do("POST", "/api/users", map[string]string{"name": "x", "password": "xxxxxxxx"}, "")
