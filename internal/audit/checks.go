@@ -131,7 +131,7 @@ type addrSide struct {
 	nets   []netip.Prefix // collapsed nets of the names
 }
 
-// policyInfo is everything policyCovers needs about one policy, resolved once.
+// policyInfo is everything the coverage test needs about one policy, resolved once.
 type policyInfo struct {
 	pol              model.Policy
 	srcIntf, dstIntf ifSet
@@ -196,16 +196,6 @@ func (c *policyInfo) covers(s *policyInfo) bool {
 	return true
 }
 
-// policyCovers reports whether policy cover matches a superset of the traffic
-// policy sub matches. One-off form of policyInfo.covers; checks that compare
-// many pairs build the policyInfo values once instead.
-func policyCovers(_ *model.Site, ctx *fwanalysis.Ctx, cover, sub model.Policy) bool {
-	if ctx == nil || ctx.Obj == nil {
-		return false
-	}
-	return newPolicyInfo(ctx, cover).covers(newPolicyInfo(ctx, sub))
-}
-
 func containsAll(names []string) bool {
 	for _, n := range names {
 		if isAllAddr(n) {
@@ -222,10 +212,6 @@ func containsAllSvc(names []string) bool {
 		}
 	}
 	return false
-}
-
-func finding(ref, text string) model.Finding {
-	return model.Finding{Ref: ref, Text: text}
 }
 
 func fmtFinding(ref, format string, args ...any) model.Finding {

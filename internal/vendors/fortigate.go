@@ -445,8 +445,8 @@ func fgMatchCounters(policies []model.Policy, rows []map[string]any, warnings *[
 		action, _ := r["Action"].(string)
 		log, _ := r["Log"].(string)
 		svc, _ := r["Service"].(string)
-		ok := strings.ToLower(action) == p.Action &&
-			strings.ToLower(log) == strings.ToLower(logMap[p.Logtraffic]) &&
+		ok := strings.EqualFold(action, p.Action) &&
+			strings.EqualFold(log, logMap[p.Logtraffic]) &&
 			len(strings.Fields(svc)) == len(strings.Fields(strings.Join(p.Service, " ")))
 		if !ok {
 			mism = append(mism, p.ID)

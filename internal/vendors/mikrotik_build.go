@@ -521,9 +521,7 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			}
 			mtMatchCounters(nonTunnel, rows, &warnings)
 			// write back by seq (non-tunnel policies are the first len(nonTunnel))
-			for i := range nonTunnel {
-				policies[i] = nonTunnel[i]
-			}
+			copy(policies, nonTunnel)
 		}
 	}
 

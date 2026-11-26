@@ -664,9 +664,7 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 				}
 			}
 			bsMatchCounters(nonTunnel, rows, &warnings)
-			for i := range nonTunnel { // non-tunnel policies are the first len(nonTunnel)
-				policies[i] = nonTunnel[i]
-			}
+			copy(policies, nonTunnel) // non-tunnel policies are the first len(nonTunnel)
 		}
 	}
 

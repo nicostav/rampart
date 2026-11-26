@@ -704,12 +704,3 @@ func fgAnyList(v any) []string {
 	}
 	return nil
 }
-
-func fgAnyListDefault(m map[string]any, key string, def []any) []any {
-	if v, ok := m[key]; ok {
-		if l, ok := v.([]any); ok {
-			return l
-		}
-	}
-	return def
-}

@@ -322,9 +322,7 @@ func (l *Labeler) Label(nets []netip.Prefix) []model.NetLabel {
 		} else {
 			text = u32ToAddr(rng[0]).String() + " – " + u32ToAddr(rng[1]).String()
 		}
-		if strings.HasSuffix(text, "/32") {
-			text = text[:len(text)-3]
-		}
+		text = strings.TrimSuffix(text, "/32")
 		names := append([]string{}, l.exact[rng]...)
 		sort.SliceStable(names, func(i, j int) bool {
 			ci, cj := strings.Contains(names[i], "address"), strings.Contains(names[j], "address")
