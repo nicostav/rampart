@@ -78,11 +78,24 @@ func (n *bsNode) has(path ...string) bool {
 
 // parseBsXML parses one config.xml document into a tree rooted at the
 // document element (<pfsense …> or <opnsense …>).
+//
+// The input is untrusted (uploaded by any logged-in user), so the tree is
+// bounded: real pfSense/OPNsense exports nest ~10 levels and hold well under
+// 100k elements. Without limits a file of "<a/>" repeated yields millions of
+// nodes (and a map per node) and exhausts memory, and "Text +=" on a node whose
+// text is split by many comments/CDATA sections was quadratic.
+var (
+	maxBsDepth = 64 // vars (not consts) so tests can lower them
+	maxBsNodes = 1_000_000
+)
+
 func parseBsXML(text string) (*bsNode, error) {
 	text = strings.TrimPrefix(text, "\xef\xbb\xbf") // UTF-8 BOM
 	dec := xml.NewDecoder(strings.NewReader(text))
 	var stack []*bsNode
+	var texts []*strings.Builder // parallel to stack; nil until a node gets text
 	var root *bsNode
+	nodes := 0
 	for {
 		tok, err := dec.Token()
 		if err == io.EOF {
@@ -93,9 +106,18 @@ func parseBsXML(text string) (*bsNode, error) {
 		}
 		switch t := tok.(type) {
 		case xml.StartElement:
-			n := &bsNode{Name: t.Name.Local, Attrs: map[string]string{}}
-			for _, a := range t.Attr {
-				n.Attrs[a.Name.Local] = a.Value
+			if nodes++; nodes > maxBsNodes {
+				return nil, fmt.Errorf("config.xml has more than %d elements", maxBsNodes)
+			}
+			if len(stack) >= maxBsDepth {
+				return nil, fmt.Errorf("config.xml is nested deeper than %d levels", maxBsDepth)
+			}
+			n := &bsNode{Name: t.Name.Local}
+			if len(t.Attr) > 0 { // most elements have none: don't allocate a map each
+				n.Attrs = make(map[string]string, len(t.Attr))
+				for _, a := range t.Attr {
+					n.Attrs[a.Name.Local] = a.Value
+				}
 			}
 			if len(stack) == 0 {
 				if root != nil {
@@ -107,13 +129,22 @@ func parseBsXML(text string) (*bsNode, error) {
 				parent.Children = append(parent.Children, n)
 			}
 			stack = append(stack, n)
+			texts = append(texts, nil)
 		case xml.CharData:
 			if len(stack) > 0 {
-				stack[len(stack)-1].Text += string(t)
+				i := len(stack) - 1
+				if texts[i] == nil {
+					texts[i] = &strings.Builder{}
+				}
+				texts[i].Write(t)
 			}
 		case xml.EndElement:
 			if len(stack) > 0 {
-				stack = stack[:len(stack)-1]
+				i := len(stack) - 1
+				if texts[i] != nil {
+					stack[i].Text = texts[i].String()
+				}
+				stack, texts = stack[:i], texts[:i]
 			}
 		}
 	}
