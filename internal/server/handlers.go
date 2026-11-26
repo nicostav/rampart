@@ -5,11 +5,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"fwreview/internal/fwanalysis"
@@ -314,6 +316,7 @@ func (s *Server) handleDeleteFirewall(w http.ResponseWriter, r *http.Request) {
 	if fw == nil {
 		return
 	}
+	defer s.lockFW(fw.ID)()
 	if err := s.Store.DeleteFirewall(fw.ID); err != nil {
 		writeErr(w, http.StatusInternalServerError, "could not delete: "+err.Error())
 		return
@@ -342,54 +345,58 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := currentUser(r)
-	var saved []string
-	var rejected []string
+	var saved, rejected []string
+	failCode, failMsg := 0, ""
+
+	// one writer per firewall: concurrent uploads/deletes of the same file
+	// must not interleave
+	unlock := s.lockFW(fw.ID)
+	dir := s.Store.uploadDir(fw.ID)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		unlock()
+		writeErr(w, http.StatusInternalServerError, "cannot store file")
+		return
+	}
 	for _, h := range heads {
 		name := sanitizeName(h.Filename)
 		if name == "" {
 			rejected = append(rejected, h.Filename)
 			continue
 		}
-		src, err := h.Open()
-		if err != nil {
-			writeErr(w, http.StatusBadRequest, "cannot read upload "+h.Filename)
-			return
-		}
-		dstPath := filepath.Join(s.Store.uploadDir(fw.ID), name)
-		dst, err := os.Create(dstPath)
-		if err != nil {
-			src.Close()
-			writeErr(w, http.StatusInternalServerError, "cannot store file")
-			return
-		}
-		n, cpErr := io.Copy(dst, src)
-		src.Close()
-		dst.Close()
-		if cpErr != nil {
-			os.Remove(dstPath)
-			writeErr(w, http.StatusInternalServerError, "write failed (too large? max 64 MB)")
-			return
+		n, code, msg := saveUpload(dir, name, h)
+		if msg != "" {
+			failCode, failMsg = code, msg+" ("+h.Filename+")"
+			break
 		}
 		if err := s.Store.AddFile(fw.ID, name, n, u.Name); err != nil {
-			writeErr(w, http.StatusInternalServerError, "db error")
-			return
+			failCode, failMsg = http.StatusInternalServerError, "db error"
+			break
 		}
 		saved = append(saved, name)
+	}
+	// Whatever was saved before a failure is on disk and in the DB, so it is
+	// audited, activated and the cache invalidated no matter how the batch ended.
+	if len(saved) > 0 {
+		s.Store.Audit(u.Name, "upload", fw.ID+": "+strings.Join(saved, ", "))
+		// a fresh upload always becomes the active config (last non-.json file of the batch)
+		for i := len(saved) - 1; i >= 0; i-- {
+			if !strings.HasSuffix(saved[i], ".json") {
+				s.Store.SetActiveFile(fw.ID, saved[i])
+				fw.ActiveFile = saved[i]
+				break
+			}
+		}
+		s.cache.invalidate(fw.ID)
+	}
+	unlock()
+	if failMsg != "" {
+		writeJSON(w, failCode, map[string]any{"error": failMsg, "saved": saved, "rejected": rejected})
+		return
 	}
 	if len(saved) == 0 {
 		writeErr(w, http.StatusBadRequest, "no usable filenames: "+strings.Join(rejected, ", "))
 		return
 	}
-	s.Store.Audit(u.Name, "upload", fw.ID+": "+strings.Join(saved, ", "))
-	// a fresh upload always becomes the active config (last non-.json file of the batch)
-	for i := len(saved) - 1; i >= 0; i-- {
-		if !strings.HasSuffix(saved[i], ".json") {
-			s.Store.SetActiveFile(fw.ID, saved[i])
-			fw.ActiveFile = saved[i]
-			break
-		}
-	}
-	s.cache.invalidate(fw.ID)
 
 	resp := map[string]any{"saved": saved, "rejected": rejected}
 	pr := s.cache.parseFirewall(s.Store, fw)
@@ -404,6 +411,50 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, resp)
+}
+
+// saveUpload stores one uploaded part as dir/name atomically: the content goes
+// to a temp file in the same directory and is renamed into place only after it
+// was written and synced completely. A failed or oversized upload therefore
+// never truncates or removes the previously stored file of that name (the old
+// code os.Create'd the target first). On failure it returns the HTTP status
+// and a client-safe message (no internal paths).
+func saveUpload(dir, name string, h *multipart.FileHeader) (n int64, code int, msg string) {
+	src, err := h.Open()
+	if err != nil {
+		return 0, http.StatusBadRequest, "cannot read upload"
+	}
+	defer src.Close()
+	tmp, err := os.CreateTemp(dir, ".upload-*") // 0600
+	if err != nil {
+		return 0, http.StatusInternalServerError, "cannot store file"
+	}
+	tmpPath := tmp.Name()
+	n, err = io.Copy(tmp, src)
+	if err == nil {
+		err = tmp.Sync()
+	}
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(tmpPath)
+		return 0, http.StatusInternalServerError, "write failed (too large? max 64 MB)"
+	}
+	if err := os.Rename(tmpPath, filepath.Join(dir, name)); err != nil {
+		os.Remove(tmpPath)
+		return 0, http.StatusInternalServerError, "cannot store file"
+	}
+	return n, 0, ""
+}
+
+// lockFW serializes mutations (upload, delete) of one firewall's files.
+// It returns the unlock func.
+func (s *Server) lockFW(id string) func() {
+	v, _ := s.fwLocks.LoadOrStore(id, &sync.Mutex{})
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
 }
 
 func (s *Server) handleListFiles(w http.ResponseWriter, r *http.Request) {
@@ -429,6 +480,7 @@ func (s *Server) handleDeleteFile(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "bad file name")
 		return
 	}
+	defer s.lockFW(fw.ID)()
 	if err := s.Store.DeleteFile(fw.ID, name); err != nil {
 		writeErr(w, http.StatusInternalServerError, "could not delete: "+err.Error())
 		return

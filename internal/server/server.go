@@ -13,6 +13,7 @@ import (
 	"net/netip"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"fwreview/internal/audit"
@@ -30,6 +31,7 @@ type Server struct {
 	limiter *rateLimiter
 	rules   *audit.Store   // YAML rule set, hot-reloaded from <DataDir>/rules.yaml
 	trusted []netip.Prefix // proxies whose X-Forwarded-For is honored (default: none)
+	fwLocks sync.Map       // firewall id -> *sync.Mutex, serializes file mutations
 }
 
 func New(st *Store, webDir string) *Server {
