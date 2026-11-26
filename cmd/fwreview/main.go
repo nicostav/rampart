@@ -34,6 +34,8 @@ func main() {
 		code = runServe(os.Args[2:])
 	case "init-admin":
 		code = runInitAdmin(os.Args[2:])
+	case "healthcheck":
+		code = runHealthcheck(os.Args[2:])
 	default:
 		usage()
 		code = 2
@@ -49,6 +51,7 @@ Usage:
   fwreview audit [flags]   run the YAML-configured config audit over export files
   fwreview serve [flags]   run the HTTP server (phase 3)
   fwreview init-admin      create the first admin user (phase 3)
+  fwreview healthcheck     probe a running server (exit 0 = healthy; for container healthchecks)
 
 parse flags:
   -s, --site NAME_OR_FILE...   one site: optional name followed by its files (repeatable)

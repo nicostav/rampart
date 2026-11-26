@@ -69,6 +69,18 @@ func (s *Server) Handler() http.Handler {
 	authed.HandleFunc("POST /api/review", s.handleReview)
 	mux.Handle("/api/", s.requireAuth(authed))
 
+	// liveness/readiness for the container healthcheck: no auth, no data
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if err := s.Store.Ping(ctx); err != nil {
+			http.Error(w, "db unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Write([]byte("ok\n"))
+	})
+
 	// static UI
 	mux.Handle("GET /static/", http.StripPrefix("/static/",
 		http.FileServer(http.Dir(s.WebDir+"/static"))))

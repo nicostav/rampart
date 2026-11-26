@@ -123,3 +123,15 @@ func TestCrossSiteWritesRejected(t *testing.T) {
 		t.Errorf("cross-site GET = %d", code)
 	}
 }
+
+func TestHealthzUnauthenticated(t *testing.T) {
+	_, st, ts := newTestServer(t)
+	code, _ := rawDo(t, "GET", ts.URL+"/healthz", nil, "")
+	if code != 200 {
+		t.Fatalf("/healthz = %d", code)
+	}
+	st.Close() // a dead database must turn the probe red
+	if code, _ := rawDo(t, "GET", ts.URL+"/healthz", nil, ""); code != 503 {
+		t.Fatalf("/healthz with closed DB = %d, want 503", code)
+	}
+}

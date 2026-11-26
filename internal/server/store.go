@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -257,6 +258,9 @@ func (s *Store) Housekeeping() error {
 func isCountersName(name string) bool { return strings.HasSuffix(strings.ToLower(name), ".json") }
 
 const sqlNotCounters = "lower(f.name) NOT LIKE '%.json'"
+
+// Ping checks that the database answers.
+func (s *Store) Ping(ctx context.Context) error { return s.db.PingContext(ctx) }
 
 func (s *Store) Close() error { return s.db.Close() }
 
