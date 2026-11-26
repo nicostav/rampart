@@ -206,6 +206,13 @@ func (s *Store) ListFirewalls() ([]Firewall, error) {
 	return out, rows.Err()
 }
 
+// CountFirewallsByOwner returns how many firewalls the named user owns.
+func (s *Store) CountFirewallsByOwner(owner string) (int, error) {
+	var n int
+	err := s.db.QueryRow("SELECT COUNT(*) FROM firewalls WHERE owner = ?", owner).Scan(&n)
+	return n, err
+}
+
 func (s *Store) CreateFirewall(f Firewall) error {
 	_, err := s.db.Exec("INSERT INTO firewalls(id, name, vendor, owner, created) VALUES (?,?,?,?,?)",
 		f.ID, f.Name, f.Vendor, f.Owner, f.Created)

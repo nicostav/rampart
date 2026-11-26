@@ -34,6 +34,13 @@ FW_TRUSTED_PROXIES=172.16.0.0/12   # comma-separated CIDRs/IPs; find yours with:
 
 The right-most hop that is not itself a trusted proxy is taken as the client.
 
+## Limits
+
+Uploads are limited per request (64 MB), per file (32 MB), per firewall
+(50 files, 128 MB in total) and per non-admin user (100 firewalls); a review
+covers at most 20 firewalls. Exceeding a limit returns HTTP 413 or 429 with a
+message. The limits are constants in `internal/server/handlers.go`.
+
 ## Backup and reset
 
 Everything lives in the volume: `fw-reviewer.db` (users, sessions, firewalls,

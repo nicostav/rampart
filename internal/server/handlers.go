@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -21,6 +22,16 @@ import (
 )
 
 const maxUploadBytes = 64 << 20 // 64 MB total per request
+
+// Storage quotas (an authenticated user could otherwise fill the disk with
+// unlimited 64 MB requests). Real exports are a few MB.
+// (vars, not consts, so tests can lower them.)
+var (
+	maxFileBytes        = 32 << 20  // one config file
+	maxFilesPerFirewall = 50        // files kept per firewall
+	maxBytesPerFirewall = 128 << 20 // total bytes kept per firewall
+	maxFirewallsPerUser = 100       // non-admin users
+)
 
 // maxReviewSites bounds one /api/review request (cross-site linking is
 // quadratic in the number of sites).
@@ -205,6 +216,12 @@ func (s *Server) handleCreateFirewall(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "unknown vendor "+vendor+" (known: "+strings.Join(vendors.Names(), ", ")+")")
 		return
 	}
+	if !u.IsAdmin {
+		if n, err := s.Store.CountFirewallsByOwner(u.Name); err == nil && n >= maxFirewallsPerUser {
+			writeErr(w, http.StatusTooManyRequests, "firewall limit reached (max "+strconv.Itoa(maxFirewallsPerUser)+" per user)")
+			return
+		}
+	}
 	fw := Firewall{ID: newID(), Name: strings.TrimSpace(body.Name), Vendor: vendor, Owner: u.Name, Created: now()}
 	if err := s.Store.CreateFirewall(fw); err != nil {
 		writeErr(w, http.StatusInternalServerError, "could not create firewall: "+err.Error())
@@ -339,22 +356,21 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes)
-	if err := r.ParseMultipartForm(32 << 20); err != nil {
-		writeErr(w, http.StatusBadRequest, "multipart parse failed (too large? max 64 MB): "+err.Error())
-		return
-	}
-	form := r.MultipartForm
-	heads := append(form.File["files"], form.File["file"]...)
-	if len(heads) == 0 {
-		writeErr(w, http.StatusBadRequest, "no files in form field 'files'")
+	// Stream the parts straight into the firewall's upload dir. ParseMultipartForm
+	// buffered up to 32 MB per request in RAM and spilled the rest to os.TempDir(),
+	// which does not exist in the scratch image (32-64 MB uploads failed).
+	mr, err := r.MultipartReader()
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "expected a multipart/form-data upload")
 		return
 	}
 	u := currentUser(r)
 	var saved, rejected []string
 	failCode, failMsg := 0, ""
+	fileParts := 0
 
 	// one writer per firewall: concurrent uploads/deletes of the same file
-	// must not interleave
+	// must not interleave (and the quotas below must see a stable file set)
 	unlock := s.lockFW(fw.ID)
 	dir := s.Store.uploadDir(fw.ID)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -362,21 +378,60 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "cannot store file")
 		return
 	}
-	for _, h := range heads {
-		name := sanitizeName(h.Filename)
+	existing, err := s.Store.ListFiles(fw.ID)
+	if err != nil {
+		unlock()
+		writeErr(w, http.StatusInternalServerError, "db error")
+		return
+	}
+	sizes := map[string]int64{}
+	var total int64
+	for _, f := range existing {
+		sizes[f.Name] = f.Size
+		total += f.Size
+	}
+	for {
+		part, err := mr.NextPart()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			failCode, failMsg = uploadReadError(err)
+			break
+		}
+		if (part.FormName() != "files" && part.FormName() != "file") || part.FileName() == "" {
+			continue // not a file field
+		}
+		fileParts++
+		name := sanitizeName(part.FileName())
 		if name == "" {
-			rejected = append(rejected, h.Filename)
+			rejected = append(rejected, part.FileName())
 			continue
 		}
-		n, code, msg := saveUpload(dir, name, h)
+		// quotas: replacing a file does not count as a new one
+		old, replacing := sizes[name]
+		if !replacing && len(sizes) >= maxFilesPerFirewall {
+			failCode, failMsg = http.StatusTooManyRequests,
+				"too many files for this firewall (max "+strconv.Itoa(maxFilesPerFirewall)+"); delete some first"
+			break
+		}
+		limit := min(int64(maxFileBytes), int64(maxBytesPerFirewall)-(total-old))
+		if limit <= 0 {
+			failCode, failMsg = http.StatusRequestEntityTooLarge,
+				"storage quota for this firewall is used up (max "+strconv.Itoa(maxBytesPerFirewall>>20)+" MB)"
+			break
+		}
+		n, code, msg := saveUpload(dir, name, part, limit)
 		if msg != "" {
-			failCode, failMsg = code, msg+" ("+h.Filename+")"
+			failCode, failMsg = code, msg+" ("+name+")"
 			break
 		}
 		if err := s.Store.AddFile(fw.ID, name, n, u.Name); err != nil {
 			failCode, failMsg = http.StatusInternalServerError, "db error"
 			break
 		}
+		total += n - old
+		sizes[name] = n
 		saved = append(saved, name)
 	}
 	// Whatever was saved before a failure is on disk and in the DB, so it is
@@ -396,6 +451,10 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	unlock()
 	if failMsg != "" {
 		writeJSON(w, failCode, map[string]any{"error": failMsg, "saved": saved, "rejected": rejected})
+		return
+	}
+	if fileParts == 0 {
+		writeErr(w, http.StatusBadRequest, "no files in form field 'files'")
 		return
 	}
 	if len(saved) == 0 {
@@ -424,18 +483,16 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 // never truncates or removes the previously stored file of that name (the old
 // code os.Create'd the target first). On failure it returns the HTTP status
 // and a client-safe message (no internal paths).
-func saveUpload(dir, name string, h *multipart.FileHeader) (n int64, code int, msg string) {
-	src, err := h.Open()
-	if err != nil {
-		return 0, http.StatusBadRequest, "cannot read upload"
-	}
-	defer src.Close()
+//
+// At most limit bytes are accepted; a longer part is rejected with 413 and
+// nothing is stored.
+func saveUpload(dir, name string, src io.Reader, limit int64) (n int64, code int, msg string) {
 	tmp, err := os.CreateTemp(dir, ".upload-*") // 0600
 	if err != nil {
 		return 0, http.StatusInternalServerError, "cannot store file"
 	}
 	tmpPath := tmp.Name()
-	n, err = io.Copy(tmp, src)
+	n, err = io.Copy(tmp, io.LimitReader(src, limit+1)) // +1 to detect "over the limit"
 	if err == nil {
 		err = tmp.Sync()
 	}
@@ -444,13 +501,31 @@ func saveUpload(dir, name string, h *multipart.FileHeader) (n int64, code int, m
 	}
 	if err != nil {
 		os.Remove(tmpPath)
-		return 0, http.StatusInternalServerError, "write failed (too large? max 64 MB)"
+		code, msg := uploadReadError(err)
+		return 0, code, msg
+	}
+	if n > limit {
+		os.Remove(tmpPath)
+		return 0, http.StatusRequestEntityTooLarge, "file too large (max " + strconv.FormatInt(limit>>20, 10) + " MB)"
 	}
 	if err := os.Rename(tmpPath, filepath.Join(dir, name)); err != nil {
 		os.Remove(tmpPath)
 		return 0, http.StatusInternalServerError, "cannot store file"
 	}
 	return n, 0, ""
+}
+
+// uploadReadError maps an error from reading the request body to a status and
+// a client-safe message.
+func uploadReadError(err error) (int, string) {
+	var tooBig *http.MaxBytesError
+	if errors.As(err, &tooBig) {
+		return http.StatusRequestEntityTooLarge, "upload too large (max " + strconv.Itoa(maxUploadBytes>>20) + " MB per request)"
+	}
+	if errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, multipart.ErrMessageTooLarge) {
+		return http.StatusBadRequest, "malformed or truncated multipart body"
+	}
+	return http.StatusInternalServerError, "write failed"
 }
 
 // lockFW serializes mutations (upload, delete) of one firewall's files.
