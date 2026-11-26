@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -20,6 +21,10 @@ import (
 )
 
 const maxUploadBytes = 64 << 20 // 64 MB total per request
+
+// maxReviewSites bounds one /api/review request (cross-site linking is
+// quadratic in the number of sites).
+const maxReviewSites = 20
 
 var fwIDRe = regexp.MustCompile(`^[0-9a-f]{16}$`)
 var safeNameRe = regexp.MustCompile(`^[\w.\-]+$`)
@@ -540,13 +545,28 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "ids required")
 		return
 	}
+	// LinkSites is O(sites²) over tunnels and path computation is worse: bound
+	// the request, and reject duplicates (they only multiply the work)
+	if len(body.IDs) > maxReviewSites {
+		writeErr(w, http.StatusBadRequest, "too many firewalls in one review (max "+strconv.Itoa(maxReviewSites)+")")
+		return
+	}
 	var sites []fwanalysis.SiteCtx
 	var siteData []model.Site
-	for _, id := range body.IDs {
+	seenIDs := map[string]bool{}
+	for _, id := range body.IDs { // validate everything before parsing anything
 		if !fwIDRe.MatchString(id) {
 			writeErr(w, http.StatusBadRequest, "bad id "+id)
 			return
 		}
+		if seenIDs[id] {
+			writeErr(w, http.StatusBadRequest, "duplicate id "+id)
+			return
+		}
+		seenIDs[id] = true
+	}
+	seenSite := map[string]bool{}
+	for _, id := range body.IDs {
 		fw, err := s.Store.GetFirewall(id)
 		if err != nil {
 			writeErr(w, http.StatusInternalServerError, "db error")
@@ -565,8 +585,17 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 		// LinkSites writes "Peer: …" info into the zones: link private clones,
 		// never the cached per-firewall data (shared by all requests)
 		cc := pr.ctx.CloneForLinking()
-		sites = append(sites, fwanalysis.SiteCtx{ID: fw.Name, Ctx: cc})
+		// site ids are firewall names, which are not unique: two firewalls
+		// named alike would collide in links and in the audits map, so make
+		// the ids unique within this review (same scheme as project.BuildProject)
+		siteID := fw.Name
+		for seenSite[siteID] {
+			siteID += "'"
+		}
+		seenSite[siteID] = true
+		sites = append(sites, fwanalysis.SiteCtx{ID: siteID, Ctx: cc})
 		site := pr.top.Sites[0]
+		site.ID = siteID
 		site.Zones = cc.Data.Zones
 		siteData = append(siteData, site)
 	}
