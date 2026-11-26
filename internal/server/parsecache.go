@@ -2,7 +2,9 @@ package server
 
 import (
 	"fmt"
+	"log"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 
@@ -14,9 +16,27 @@ import (
 // parseCache memoizes the parse result per firewall and invalidates on
 // upload/delete/rename. Parsing is cheap (ms), so an in-memory cache is
 // enough; the uploaded files on disk are the source of truth.
+//
+// Concurrency: requests for the same firewall share one in-flight parse
+// (otherwise N concurrent requests parse N times), and every invalidate bumps
+// a per-firewall generation. A parse only stores its result when the
+// generation did not change while it ran: a parse that raced with an
+// upload/delete (and may have read a half-replaced file) must never populate
+// the cache after the invalidation, and a request made after the invalidation
+// never joins a parse that started before it.
 type parseCache struct {
-	mu sync.Mutex
-	m  map[string]*parseResult
+	mu       sync.Mutex
+	m        map[string]*parseResult
+	gen      map[string]uint64
+	inflight map[string]*parseCall
+
+	afterParse func() // test seam: runs at the end of every real parse
+}
+
+type parseCall struct {
+	gen  uint64
+	done chan struct{}
+	res  *parseResult
 }
 
 type parseResult struct {
@@ -25,24 +45,63 @@ type parseResult struct {
 	err error
 }
 
-func newParseCache() *parseCache { return &parseCache{m: map[string]*parseResult{}} }
+func newParseCache() *parseCache {
+	return &parseCache{
+		m:        map[string]*parseResult{},
+		gen:      map[string]uint64{},
+		inflight: map[string]*parseCall{},
+	}
+}
 
 func (c *parseCache) invalidate(fwID string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	delete(c.m, fwID)
+	c.gen[fwID]++
 }
 
-// parseFirewall parses one firewall's uploaded files (cached).
+// parseFirewall parses one firewall's uploaded files (cached, deduplicated).
 func (c *parseCache) parseFirewall(s *Store, fw *Firewall) *parseResult {
 	c.mu.Lock()
 	if r, ok := c.m[fw.ID]; ok {
 		c.mu.Unlock()
 		return r
 	}
+	if call, ok := c.inflight[fw.ID]; ok && call.gen == c.gen[fw.ID] {
+		c.mu.Unlock()
+		<-call.done
+		return call.res
+	}
+	call := &parseCall{gen: c.gen[fw.ID], done: make(chan struct{})}
+	c.inflight[fw.ID] = call
 	c.mu.Unlock()
 
-	r := &parseResult{}
+	// whatever happens (including a parser panic on hostile input), waiters
+	// are released and the in-flight slot is freed
+	defer func() {
+		c.mu.Lock()
+		if c.inflight[fw.ID] == call {
+			delete(c.inflight, fw.ID)
+		}
+		if call.gen == c.gen[fw.ID] { // not invalidated while we parsed
+			c.m[fw.ID] = call.res
+		}
+		c.mu.Unlock()
+		close(call.done)
+	}()
+	call.res = c.parse(s, fw)
+	return call.res
+}
+
+// parse does the actual work; a parser panic becomes an error result.
+func (c *parseCache) parse(s *Store, fw *Firewall) (r *parseResult) {
+	defer func() {
+		if p := recover(); p != nil {
+			log.Printf("[!] parser panic for firewall %s: %v\n%s", fw.ID, p, debug.Stack())
+			r = &parseResult{err: fmt.Errorf("config could not be parsed (internal parser error)")}
+		}
+	}()
+	r = &parseResult{}
 	spec, err := firewallSpec(s, fw)
 	if err != nil {
 		r.err = err
@@ -78,10 +137,9 @@ func (c *parseCache) parseFirewall(s *Store, fw *Firewall) *parseResult {
 			}
 		}
 	}
-
-	c.mu.Lock()
-	c.m[fw.ID] = r
-	c.mu.Unlock()
+	if c.afterParse != nil {
+		c.afterParse()
+	}
 	return r
 }
 
