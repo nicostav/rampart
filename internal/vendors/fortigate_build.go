@@ -148,7 +148,6 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			}
 		}
 		s := fgSettings(e.Node.Settings)
-		redactSecretKeys(s, "psksecret")
 		entry := model.IPsec{Name: e.Name, Settings: s, Phase2: phase2}
 		// dynamic / mode-cfg phase1 = client-to-site (dialup), not site-to-site
 		if fgFirst(e.Node.Settings, "type") == "dynamic" || slices.Contains(e.Node.Settings["mode-cfg"], "enable") {

@@ -148,7 +148,6 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			continue
 		}
 		s := mtSettings(e)
-		redactSecretKeys(s, "private-key")
 		wgIdx[e["name"]] = len(wireguard)
 		wireguard = append(wireguard, model.Wireguard{Name: e["name"], Settings: s, Peers: []model.WireguardPeer{}})
 	}
@@ -167,7 +166,6 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 				i = wgIdx[iface]
 			}
 			s := mtSettings(e)
-			redactSecretKeys(s, "preshared-key")
 			pname := e["name"]
 			if pname == "" {
 				pname = e["comment"]
@@ -194,7 +192,6 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			name = "mode-config"
 		}
 		s := mtSettings(e)
-		redactSecretKeys(s, "secret", "password", "preshared-key")
 		modeCfgIdx[name] = len(dialup)
 		dialup = append(dialup, model.IPsec{Name: name, Settings: s, Phase2: []model.NamedSettings{}})
 	}
@@ -228,7 +225,6 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			i = modeCfgIdx[mc]
 		}
 		s := mtSettings(e)
-		redactSecretKeys(s, "secret", "password", "preshared-key")
 		idName := e["remote-id"]
 		if idName == "" {
 			idName = e["my-id"]
@@ -950,5 +946,5 @@ func mtSettings(e map[string]string) map[string]any {
 	for k, v := range e {
 		out[k] = v
 	}
-	return out
+	return redactSecrets(out)
 }

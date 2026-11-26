@@ -75,13 +75,66 @@ func ErrNoVendors(vendor string) error {
 // output (the review UI and any exported data.json must never carry keys).
 const redacted = "[redacted]"
 
-// redactSecretKeys replaces the values of the given keys in a settings map
-// (as produced by mtSettings / fgSettings) with "[redacted]" when present.
-// The key stays visible so the review shows that a secret is configured.
-func redactSecretKeys(settings map[string]any, keys ...string) {
-	for _, k := range keys {
-		if _, ok := settings[k]; ok {
-			settings[k] = redacted
+// secretSubstrings: a settings key containing any of these (after lowercasing
+// and mapping "_" to "-") holds a secret. FortiGate spells keys like
+// psksecret, psksecret-remote, ppk-secret, auth-pwd or passwd; RouterOS and
+// pfSense use hyphen/underscore forms of preshared-key, private-key, ...
+var secretSubstrings = []string{
+	"secret", "passw", "passphrase", "psk", "preshared", "pre-shared",
+	"private", "token", "community", "shared-key", "authkey",
+}
+
+// secretTokens match whole hyphen-separated words ("pass" must not hit
+// "passive"/"bypass").
+var secretTokens = []string{"pass", "pwd", "tls"}
+
+// isSecretKey reports whether a settings key names a secret value. It is the
+// single rule shared by every vendor parser, so new keys are covered without
+// maintaining per-vendor denylists. "key" only counts as the last word, so
+// "key-size", "keylife" and "public-key" stay visible.
+func isSecretKey(k string) bool {
+	k = strings.ToLower(strings.ReplaceAll(k, "_", "-"))
+	if strings.Contains(k, "public") || strings.Contains(k, "pubkey") {
+		return false
+	}
+	for _, sub := range secretSubstrings {
+		if strings.Contains(k, sub) {
+			return true
 		}
 	}
+	toks := strings.FieldsFunc(k, func(r rune) bool { return r == '-' || r == '/' || r == ' ' })
+	for i, t := range toks {
+		if t == "key" && i == len(toks)-1 {
+			return true
+		}
+		for _, st := range secretTokens {
+			if t == st {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// redactSecrets replaces the values of secret-looking keys with "[redacted]"
+// at any nesting depth (maps and lists of maps). Keys stay visible so the
+// review shows that a secret is configured.
+func redactSecrets(m map[string]any) map[string]any {
+	for k, v := range m {
+		if isSecretKey(k) {
+			m[k] = redacted
+			continue
+		}
+		switch t := v.(type) {
+		case map[string]any:
+			redactSecrets(t)
+		case []any:
+			for _, e := range t {
+				if sub, ok := e.(map[string]any); ok {
+					redactSecrets(sub)
+				}
+			}
+		}
+	}
+	return m
 }

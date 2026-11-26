@@ -2,7 +2,6 @@ package vendors
 
 import (
 	"regexp"
-	"slices"
 	"strings"
 
 	"fwreview/internal/fwanalysis"
@@ -83,36 +82,7 @@ func bsSettings(n *bsNode) map[string]any {
 			m[c.Name] = v
 		}
 	}
-	return m
-}
-
-// bsSecretKeys are redacted wherever they appear in bsSettings maps
-// (IPsec PSKs, OpenVPN/WireGuard keys, …).
-var bsSecretKeys = []string{
-	"pre-shared-key", "preshared-key", "preshared_key", "psk", "secret",
-	"shared-key", "shared_key", "private-key", "private_key",
-	"tls", "tls-static-key", "tls_static_key",
-}
-
-// bsRedact replaces secret values with "[redacted]" at any nesting depth
-// (pfSense nests the PSK under <authentication><pre-shared-key>, …).
-func bsRedact(s map[string]any) {
-	for k, v := range s {
-		if slices.Contains(bsSecretKeys, k) {
-			s[k] = redacted
-			continue
-		}
-		switch t := v.(type) {
-		case map[string]any:
-			bsRedact(t)
-		case []any:
-			for _, e := range t {
-				if sub, ok := e.(map[string]any); ok {
-					bsRedact(sub)
-				}
-			}
-		}
-	}
+	return redactSecrets(m)
 }
 
 // bsSplitList splits a comma-separated config.xml list value.

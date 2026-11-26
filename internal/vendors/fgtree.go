@@ -231,7 +231,7 @@ func fgSettings(s map[string][]string) map[string]any {
 	for k, v := range s {
 		out[k] = v
 	}
-	return out
+	return redactSecrets(out)
 }
 
 // fgFlatten joins a settings map into one deterministic "k=v k=v" string.
@@ -243,7 +243,11 @@ func fgFlatten(s map[string][]string) string {
 	slices.Sort(keys)
 	parts := make([]string, 0, len(keys))
 	for _, k := range keys {
-		parts = append(parts, k+"="+strings.Join(s[k], " "))
+		val := strings.Join(s[k], " ")
+		if isSecretKey(k) {
+			val = redacted
+		}
+		parts = append(parts, k+"="+val)
 	}
 	return strings.Join(parts, " ")
 }

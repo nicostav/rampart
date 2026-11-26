@@ -138,7 +138,6 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 		ipsecGW[tname] = gw
 
 		s := bsSettings(p1)
-		bsRedact(s)
 		entry := model.IPsec{Name: tname, Settings: s, Phase2: []model.NamedSettings{}}
 
 		ti, ok := tunnelIdx[tname]
@@ -180,7 +179,6 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 				p2name = fmt.Sprintf("%s-p2-%d", descr, j+1)
 			}
 			ps := bsSettings(p2)
-			bsRedact(ps)
 			entry.Phase2 = append(entry.Phase2, model.NamedSettings{Name: p2name, Settings: ps})
 
 			for _, side := range []struct {
@@ -218,7 +216,6 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 			continue
 		}
 		s := bsSettings(c)
-		bsRedact(s)
 		wgIdx[c.Name] = len(wireguard)
 		wireguard = append(wireguard, model.Wireguard{Name: c.Name, Settings: s, Peers: []model.WireguardPeer{}})
 	}
@@ -227,7 +224,6 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 			continue
 		}
 		s := bsSettings(p)
-		bsRedact(s)
 		name := p.val("descr")
 		if name == "" {
 			name = p.val("public-key")
@@ -257,7 +253,6 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 			continue
 		}
 		st := bsSettings(s)
-		bsRedact(st)
 		name := s.val("descr")
 		if name == "" {
 			name = "server-" + s.val("vpnid")
