@@ -1,6 +1,18 @@
 /* login page — posts to /api/login, redirects to ?next (or /dashboard.html). */
 "use strict";
 
+// Only same-origin absolute paths are accepted as a post-login target:
+// "//evil.com" and "/\\evil.com" are rejected (browsers treat "\\" as "/").
+function safeNext() {
+  const next = new URLSearchParams(location.search).get("next");
+  if (!next || !/^\/[^/\\]/.test(next)) return "/dashboard.html";
+  try {
+    const u = new URL(next, location.origin);
+    if (u.origin !== location.origin) return "/dashboard.html";
+    return u.pathname + u.search + u.hash;
+  } catch (e) { return "/dashboard.html"; }
+}
+
 async function checkSession() {
   try {
     const r = await fetch("/api/me", { cache: "no-store" });
@@ -11,8 +23,7 @@ async function checkSession() {
 
 (async () => {
   if (await checkSession()) {
-    const next = new URLSearchParams(location.search).get("next");
-    location.href = next && next.startsWith("/") ? next : "/dashboard.html";
+    location.href = safeNext();
     return;
   }
   const form = document.getElementById("login-form");
@@ -32,8 +43,7 @@ async function checkSession() {
         }),
       });
       if (r.ok) {
-        const next = new URLSearchParams(location.search).get("next");
-        location.href = next && next.startsWith("/") ? next : "/dashboard.html";
+        location.href = safeNext();
         return;
       }
       const body = await r.json().catch(() => ({}));
