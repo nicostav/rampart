@@ -81,36 +81,90 @@ func newToken() (string, string, error) {
 	return tok, hex.EncodeToString(sum[:]), nil
 }
 
-// ---- login rate limiting (per client IP) ----
+// ---- login rate limiting (per client IP and per username) ----
+
+// maxLimiterKeys bounds the limiter's memory: spoofed or rotating IPs and
+// random usernames can otherwise add one entry per request.
+const maxLimiterKeys = 10000
 
 type rateLimiter struct {
-	mu     sync.Mutex
-	fails  map[string][]time.Time
-	max    int
-	window time.Duration
+	mu      sync.Mutex
+	fails   map[string][]time.Time
+	max     int
+	window  time.Duration
+	maxKeys int
+	sweepAt time.Time
 }
 
 func newRateLimiter(max int, window time.Duration) *rateLimiter {
-	return &rateLimiter{fails: map[string][]time.Time{}, max: max, window: window}
+	return &rateLimiter{fails: map[string][]time.Time{}, max: max, window: window, maxKeys: maxLimiterKeys}
 }
 
-func (rl *rateLimiter) allow(ip string) bool {
-	rl.mu.Lock()
-	defer rl.mu.Unlock()
-	nowT := time.Now()
-	fs := rl.fails[ip]
+// prune drops expired timestamps for key and deletes the key when empty.
+func (rl *rateLimiter) prune(key string, now time.Time) []time.Time {
+	fs := rl.fails[key]
 	kept := fs[:0]
 	for _, t := range fs {
-		if nowT.Sub(t) < rl.window {
+		if now.Sub(t) < rl.window {
 			kept = append(kept, t)
 		}
 	}
-	rl.fails[ip] = kept
-	return len(kept) < rl.max
+	if len(kept) == 0 {
+		delete(rl.fails, key)
+		return nil
+	}
+	rl.fails[key] = kept
+	return kept
 }
 
-func (rl *rateLimiter) fail(ip string) {
+// sweep removes every expired key; at most once per window/4.
+func (rl *rateLimiter) sweep(now time.Time, force bool) {
+	if !force && now.Before(rl.sweepAt) {
+		return
+	}
+	rl.sweepAt = now.Add(rl.window / 4)
+	for k := range rl.fails {
+		rl.prune(k, now)
+	}
+}
+
+func (rl *rateLimiter) allow(key string) bool {
 	rl.mu.Lock()
 	defer rl.mu.Unlock()
-	rl.fails[ip] = append(rl.fails[ip], time.Now())
+	now := time.Now()
+	rl.sweep(now, false)
+	return len(rl.prune(key, now)) < rl.max
 }
+
+func (rl *rateLimiter) fail(key string) {
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+	now := time.Now()
+	if _, ok := rl.fails[key]; !ok && len(rl.fails) >= rl.maxKeys {
+		rl.sweep(now, true)
+		for k := range rl.fails { // still full: evict an arbitrary entry
+			if len(rl.fails) < rl.maxKeys {
+				break
+			}
+			delete(rl.fails, k)
+		}
+	}
+	fs := rl.fails[key]
+	if len(fs) >= rl.max { // already blocked; no need to grow
+		return
+	}
+	rl.fails[key] = append(fs, now)
+}
+
+// limiterUserKey normalizes a login name for per-user throttling.
+func limiterUserKey(name string) string {
+	name = strings.ToLower(strings.TrimSpace(name))
+	if len(name) > 64 {
+		name = name[:64]
+	}
+	return "user:" + name
+}
+
+// dummyHash is verified when the user does not exist so that unknown and
+// known names cost the same scrypt work.
+var dummyHash, _ = hashPassword("rampart-dummy-password")

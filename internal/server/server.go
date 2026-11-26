@@ -25,22 +25,24 @@ const userCtxKey ctxKey = 0
 
 // Server wires the store, parse cache and HTTP handlers.
 type Server struct {
-	Store   *Store
-	WebDir  string
-	cache   *parseCache
-	limiter *rateLimiter
-	rules   *audit.Store   // YAML rule set, hot-reloaded from <DataDir>/rules.yaml
-	trusted []netip.Prefix // proxies whose X-Forwarded-For is honored (default: none)
-	fwLocks sync.Map       // firewall id -> *sync.Mutex, serializes file mutations
+	Store       *Store
+	WebDir      string
+	cache       *parseCache
+	limiter     *rateLimiter
+	userLimiter *rateLimiter
+	rules       *audit.Store   // YAML rule set, hot-reloaded from <DataDir>/rules.yaml
+	trusted     []netip.Prefix // proxies whose X-Forwarded-For is honored (default: none)
+	fwLocks     sync.Map       // firewall id -> *sync.Mutex, serializes file mutations
 }
 
 func New(st *Store, webDir string) *Server {
 	return &Server{
-		Store:   st,
-		WebDir:  webDir,
-		cache:   newParseCache(),
-		limiter: newRateLimiter(10, 5*time.Minute),
-		rules:   audit.NewStore(filepath.Join(st.DataDir, "rules.yaml")),
+		Store:       st,
+		WebDir:      webDir,
+		cache:       newParseCache(),
+		limiter:     newRateLimiter(10, 5*time.Minute),
+		userLimiter: newRateLimiter(20, 5*time.Minute),
+		rules:       audit.NewStore(filepath.Join(st.DataDir, "rules.yaml")),
 	}
 }
 

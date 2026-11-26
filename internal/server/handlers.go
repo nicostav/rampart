@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"fwreview/internal/fwanalysis"
 	"fwreview/internal/model"
@@ -67,7 +68,8 @@ func sanitizeName(name string) string {
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	ip := s.clientIP(r)
-	if !s.limiter.allow(ip) {
+	ipKey := "ip:" + ip
+	if !s.limiter.allow(ipKey) {
 		writeErr(w, http.StatusTooManyRequests, "too many login attempts, try again later")
 		return
 	}
@@ -79,14 +81,25 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
+	body.Name = strings.TrimSpace(body.Name)
+	userKey := limiterUserKey(body.Name)
+	if !s.userLimiter.allow(userKey) {
+		writeErr(w, http.StatusTooManyRequests, "too many login attempts, try again later")
+		return
+	}
 	u, err := s.Store.UserByName(body.Name)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "db error")
 		return
 	}
-	if u == nil || !verifyPassword(body.Password, u.PassHash) {
-		s.limiter.fail(ip)
-		s.Store.Audit(body.Name, "login-failed", ip)
+	hash := dummyHash
+	if u != nil {
+		hash = u.PassHash
+	}
+	if ok := verifyPassword(body.Password, hash); u == nil || !ok {
+		s.limiter.fail(ipKey)
+		s.userLimiter.fail(userKey)
+		s.Store.Audit(truncate(body.Name, 64), "login-failed", ip)
 		writeErr(w, http.StatusUnauthorized, "invalid name or password")
 		return
 	}
@@ -707,4 +720,15 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 func sha256Sum(s string) string {
 	sum := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(sum[:])
+}
+
+// truncate shortens s to at most n bytes without splitting a UTF-8 rune.
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }
