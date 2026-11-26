@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -198,5 +199,44 @@ func TestParseCacheBounded(t *testing.T) {
 	c.invalidate("d")
 	if _, ok := c.m["d"]; ok || len(c.order) != 2 {
 		t.Errorf("invalidate left %v / %v", c.m, c.order)
+	}
+}
+
+func TestParseBudgetAbandonsAndCachesTheError(t *testing.T) {
+	st, fw := cacheFixture(t, "mt_hq.rsc")
+	oldBudget := parseBudget
+	parseBudget = 50 * time.Millisecond
+	t.Cleanup(func() { parseBudget = oldBudget })
+
+	c := newParseCache()
+	release := make(chan struct{})
+	var parses int32
+	c.afterParse = func() {
+		atomic.AddInt32(&parses, 1)
+		<-release // a parse that never finishes within the budget
+	}
+	start := time.Now()
+	pr := c.parseFirewall(st, fw)
+	if pr.err == nil || !strings.Contains(pr.err.Error(), "took longer") {
+		t.Fatalf("expected a budget error, got %+v", pr.err)
+	}
+	if time.Since(start) > 2*time.Second {
+		t.Fatalf("request waited %v for a 50ms budget", time.Since(start))
+	}
+	// the error is cached: further requests do not start another parse
+	for i := 0; i < 3; i++ {
+		if again := c.parseFirewall(st, fw); again != pr {
+			t.Fatal("budget error not served from the cache")
+		}
+	}
+	if n := atomic.LoadInt32(&parses); n != 1 {
+		t.Errorf("parses started = %d, want 1", n)
+	}
+	// an upload (invalidate) allows a fresh parse; let the stuck one finish
+	close(release)
+	c.invalidate(fw.ID)
+	c.afterParse = nil
+	if pr2 := c.parseFirewall(st, fw); pr2.err != nil {
+		t.Fatalf("parse after invalidation failed: %v", pr2.err)
 	}
 }

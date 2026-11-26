@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"sync"
+	"time"
 
 	"fwreview/internal/audit"
 	"fwreview/internal/fwanalysis"
@@ -142,8 +143,31 @@ func (c *parseCache) parseFirewall(s *Store, fw *Firewall) *parseResult {
 	return call.res
 }
 
-// parse does the actual work; a parser panic becomes an error result.
-func (c *parseCache) parse(s *Store, fw *Firewall) (r *parseResult) {
+// parseBudget is how long a request waits for one parse. Parsers take no
+// context, so an over-budget parse cannot be cancelled: its goroutine runs to
+// completion in the background and its result is dropped, but the waiting
+// requests get an error and that error is cached (until the next upload), so
+// a pathological file cannot start a new runaway parse per request. The size,
+// depth and line caps in the parsers bound the work itself. A variable for tests.
+var parseBudget = 30 * time.Second
+
+// parse runs parseNow under parseBudget.
+func (c *parseCache) parse(s *Store, fw *Firewall) *parseResult {
+	local := *fw // the background parse may outlive this request: never share fw with it
+	done := make(chan *parseResult, 1)
+	go func() { done <- c.parseNow(s, &local) }()
+	select {
+	case r := <-done:
+		fw.Vendor, fw.ActiveFile = local.Vendor, local.ActiveFile // persisted-on-parse fields
+		return r
+	case <-time.After(parseBudget):
+		log.Printf("[!] parse of firewall %s exceeded %s; abandoned", fw.ID, parseBudget)
+		return &parseResult{err: fmt.Errorf("parsing took longer than %s and was abandoned — upload a smaller or simpler config", parseBudget)}
+	}
+}
+
+// parseNow does the actual work; a parser panic becomes an error result.
+func (c *parseCache) parseNow(s *Store, fw *Firewall) (r *parseResult) {
 	defer func() {
 		if p := recover(); p != nil {
 			log.Printf("[!] parser panic for firewall %s: %v\n%s", fw.ID, p, debug.Stack())
