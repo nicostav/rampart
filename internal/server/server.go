@@ -6,15 +6,19 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log"
 	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
+	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"fwreview/internal/audit"
@@ -67,7 +71,7 @@ func (s *Server) Handler() http.Handler {
 	authed.HandleFunc("GET /api/firewalls/{id}/data", s.handleFirewallData)
 	authed.HandleFunc("GET /api/firewalls/{id}/audit", s.handleFirewallAudit)
 	authed.HandleFunc("POST /api/review", s.handleReview)
-	mux.Handle("/api/", s.requireAuth(authed))
+	mux.Handle("/api/", s.requireAuth(jsonErrors(authed)))
 
 	// liveness/readiness for the container healthcheck: no auth, no data
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -82,8 +86,7 @@ func (s *Server) Handler() http.Handler {
 	})
 
 	// static UI
-	mux.Handle("GET /static/", http.StripPrefix("/static/",
-		http.FileServer(http.Dir(s.WebDir+"/static"))))
+	mux.Handle("GET /static/", http.StripPrefix("/static/", staticHandler(s.WebDir+"/static")))
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, s.WebDir+"/index.html")
 	})
@@ -94,7 +97,7 @@ func (s *Server) Handler() http.Handler {
 		})
 	}
 
-	return s.secure(mux)
+	return s.accessLog(s.secure(mux))
 }
 
 // housekeeping purges expired sessions and old audit rows at start and then
@@ -114,21 +117,53 @@ func (s *Server) housekeeping(stop <-chan struct{}, every time.Duration) {
 	}
 }
 
-// Run starts the HTTP server (with sane timeouts) and blocks.
+// Run starts the HTTP server and blocks until SIGINT/SIGTERM, then drains
+// in-flight requests (uploads included) before returning.
 func (s *Server) Run(addr string) error {
-	srv := &http.Server{
-		Addr:              addr,
-		Handler:           s.Handler(),
-		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       5 * time.Minute, // uploads can be large on a LAN
-		WriteTimeout:      5 * time.Minute,
-		IdleTimeout:       2 * time.Minute,
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
 	}
 	log.Printf("[+] Serving on http://%s/ (data dir %s)", addr, s.Store.DataDir)
+	return s.Serve(ctx, ln)
+}
+
+// Serve serves on ln until ctx is cancelled, then shuts down gracefully
+// (up to 30 s for in-flight requests). Timeouts are short by default; the
+// upload handler extends its own deadlines.
+func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
+	srv := &http.Server{
+		Handler:           s.Handler(),
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      2 * time.Minute,
+		IdleTimeout:       2 * time.Minute,
+		MaxHeaderBytes:    64 << 10,
+	}
 	stop := make(chan struct{})
 	defer close(stop)
 	go s.housekeeping(stop, time.Hour)
-	return srv.ListenAndServe()
+
+	errc := make(chan error, 1)
+	go func() { errc <- srv.Serve(ln) }()
+	select {
+	case err := <-errc:
+		return err
+	case <-ctx.Done():
+	}
+	log.Printf("[+] Shutting down (draining in-flight requests)…")
+	sctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(sctx); err != nil {
+		srv.Close()
+		return err
+	}
+	if err := <-errc; err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
 }
 
 // isHTTPS reports whether the client connection is TLS: directly, or via a
@@ -199,10 +234,6 @@ func (s *Server) secure(next http.Handler) http.Handler {
 // needs a valid session cookie.
 func (s *Server) requireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/login") {
-			next.ServeHTTP(w, r)
-			return
-		}
 		c, err := r.Cookie(sessionCookie)
 		if err != nil {
 			writeErr(w, http.StatusUnauthorized, "not logged in")
@@ -213,6 +244,7 @@ func (s *Server) requireAuth(next http.Handler) http.Handler {
 			writeErr(w, http.StatusUnauthorized, "session expired")
 			return
 		}
+		setLogUser(r, u.Name)
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userCtxKey, u)))
 	})
 }
@@ -229,7 +261,9 @@ func canAccess(u *User, f *Firewall) bool {
 
 func newID() string {
 	b := make([]byte, 8)
-	rand.Read(b)
+	if _, err := rand.Read(b); err != nil {
+		panic("crypto/rand unavailable: " + err.Error()) // no safe fallback for identifiers
+	}
 	return hex.EncodeToString(b)
 }
 

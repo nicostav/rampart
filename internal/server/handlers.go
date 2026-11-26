@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"mime/multipart"
 	"net/http"
 	"os"
@@ -44,11 +45,24 @@ var safeNameRe = regexp.MustCompile(`^[\w.\-]+$`)
 func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(code)
-	json.NewEncoder(w).Encode(v)
+	writeJSONBody(w, v)
+}
+
+// writeJSONBody encodes v; a failure here is almost always a client that went
+// away, so it is logged, not escalated.
+func writeJSONBody(w http.ResponseWriter, v any) {
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		log.Printf("[!] writing JSON response: %v", err)
+	}
 }
 
 func writeErr(w http.ResponseWriter, code int, msg string) {
 	writeJSON(w, code, map[string]any{"error": msg})
+}
+
+// writeErrCode is writeErr plus a short machine-readable code.
+func writeErrCode(w http.ResponseWriter, status int, code, msg string) {
+	writeJSON(w, status, map[string]any{"error": msg, "code": code})
 }
 
 // sanitizeName keeps a flat, safe filename (no path traversal, no spaces).
@@ -241,7 +255,7 @@ func (s *Server) handleCreateFirewall(w http.ResponseWriter, r *http.Request) {
 	}
 	fw := Firewall{ID: newID(), Name: strings.TrimSpace(body.Name), Vendor: vendor, Owner: u.Name, Created: now()}
 	if err := s.Store.CreateFirewall(fw); err != nil {
-		writeErr(w, http.StatusInternalServerError, "could not create firewall: "+err.Error())
+		serverErr(w, r, http.StatusInternalServerError, "create_failed", "could not create firewall", err)
 		return
 	}
 	s.Store.Audit(u.Name, "firewall-create", fw.ID+" "+fw.Name)
@@ -357,7 +371,7 @@ func (s *Server) handleDeleteFirewall(w http.ResponseWriter, r *http.Request) {
 	}
 	defer s.lockFW(fw.ID)()
 	if err := s.Store.DeleteFirewall(fw.ID); err != nil {
-		writeErr(w, http.StatusInternalServerError, "could not delete: "+err.Error())
+		serverErr(w, r, http.StatusInternalServerError, "delete_failed", "could not delete firewall", err)
 		return
 	}
 	s.Store.Audit(currentUser(r).Name, "firewall-delete", fw.ID+" "+fw.Name)
@@ -385,6 +399,12 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	var saved, rejected []string
 	failCode, failMsg := 0, ""
 	fileParts := 0
+
+	// uploads can be large on a LAN: lift the short server-wide deadlines for
+	// this request only (errors mean the writer does not support deadlines)
+	rc := http.NewResponseController(w)
+	rc.SetReadDeadline(time.Now().Add(5 * time.Minute))
+	rc.SetWriteDeadline(time.Now().Add(5 * time.Minute))
 
 	// one writer per firewall: concurrent uploads/deletes of the same file
 	// must not interleave (and the quotas below must see a stable file set)
@@ -482,7 +502,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	resp := map[string]any{"saved": saved, "rejected": rejected}
 	pr := s.cache.parseFirewall(s.Store, fw)
 	if pr.err != nil {
-		resp["parse"] = map[string]any{"ok": false, "error": pr.err.Error()}
+		resp["parse"] = map[string]any{"ok": false, "error": s.publicErr(pr.err)}
 	} else {
 		site := pr.top.Sites[0]
 		resp["parse"] = map[string]any{
@@ -579,7 +599,7 @@ func (s *Server) handleDeleteFile(w http.ResponseWriter, r *http.Request) {
 	}
 	defer s.lockFW(fw.ID)()
 	if err := s.Store.DeleteFile(fw.ID, name); err != nil {
-		writeErr(w, http.StatusInternalServerError, "could not delete: "+err.Error())
+		serverErr(w, r, http.StatusInternalServerError, "delete_failed", "could not delete file", err)
 		return
 	}
 	s.Store.Audit(currentUser(r).Name, "file-delete", fw.ID+": "+name)
@@ -597,7 +617,7 @@ func (s *Server) handleFirewallData(w http.ResponseWriter, r *http.Request) {
 	}
 	pr := s.cache.parseFirewall(s.Store, fw)
 	if pr.err != nil {
-		writeErr(w, http.StatusUnprocessableEntity, "parse error: "+pr.err.Error())
+		writeErr(w, http.StatusUnprocessableEntity, "parse error: "+s.publicErr(pr.err))
 		return
 	}
 	writeJSON(w, http.StatusOK, pr.top)
@@ -612,7 +632,7 @@ func (s *Server) handleFirewallAudit(w http.ResponseWriter, r *http.Request) {
 	}
 	pr := s.cache.parseFirewall(s.Store, fw)
 	if pr.err != nil {
-		writeErr(w, http.StatusUnprocessableEntity, "parse error: "+pr.err.Error())
+		writeErr(w, http.StatusUnprocessableEntity, "parse error: "+s.publicErr(pr.err))
 		return
 	}
 	findings, rs := pr.findings(s.rules)
@@ -672,7 +692,7 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 		}
 		pr := s.cache.parseFirewall(s.Store, fw)
 		if pr.err != nil {
-			writeErr(w, http.StatusUnprocessableEntity, fw.Name+": "+pr.err.Error())
+			writeErr(w, http.StatusUnprocessableEntity, fw.Name+": "+s.publicErr(pr.err))
 			return
 		}
 		// LinkSites writes "Peer: …" info into the zones: link private clones,
@@ -695,7 +715,7 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 	}
 	links, paths, oneSided, err := fwanalysis.LinkSites(sites)
 	if err != nil {
-		writeErr(w, http.StatusInternalServerError, err.Error())
+		serverErr(w, r, http.StatusInternalServerError, "link_failed", "could not link the sites", err)
 		return
 	}
 	rs := s.rules.Get()

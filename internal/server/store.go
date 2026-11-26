@@ -492,6 +492,8 @@ func (s *Store) DeleteFile(fwID, name string) error {
 // ---- audit ----
 
 func (s *Store) Audit(user, action, detail string) {
-	s.db.Exec("INSERT INTO audit(ts, user, action, detail) VALUES (?,?,?,?)", now(),
-		truncate(user, maxAuditUser), truncate(action, maxAuditAction), truncate(detail, maxAuditDetail))
+	if _, err := s.db.Exec("INSERT INTO audit(ts, user, action, detail) VALUES (?,?,?,?)", now(),
+		truncate(user, maxAuditUser), truncate(action, maxAuditAction), truncate(detail, maxAuditDetail)); err != nil {
+		log.Printf("[!] audit write failed (%s %s): %v", action, user, err)
+	}
 }

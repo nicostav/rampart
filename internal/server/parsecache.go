@@ -29,6 +29,7 @@ type parseCache struct {
 	m        map[string]*parseResult
 	gen      map[string]uint64
 	inflight map[string]*parseCall
+	order    []string // cached ids, oldest first (eviction order)
 
 	afterParse func() // test seam: runs at the end of every real parse
 }
@@ -78,10 +79,33 @@ func newParseCache() *parseCache {
 	}
 }
 
+// maxCachedParses bounds memory: every entry keeps the parsed model and the
+// raw config tree (with its secrets) of one firewall. A variable for tests.
+var maxCachedParses = 64
+
+// store adds a result, evicting the oldest entries beyond the bound.
+// Callers hold c.mu.
+func (c *parseCache) store(id string, r *parseResult) {
+	if _, ok := c.m[id]; !ok {
+		c.order = append(c.order, id)
+	}
+	c.m[id] = r
+	for len(c.order) > maxCachedParses {
+		delete(c.m, c.order[0])
+		c.order = c.order[1:]
+	}
+}
+
 func (c *parseCache) invalidate(fwID string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	delete(c.m, fwID)
+	for i, id := range c.order {
+		if id == fwID {
+			c.order = append(c.order[:i], c.order[i+1:]...)
+			break
+		}
+	}
 	c.gen[fwID]++
 }
 
@@ -109,7 +133,7 @@ func (c *parseCache) parseFirewall(s *Store, fw *Firewall) *parseResult {
 			delete(c.inflight, fw.ID)
 		}
 		if call.gen == c.gen[fw.ID] { // not invalidated while we parsed
-			c.m[fw.ID] = call.res
+			c.store(fw.ID, call.res)
 		}
 		c.mu.Unlock()
 		close(call.done)
