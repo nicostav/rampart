@@ -21,6 +21,19 @@ Bridge mode only. Uncomment the `nginx` service in docker-compose.yml, put
 FW_NETWORK_MODE=bridge docker compose --profile proxy up -d   # listens on 443, see the nginx.conf header
 ```
 
+### Client IP behind a proxy
+
+The login rate limit and the audit trail use the TCP peer address. The
+`X-Forwarded-For` header is **ignored unless the peer is a trusted proxy**
+(otherwise any client could pick its own IP and bypass the limiter). When
+fronting the app with nginx, set the proxy's address range in `.env`:
+
+```bash
+FW_TRUSTED_PROXIES=172.16.0.0/12   # comma-separated CIDRs/IPs; find yours with: docker network inspect fwreview_default
+```
+
+The right-most hop that is not itself a trusted proxy is taken as the client.
+
 ## Backup and reset
 
 Everything lives in the volume: `fw-reviewer.db` (users, sessions, firewalls,

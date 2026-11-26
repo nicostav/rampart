@@ -15,7 +15,14 @@ func runServe(args []string) int {
 	addr := fs.String("addr", "127.0.0.1:8000", "listen address (use 0.0.0.0 only behind a reverse proxy)")
 	dataDir := fs.String("data", "data", "runtime data directory (SQLite db + uploads)")
 	webDir := fs.String("web", "web", "directory with the static UI (index.html, static/)")
+	proxies := fs.String("trusted-proxies", os.Getenv("FW_TRUSTED_PROXIES"),
+		"comma-separated CIDRs/IPs of reverse proxies whose X-Forwarded-For is trusted (default: none; env FW_TRUSTED_PROXIES)")
 	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	trusted, err := server.ParseTrustedProxies(*proxies)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
 		return 2
 	}
 	st, err := server.OpenStore(*dataDir)
@@ -57,7 +64,9 @@ func runServe(args []string) int {
 			fmt.Fprintf(os.Stderr, "    FW_ADMIN_PASSWORD=... fwreview init-admin -name admin -data %s\n", *dataDir)
 		}
 	}
-	if err := server.New(st, *webDir).Run(*addr); err != nil {
+	srv := server.New(st, *webDir)
+	srv.SetTrustedProxies(trusted)
+	if err := srv.Run(*addr); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 1
 	}

@@ -6,9 +6,11 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"path/filepath"
 	"strings"
 	"time"
@@ -26,7 +28,8 @@ type Server struct {
 	WebDir  string
 	cache   *parseCache
 	limiter *rateLimiter
-	rules   *audit.Store // YAML rule set, hot-reloaded from <DataDir>/rules.yaml
+	rules   *audit.Store   // YAML rule set, hot-reloaded from <DataDir>/rules.yaml
+	trusted []netip.Prefix // proxies whose X-Forwarded-For is honored (default: none)
 }
 
 func New(st *Store, webDir string) *Server {
@@ -139,13 +142,65 @@ func newID() string {
 	return hex.EncodeToString(b)
 }
 
-func clientIP(r *http.Request) string {
-	if h := r.Header.Get("X-Forwarded-For"); h != "" {
-		return strings.TrimSpace(strings.Split(h, ",")[0])
+// ParseTrustedProxies parses a comma-separated list of CIDRs and/or bare IPs
+// (e.g. "172.16.0.0/12, 10.0.0.5"). Empty input yields no trusted proxies.
+func ParseTrustedProxies(csv string) ([]netip.Prefix, error) {
+	var out []netip.Prefix
+	for _, f := range strings.Split(csv, ",") {
+		f = strings.TrimSpace(f)
+		if f == "" {
+			continue
+		}
+		if p, err := netip.ParsePrefix(f); err == nil {
+			out = append(out, p.Masked())
+			continue
+		}
+		a, err := netip.ParseAddr(f)
+		if err != nil {
+			return nil, fmt.Errorf("trusted proxy %q: not an IP or CIDR", f)
+		}
+		out = append(out, netip.PrefixFrom(a.Unmap(), a.Unmap().BitLen()))
 	}
+	return out, nil
+}
+
+// SetTrustedProxies sets the peers allowed to supply X-Forwarded-For. Call it
+// before serving. With none configured (the default) the header is ignored.
+func (s *Server) SetTrustedProxies(p []netip.Prefix) { s.trusted = p }
+
+func (s *Server) isTrusted(a netip.Addr) bool {
+	a = a.Unmap()
+	for _, p := range s.trusted {
+		if p.Contains(a) {
+			return true
+		}
+	}
+	return false
+}
+
+// clientIP returns the address used for login rate limiting and the audit
+// log. X-Forwarded-For is honored only when the TCP peer is a configured
+// trusted proxy; otherwise any client could pick its own IP per request and
+// defeat the limiter. Behind trusted proxies the right-most hop that is not
+// itself a trusted proxy is the client (left-most entries are client-supplied).
+func (s *Server) clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		host = r.RemoteAddr
+	}
+	peer, err := netip.ParseAddr(host)
+	if err != nil || len(s.trusted) == 0 || !s.isTrusted(peer) {
+		return host
+	}
+	hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+	for i := len(hops) - 1; i >= 0; i-- {
+		a, err := netip.ParseAddr(strings.TrimSpace(hops[i]))
+		if err != nil {
+			break // garbage hop: stop trusting the chain, use what we have
+		}
+		if !s.isTrusted(a) {
+			return a.Unmap().String()
+		}
 	}
 	return host
 }

@@ -23,6 +23,7 @@ services:
       # read from .env automatically by compose (no env_file needed; missing .env is fine)
       - FW_ADMIN_PASSWORD=${FW_ADMIN_PASSWORD:-}   # first start auto-creates the admin
       - FW_ADMIN_NAME=${FW_ADMIN_NAME:-}
+      - FW_TRUSTED_PROXIES=${FW_TRUSTED_PROXIES:-}   # reverse-proxy CIDRs whose X-Forwarded-For is trusted (default: none)
       - TZ=${TZ:-UTC}
     # Optional TLS reverse proxy for internet/LAN exposure (bridge mode only —
     # in host mode the app is already directly on host port 8000):

@@ -48,7 +48,7 @@ func sanitizeName(name string) string {
 // ---- auth ----
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
-	ip := clientIP(r)
+	ip := s.clientIP(r)
 	if !s.limiter.allow(ip) {
 		writeErr(w, http.StatusTooManyRequests, "too many login attempts, try again later")
 		return
