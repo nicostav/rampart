@@ -70,3 +70,7 @@ overridden at runtime; see [docs/audit.md](docs/audit.md).
 To add a vendor, create `internal/vendors/<name>.go` with `Build(files, counters)`
 and `Sniff(text)` and register it with `vendors.Register` in `init()`. See
 [AGENTS.md](AGENTS.md) for the architecture.
+
+## License
+
+[MIT](LICENSE)
