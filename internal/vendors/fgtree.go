@@ -90,11 +90,25 @@ func fgTokenize(line string) []string {
 	return out
 }
 
+// maxLogicalLine bounds a joined logical line (RouterOS continuations,
+// FortiOS multi-line quoted strings) so hostile input cannot build an
+// unbounded buffer.
+const maxLogicalLine = 1 << 20
+
 // countUnescapedQuotes mirrors Python's len(re.findall(r'(?<!\\)"', buf)) % 2.
-func countUnescapedQuotes(s string) int {
+// prev is the byte before s in the joined buffer (0 when s starts the buffer);
+// it decides whether a quote at s[0] is escaped across a line join.
+func countUnescapedQuotes(s string, prev byte) int {
 	n := 0
 	for i := 0; i < len(s); i++ {
-		if s[i] == '"' && (i == 0 || s[i-1] != '\\') {
+		if s[i] != '"' {
+			continue
+		}
+		p := prev
+		if i > 0 {
+			p = s[i-1]
+		}
+		if p != '\\' {
 			n++
 		}
 	}
@@ -102,24 +116,33 @@ func countUnescapedQuotes(s string) int {
 }
 
 // fgLogicalLines joins lines wrapped inside a quoted string.
+//
+// The quote parity is tracked incrementally (only the newly appended line is
+// scanned) and the buffer is a strings.Builder. Rescanning and re-copying the
+// whole buffer on every line was quadratic: a single stray '"' made the rest
+// of the file one growing buffer (~1 MB took ~20 s). An open quote that has
+// swallowed more than maxLogicalLine bytes is flushed as a line.
 func fgLogicalLines(text string) []string {
 	var out []string
-	buf := ""
+	var buf strings.Builder
+	quotes := 0
+	var last byte // last byte of buf (0 when empty)
 	for _, raw := range strings.Split(text, "\n") {
 		raw = strings.TrimRight(raw, "\r")
-		if buf != "" {
-			buf += raw
-		} else {
-			buf = raw
+		quotes += countUnescapedQuotes(raw, last)
+		buf.WriteString(raw)
+		if len(raw) > 0 {
+			last = raw[len(raw)-1]
 		}
-		if countUnescapedQuotes(buf)%2 == 1 {
+		if quotes%2 == 1 && buf.Len() <= maxLogicalLine {
 			continue
 		}
-		out = append(out, buf)
-		buf = ""
+		out = append(out, buf.String())
+		buf.Reset()
+		quotes, last = 0, 0
 	}
-	if buf != "" {
-		out = append(out, buf)
+	if buf.Len() > 0 {
+		out = append(out, buf.String())
 	}
 	return out
 }

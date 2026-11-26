@@ -86,30 +86,31 @@ func mtKV(tokens []string) map[string]string {
 // mtLogicalExportLines joins backslash continuations WITHOUT inserting a
 // space (gotcha: wraps can happen mid-token, e.g. "in-interface-list=\" + NL +
 // "CLIENT" must become "in-interface-list=CLIENT").
+//
+// The joined line is built in a strings.Builder: repeated string
+// concatenation copied the growing buffer on every continuation line, which is
+// quadratic (a ~1 MB file of "\"-terminated lines took seconds). A joined line
+// that grows past maxLogicalLine is flushed as-is so a hostile export cannot
+// build an unbounded line either.
 func mtLogicalExportLines(text string) []string {
 	var out []string
-	buf := ""
+	var buf strings.Builder
 	for _, raw := range strings.Split(text, "\n") {
 		s := strings.TrimSpace(strings.TrimRight(raw, "\r"))
 		if strings.HasSuffix(s, `\`) && !strings.HasSuffix(s, `\\`) {
-			core := s[:len(s)-1]
-			if buf == "" {
-				buf = core
-			} else {
-				buf += core
+			buf.WriteString(s[:len(s)-1])
+			if buf.Len() > maxLogicalLine {
+				out = append(out, buf.String())
+				buf.Reset()
 			}
 			continue
 		}
-		if buf == "" {
-			buf = s
-		} else {
-			buf += s
-		}
-		out = append(out, buf)
-		buf = ""
+		buf.WriteString(s)
+		out = append(out, buf.String())
+		buf.Reset()
 	}
-	if buf != "" {
-		out = append(out, buf)
+	if buf.Len() > 0 {
+		out = append(out, buf.String())
 	}
 	return out
 }
