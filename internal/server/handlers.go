@@ -510,8 +510,13 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusUnprocessableEntity, fw.Name+": "+pr.err.Error())
 			return
 		}
-		sites = append(sites, fwanalysis.SiteCtx{ID: fw.Name, Ctx: pr.ctx})
-		siteData = append(siteData, pr.top.Sites[0])
+		// LinkSites writes "Peer: …" info into the zones: link private clones,
+		// never the cached per-firewall data (shared by all requests)
+		cc := pr.ctx.CloneForLinking()
+		sites = append(sites, fwanalysis.SiteCtx{ID: fw.Name, Ctx: cc})
+		site := pr.top.Sites[0]
+		site.Zones = cc.Data.Zones
+		siteData = append(siteData, site)
 	}
 	links, paths, oneSided, err := fwanalysis.LinkSites(sites)
 	if err != nil {

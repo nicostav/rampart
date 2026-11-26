@@ -2,6 +2,7 @@ package fwanalysis
 
 import (
 	"net/netip"
+	"slices"
 
 	"fwreview/internal/model"
 )
@@ -77,6 +78,48 @@ type Ctx struct {
 	Data     *model.Site
 	Policies []model.Policy // non-implicit policies
 	Raw      any            // *mtNode or *fgTree, see vendors lookup helpers
+}
+
+// CloneForLinking returns a copy of the context whose zones can be modified
+// by LinkSites (which appends "Peer: …" lines to Zone.Info) without touching
+// the original. Everything else is shared and must be treated as read-only.
+// Use it whenever linking cached per-firewall contexts: LinkSites mutates the
+// zones it is given, so linking the cached originals accumulated duplicate
+// info lines on every call and raced with concurrent readers of the cache.
+func (c *Ctx) CloneForLinking() *Ctx {
+	out := *c
+	remap := make(map[*model.Zone]*model.Zone)
+	clone := func(z *model.Zone) *model.Zone {
+		if z == nil {
+			return nil
+		}
+		if n, ok := remap[z]; ok {
+			return n
+		}
+		n := *z
+		n.Info = slices.Clone(z.Info)
+		remap[z] = &n
+		return &n
+	}
+	if c.Data != nil {
+		d := *c.Data
+		d.Zones = make([]*model.Zone, len(c.Data.Zones))
+		for i, z := range c.Data.Zones {
+			d.Zones[i] = clone(z)
+		}
+		out.Data = &d
+	}
+	out.Zones = make(map[string]*ZoneCtx, len(c.Zones))
+	for name, zc := range c.Zones {
+		if zc == nil {
+			out.Zones[name] = nil
+			continue
+		}
+		z := *zc
+		z.Zone = clone(zc.Zone)
+		out.Zones[name] = &z
+	}
+	return &out
 }
 
 // TunnelByName returns the tunnel with the given name, or nil.
