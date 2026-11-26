@@ -5,7 +5,6 @@ import (
 	"log"
 	"path/filepath"
 	"runtime/debug"
-	"strings"
 	"sync"
 
 	"fwreview/internal/audit"
@@ -153,7 +152,7 @@ func (c *parseCache) parse(s *Store, fw *Firewall) (r *parseResult) {
 		if r.err == nil && fw.ActiveFile == "" {
 			if files, ferr := s.ListFiles(fw.ID); ferr == nil {
 				for _, f := range files {
-					if !strings.HasSuffix(f.Name, ".json") {
+					if !isCountersName(f.Name) {
 						if uerr := s.UpdateFirewall(fw.ID, fw.Name, fw.Vendor, f.Name); uerr == nil {
 							fw.ActiveFile = f.Name
 						}
@@ -181,7 +180,7 @@ func firewallSpec(s *Store, fw *Firewall) (project.Spec, error) {
 	counters := ""
 	for _, f := range files {
 		p := filepath.Join(s.uploadDir(fw.ID), f.Name)
-		if strings.HasSuffix(f.Name, ".json") {
+		if isCountersName(f.Name) {
 			counters = p
 		} else {
 			cfgAll = append(cfgAll, p)
@@ -193,7 +192,7 @@ func firewallSpec(s *Store, fw *Firewall) (project.Spec, error) {
 	pick := cfgAll[0] // ListFiles is ORDER BY name
 	if fw.ActiveFile != "" {
 		for _, f := range files {
-			if f.Name == fw.ActiveFile && !strings.HasSuffix(f.Name, ".json") {
+			if f.Name == fw.ActiveFile && !isCountersName(f.Name) {
 				pick = filepath.Join(s.uploadDir(fw.ID), f.Name)
 			}
 		}

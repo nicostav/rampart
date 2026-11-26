@@ -25,6 +25,7 @@ func runServe(args []string) int {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 2
 	}
+	restrictUmask()
 	st, err := server.OpenStore(*dataDir)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
@@ -91,6 +92,7 @@ func runInitAdmin(args []string) int {
 		fmt.Fprintln(os.Stderr, "error: FW_ADMIN_PASSWORD must be at least 8 characters")
 		return 2
 	}
+	restrictUmask()
 	st, err := server.OpenStore(*dataDir)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)

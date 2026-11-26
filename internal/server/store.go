@@ -2,9 +2,13 @@ package server
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
+	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -79,45 +83,180 @@ CREATE TABLE IF NOT EXISTS audit (
 );
 `
 
+// Retention / size limits for the audit table and logged fields. Variables so
+// tests can lower them.
+var (
+	auditMaxRows = 100000
+	auditMaxAge  = 365 * 24 * time.Hour
+)
+
+const (
+	maxAuditUser   = 64
+	maxAuditAction = 64
+	maxAuditDetail = 512
+)
+
+// sqliteDSN builds a file: URI with the pragmas every connection must have:
+// foreign keys on (cascades and references are otherwise silently ignored),
+// a busy timeout (the init-admin CLI may open the same DB while the server
+// runs), and WAL with synchronous=NORMAL (durable across app crashes, much
+// cheaper than the rollback-journal default).
+func sqliteDSN(path string) string {
+	esc := strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(path)
+	return "file:" + esc + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)" +
+		"&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
+}
+
+// migrations run in order; the highest applied number lives in schema_version.
+// Every step must be idempotent: databases created before versioning existed
+// start at 0 and already contain the tables of step 1.
+var migrations = []func(tx *sql.Tx) error{
+	// 1: baseline schema (+ active_file for DBs that predate it)
+	func(tx *sql.Tx) error {
+		if _, err := tx.Exec(schema); err != nil {
+			return err
+		}
+		rows, err := tx.Query("PRAGMA table_info(firewalls)")
+		if err != nil {
+			return err
+		}
+		hasActive := false
+		for rows.Next() {
+			var cid, notnull, pk int
+			var name, ctype string
+			var dflt any
+			if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err == nil && name == "active_file" {
+				hasActive = true
+			}
+		}
+		rows.Close()
+		if !hasActive {
+			_, err = tx.Exec("ALTER TABLE firewalls ADD COLUMN active_file TEXT NOT NULL DEFAULT ''")
+		}
+		return err
+	},
+	// 2: indexes for session expiry/lookup, owner counts, audit retention
+	func(tx *sql.Tx) error {
+		_, err := tx.Exec(`
+CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires);
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_firewalls_owner ON firewalls(owner);
+CREATE INDEX IF NOT EXISTS idx_audit_ts ON audit(ts);`)
+		return err
+	},
+}
+
+func migrate(db *sql.DB) error {
+	if _, err := db.Exec("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)"); err != nil {
+		return err
+	}
+	var cur int
+	err := db.QueryRow("SELECT version FROM schema_version LIMIT 1").Scan(&cur)
+	hasRow := err == nil
+	if err != nil && err != sql.ErrNoRows {
+		return err
+	}
+	if cur > len(migrations) {
+		return fmt.Errorf("database schema version %d is newer than this build supports (%d)", cur, len(migrations))
+	}
+	for v := cur; v < len(migrations); v++ {
+		tx, err := db.Begin()
+		if err != nil {
+			return err
+		}
+		if err := migrations[v](tx); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("migration %d: %w", v+1, err)
+		}
+		if hasRow {
+			_, err = tx.Exec("UPDATE schema_version SET version = ?", v+1)
+		} else {
+			_, err = tx.Exec("INSERT INTO schema_version(version) VALUES (?)", v+1)
+			hasRow = true
+		}
+		if err != nil {
+			tx.Rollback()
+			return err
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func OpenStore(dataDir string) (*Store, error) {
-	if err := os.MkdirAll(filepath.Join(dataDir, "uploads"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(dataDir, "uploads"), 0o700); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", filepath.Join(dataDir, "fw-reviewer.db"))
+	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(dataDir, "fw-reviewer.db")))
 	if err != nil {
 		return nil, err
 	}
-	db.SetMaxOpenConns(1) // sqlite: single writer; fine for a LAN tool
-	if _, err := db.Exec(schema); err != nil {
+	db.SetMaxOpenConns(1) // one connection: the pragmas above apply to it, no write contention inside the process
+	if err := migrate(db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
-	// migrate: add active_file to DBs created before it existed
-	rows, err := db.Query("PRAGMA table_info(firewalls)")
-	if err != nil {
-		db.Close()
-		return nil, fmt.Errorf("pragma: %w", err)
-	}
-	hasActive := false
-	for rows.Next() {
-		var cid int
-		var name, ctype string
-		var notnull int
-		var dflt any
-		var pk int
-		if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err == nil && name == "active_file" {
-			hasActive = true
-		}
-	}
-	rows.Close()
-	if !hasActive {
-		if _, err := db.Exec("ALTER TABLE firewalls ADD COLUMN active_file TEXT NOT NULL DEFAULT ''"); err != nil {
-			db.Close()
-			return nil, fmt.Errorf("migrate active_file: %w", err)
-		}
-	}
-	return &Store{db: db, DataDir: dataDir}, nil
+	st := &Store{db: db, DataDir: dataDir}
+	st.tightenPerms()
+	return st, nil
 }
+
+// tightenPerms makes the data directory private: uploads are firewall configs
+// (with secrets). New files are created restrictively already; this pass also
+// fixes volumes created by older versions. Best effort: failures are logged.
+func (s *Store) tightenPerms() {
+	chmod := func(path string, mode fs.FileMode) {
+		if err := os.Chmod(path, mode); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			log.Printf("[!] chmod %s: %v", path, err)
+		}
+	}
+	chmod(s.DataDir, 0o700)
+	for _, f := range []string{"fw-reviewer.db", "fw-reviewer.db-wal", "fw-reviewer.db-shm"} {
+		chmod(filepath.Join(s.DataDir, f), 0o600)
+	}
+	up := filepath.Join(s.DataDir, "uploads")
+	chmod(up, 0o700)
+	dirs, err := os.ReadDir(up)
+	if err != nil {
+		return
+	}
+	for _, d := range dirs {
+		if !d.IsDir() {
+			continue
+		}
+		dp := filepath.Join(up, d.Name())
+		chmod(dp, 0o700)
+		files, _ := os.ReadDir(dp)
+		for _, f := range files {
+			if f.Type().IsRegular() {
+				chmod(filepath.Join(dp, f.Name()), 0o600)
+			}
+		}
+	}
+}
+
+// Housekeeping removes expired sessions and applies the audit retention
+// (max age and max rows). Called periodically by the server.
+func (s *Store) Housekeeping() error {
+	if _, err := s.db.Exec("DELETE FROM sessions WHERE expires < ?", now()); err != nil {
+		return err
+	}
+	cutoff := time.Now().UTC().Add(-auditMaxAge).Format(time.RFC3339)
+	if _, err := s.db.Exec("DELETE FROM audit WHERE ts < ?", cutoff); err != nil {
+		return err
+	}
+	_, err := s.db.Exec("DELETE FROM audit WHERE id <= (SELECT COALESCE(MAX(id),0) FROM audit) - ?", auditMaxRows)
+	return err
+}
+
+// isCountersName is the single rule for the per-firewall counters file: any
+// *.json (case-insensitive) is a counters file, everything else is a config.
+// sqlNotCounters is the same rule for queries over files f.
+func isCountersName(name string) bool { return strings.HasSuffix(strings.ToLower(name), ".json") }
+
+const sqlNotCounters = "lower(f.name) NOT LIKE '%.json'"
 
 func (s *Store) Close() error { return s.db.Close() }
 
@@ -157,9 +296,6 @@ func (s *Store) CreateUser(name, passHash string, admin bool) (*User, error) {
 func (s *Store) CreateSession(tokenHash string, userID int64, expires time.Time) error {
 	_, err := s.db.Exec("INSERT INTO sessions(token_hash, user_id, expires) VALUES (?,?,?)",
 		tokenHash, userID, expires.UTC().Format(time.RFC3339))
-	if err == nil {
-		s.db.Exec("DELETE FROM sessions WHERE expires < ?", now())
-	}
 	return err
 }
 
@@ -219,7 +355,11 @@ func (s *Store) CreateFirewall(f Firewall) error {
 	if err != nil {
 		return err
 	}
-	return os.MkdirAll(s.uploadDir(f.ID), 0o755)
+	if err := os.MkdirAll(s.uploadDir(f.ID), 0o700); err != nil {
+		s.db.Exec("DELETE FROM firewalls WHERE id = ?", f.ID) // do not leave a row without a directory
+		return err
+	}
+	return nil
 }
 
 func (s *Store) GetFirewall(id string) (*Firewall, error) {
@@ -238,14 +378,28 @@ func (s *Store) UpdateFirewall(id, name, vendor, activeFile string) error {
 	return err
 }
 
+// DeleteFirewall removes the rows in one transaction, then the files. The DB
+// goes first: a failure while removing files leaves an unlisted orphan
+// directory (logged), never a listed firewall whose files are gone.
 func (s *Store) DeleteFirewall(id string) error {
-	if _, err := s.db.Exec("DELETE FROM files WHERE firewall_id = ?", id); err != nil {
+	tx, err := s.db.Begin()
+	if err != nil {
 		return err
 	}
-	if _, err := s.db.Exec("DELETE FROM firewalls WHERE id = ?", id); err != nil {
+	defer tx.Rollback()
+	if _, err := tx.Exec("DELETE FROM files WHERE firewall_id = ?", id); err != nil {
 		return err
 	}
-	return os.RemoveAll(s.uploadDir(id))
+	if _, err := tx.Exec("DELETE FROM firewalls WHERE id = ?", id); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if err := os.RemoveAll(s.uploadDir(id)); err != nil {
+		log.Printf("[!] firewall %s deleted but its upload dir could not be removed: %v", id, err)
+	}
+	return nil
 }
 
 func (s *Store) uploadDir(fwID string) string {
@@ -258,6 +412,26 @@ func (s *Store) AddFile(fwID, name string, size int64, by string) error {
 	_, err := s.db.Exec("INSERT OR REPLACE INTO files(firewall_id, name, size, uploaded_by, uploaded_at) VALUES (?,?,?,?,?)",
 		fwID, name, size, by, now())
 	return err
+}
+
+// ListAllFiles returns every firewall's files in one query (avoids one query
+// per firewall on the dashboard), keyed by firewall id, each ordered by name.
+func (s *Store) ListAllFiles() (map[string][]FileEntry, error) {
+	rows, err := s.db.Query("SELECT firewall_id, name, size, uploaded_by, uploaded_at FROM files ORDER BY firewall_id, name")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]FileEntry{}
+	for rows.Next() {
+		var id string
+		var f FileEntry
+		if err := rows.Scan(&id, &f.Name, &f.Size, &f.UploadedBy, &f.UploadedAt); err != nil {
+			return nil, err
+		}
+		out[id] = append(out[id], f)
+	}
+	return out, rows.Err()
 }
 
 func (s *Store) ListFiles(fwID string) ([]FileEntry, error) {
@@ -283,22 +457,37 @@ func (s *Store) SetActiveFile(fwID, name string) error {
 	return err
 }
 
+// DeleteFile removes the DB row (and re-points the active config) in one
+// transaction, then the file; a missing file is fine and a failed removal is
+// logged, since the row — the source of truth — is already gone.
 func (s *Store) DeleteFile(fwID, name string) error {
-	if _, err := s.db.Exec("DELETE FROM files WHERE firewall_id = ? AND name = ?", fwID, name); err != nil {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec("DELETE FROM files WHERE firewall_id = ? AND name = ?", fwID, name); err != nil {
 		return err
 	}
 	// there is always exactly one active file while config files exist:
 	// deleting the active one re-points to the first remaining config file
-	if _, err := s.db.Exec(`UPDATE firewalls SET active_file = COALESCE(
-		(SELECT f.name FROM files f WHERE f.firewall_id = firewalls.id AND f.name NOT LIKE '%.json' ORDER BY f.name LIMIT 1), '')
+	if _, err := tx.Exec(`UPDATE firewalls SET active_file = COALESCE(
+		(SELECT f.name FROM files f WHERE f.firewall_id = firewalls.id AND `+sqlNotCounters+` ORDER BY f.name LIMIT 1), '')
 		WHERE id = ? AND active_file = ?`, fwID, name); err != nil {
 		return err
 	}
-	return os.Remove(filepath.Join(s.uploadDir(fwID), name))
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if err := os.Remove(filepath.Join(s.uploadDir(fwID), name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		log.Printf("[!] file %s/%s removed from the DB but not from disk: %v", fwID, name, err)
+	}
+	return nil
 }
 
 // ---- audit ----
 
 func (s *Store) Audit(user, action, detail string) {
-	s.db.Exec("INSERT INTO audit(ts, user, action, detail) VALUES (?,?,?,?)", now(), user, action, detail)
+	s.db.Exec("INSERT INTO audit(ts, user, action, detail) VALUES (?,?,?,?)", now(),
+		truncate(user, maxAuditUser), truncate(action, maxAuditAction), truncate(detail, maxAuditDetail))
 }

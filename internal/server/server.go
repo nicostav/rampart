@@ -85,6 +85,23 @@ func (s *Server) Handler() http.Handler {
 	return s.secure(mux)
 }
 
+// housekeeping purges expired sessions and old audit rows at start and then
+// every interval, until stop is closed.
+func (s *Server) housekeeping(stop <-chan struct{}, every time.Duration) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		if err := s.Store.Housekeeping(); err != nil {
+			log.Printf("[!] housekeeping: %v", err)
+		}
+		select {
+		case <-stop:
+			return
+		case <-t.C:
+		}
+	}
+}
+
 // Run starts the HTTP server (with sane timeouts) and blocks.
 func (s *Server) Run(addr string) error {
 	srv := &http.Server{
@@ -96,6 +113,9 @@ func (s *Server) Run(addr string) error {
 		IdleTimeout:       2 * time.Minute,
 	}
 	log.Printf("[+] Serving on http://%s/ (data dir %s)", addr, s.Store.DataDir)
+	stop := make(chan struct{})
+	defer close(stop)
+	go s.housekeeping(stop, time.Hour)
 	return srv.ListenAndServe()
 }
 

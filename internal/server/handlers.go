@@ -201,13 +201,17 @@ func (s *Server) handleListFirewalls(w http.ResponseWriter, r *http.Request) {
 	}
 	// owners see their own firewalls, admins see all
 	u := currentUser(r)
+	allFiles, err := s.Store.ListAllFiles()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "db error")
+		return
+	}
 	out := []firewallJSON{}
 	for i := range fws {
 		if !canAccess(u, &fws[i]) {
 			continue
 		}
-		files, _ := s.Store.ListFiles(fws[i].ID)
-		out = append(out, toFirewallJSON(&fws[i], files))
+		out = append(out, toFirewallJSON(&fws[i], allFiles[fws[i].ID]))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"firewalls": out})
 }
@@ -313,7 +317,7 @@ func (s *Server) handleUpdateFirewall(w http.ResponseWriter, r *http.Request) {
 		configs := 0
 		exists := false
 		for _, f := range files {
-			if strings.HasSuffix(f.Name, ".json") {
+			if isCountersName(f.Name) {
 				continue // counters file, not a selectable config
 			}
 			configs++
@@ -386,7 +390,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	// must not interleave (and the quotas below must see a stable file set)
 	unlock := s.lockFW(fw.ID)
 	dir := s.Store.uploadDir(fw.ID)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		unlock()
 		writeErr(w, http.StatusInternalServerError, "cannot store file")
 		return
@@ -453,7 +457,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		s.Store.Audit(u.Name, "upload", fw.ID+": "+strings.Join(saved, ", "))
 		// a fresh upload always becomes the active config (last non-.json file of the batch)
 		for i := len(saved) - 1; i >= 0; i-- {
-			if !strings.HasSuffix(saved[i], ".json") {
+			if !isCountersName(saved[i]) {
 				s.Store.SetActiveFile(fw.ID, saved[i])
 				fw.ActiveFile = saved[i]
 				break
