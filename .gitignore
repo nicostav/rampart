@@ -8,4 +8,9 @@ static/data.json
 data/
 web/static/data.json
 .env
-certs/            # TLS certs for the optional nginx proxy — never commit
+.env.*
+!.env.example
+
+# TLS certs for the optional nginx proxy — never commit
+# (gitignore has no inline comments: keep the comment on its own line)
+certs/

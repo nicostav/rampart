@@ -1,8 +1,16 @@
 .git
 __pycache__/
 *.pyc
-.env            # secrets stay out of the build context (compose injects them at runtime)
+# secrets stay out of the build context (compose injects them at runtime).
+# dockerignore has no inline comments: keep comments on their own lines.
+.env
+.env.*
+certs/
+*.pem
+*.key
 .woodpecker/
+docs/
+assets/
 data/
 design/
 samples/
