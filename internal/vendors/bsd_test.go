@@ -30,10 +30,10 @@ func TestBsSniff(t *testing.T) {
 		t.Error("bsd sniffs must not match a FortiGate export")
 	}
 	// Detect picks the right vendor per sample file
-	if d := Detect([]string{"../../testdata/samples/pf_hq.xml"}); d != pfsenseVendor {
+	if d, _ := Detect([]string{"../../testdata/samples/pf_hq.xml"}); d != pfsenseVendor {
 		t.Errorf("Detect(pf_hq.xml) = %q, want pfsense", d)
 	}
-	if d := Detect([]string{"../../testdata/samples/opnsense_branch.xml"}); d != opnsenseVendor {
+	if d, _ := Detect([]string{"../../testdata/samples/opnsense_branch.xml"}); d != opnsenseVendor {
 		t.Errorf("Detect(opnsense_branch.xml) = %q, want opnsense", d)
 	}
 }
@@ -248,10 +248,10 @@ func TestBsUserSamplesS2S(t *testing.T) {
 	if _, err := os.Stat(bernFile); err != nil {
 		t.Skip("generated sample pair not present")
 	}
-	if d := Detect([]string{bernFile}); d != pfsenseVendor {
+	if d, _ := Detect([]string{bernFile}); d != pfsenseVendor {
 		t.Errorf("Detect(bern) = %q", d)
 	}
-	if d := Detect([]string{zrhFile}); d != opnsenseVendor {
+	if d, _ := Detect([]string{zrhFile}); d != opnsenseVendor {
 		t.Errorf("Detect(zrh) = %q", d)
 	}
 	bern, bernData := buildSample(t, pfsenseVendor, bernFile)

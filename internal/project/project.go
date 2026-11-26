@@ -99,7 +99,11 @@ func BuildProject(specs []Spec, vendorMode string) (*model.TopLevel, []fwanalysi
 			vendor = sp.Vendor
 		}
 		if vendor == "auto" {
-			vendor = vendors.Detect(sp.Files)
+			var derr error
+			vendor, derr = vendors.Detect(sp.Files)
+			if derr != nil {
+				return nil, nil, fmt.Errorf("site %s: %w", sp.Name, derr)
+			}
 		}
 		v, ok := vendors.Get(vendor)
 		if !ok {

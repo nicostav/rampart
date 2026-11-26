@@ -34,6 +34,12 @@ Log in as `admin` (or `FW_ADMIN_NAME`) with the password from `.env`. The
 image ships no sample data. Host vs. bridge networking and the optional TLS
 proxy are covered in [docs/operations.md](docs/operations.md).
 
+Any uploaded file ending in `.json` (case-insensitive) is treated as the
+counters file, everything else as a config; if several `.json` files exist the
+last one by name is used. Parsing is bounded (file/line/depth limits, and a
+30 s budget per parse after which the request gets an error). If no parser
+recognizes a file, auto-detection fails with an error instead of guessing.
+
 ## Usage
 
 1. Click **Add firewall**, pick the vendor, name it.

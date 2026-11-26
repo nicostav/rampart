@@ -1,7 +1,9 @@
 package vendors
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"sort"
 	"strings"
@@ -37,17 +39,24 @@ func Get(name string) (Vendor, bool) {
 	return v, ok
 }
 
-// Detect sniffs the first bytes of the given files and returns a vendor name.
-// Defaults to "fortigate" when nothing matches (legacy Python behaviour).
-func Detect(paths []string) string {
+// sniffBytes is how much of each file Detect reads.
+const sniffBytes = 200_000
+
+// ErrUnknownVendor is returned by Detect when no parser recognizes the files.
+var ErrUnknownVendor = errors.New("could not recognize the config format")
+
+// Detect sniffs the head of the given files and returns the vendor name with
+// the most matches (ties broken by name). It fails when no file can be read or
+// no parser recognizes any of them — guessing a vendor would parse e.g. a
+// pfSense file as FortiGate and show garbage.
+func Detect(paths []string) (string, error) {
 	scores := map[string]int{}
+	var readErr error
 	for _, p := range paths {
-		head, err := os.ReadFile(p)
+		head, err := readHead(p, sniffBytes)
 		if err != nil {
+			readErr = err
 			continue
-		}
-		if len(head) > 200_000 {
-			head = head[:200_000]
 		}
 		text := string(head)
 		for name, v := range registry {
@@ -56,19 +65,40 @@ func Detect(paths []string) string {
 			}
 		}
 	}
-	best, bestScore := "fortigate", 0
-	for name, s := range scores {
-		if s > bestScore || (s == bestScore && name < best) {
+	best, bestScore := "", 0
+	for _, name := range Names() { // sorted: deterministic on ties
+		if s := scores[name]; s > bestScore {
 			best, bestScore = name, s
 		}
 	}
-	return best
+	if best == "" {
+		if readErr != nil {
+			return "", fmt.Errorf("cannot read config for vendor detection: %w", readErr)
+		}
+		return "", fmt.Errorf("%w (supported: %s) — select the vendor explicitly",
+			ErrUnknownVendor, strings.Join(Names(), ", "))
+	}
+	return best, nil
 }
 
-// ErrNoVendors is returned when no parser is registered yet (phase 2).
+// readHead reads at most n bytes from the start of a file.
+func readHead(path string, n int) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	buf := make([]byte, n)
+	m, err := io.ReadFull(f, buf)
+	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+		return nil, err
+	}
+	return buf[:m], nil
+}
+
+// ErrNoVendors is returned when the requested vendor has no registered parser.
 func ErrNoVendors(vendor string) error {
-	return fmt.Errorf("vendor %q has no parser registered yet (registered: [%s]) — vendor parsers land in phase 2",
-		vendor, strings.Join(Names(), ", "))
+	return fmt.Errorf("unknown vendor %q (registered: %s)", vendor, strings.Join(Names(), ", "))
 }
 
 // redacted is the placeholder written instead of secret values in the JSON

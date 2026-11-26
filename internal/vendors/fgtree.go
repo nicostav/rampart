@@ -205,9 +205,31 @@ func fgParseConfig(text string, tree *fgTree) string {
 			if len(stack) > 0 {
 				stack = stack[:len(stack)-1]
 			}
-		case "set":
+		case "set", "select":
 			if len(stack) > 0 && len(args) > 0 {
 				stack[len(stack)-1].node.Settings[args[0]] = args[1:]
+			}
+		case "append":
+			// append <key> <values…>: add to a multi-value setting
+			if len(stack) > 0 && len(args) > 0 {
+				st := stack[len(stack)-1].node.Settings
+				st[args[0]] = append(slices.Clone(st[args[0]]), args[1:]...)
+			}
+		case "unselect":
+			// unselect <key> <values…>: remove values from a multi-value setting
+			if len(stack) > 0 && len(args) > 0 {
+				st := stack[len(stack)-1].node.Settings
+				var kept []string
+				for _, v := range st[args[0]] {
+					if !slices.Contains(args[1:], v) {
+						kept = append(kept, v)
+					}
+				}
+				st[args[0]] = kept
+			}
+		case "unset":
+			if len(stack) > 0 && len(args) > 0 {
+				delete(stack[len(stack)-1].node.Settings, args[0])
 			}
 		}
 	}

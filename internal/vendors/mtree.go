@@ -61,12 +61,19 @@ func mtTokens(line string) []string {
 			cur.Reset()
 		}
 	}
-	for _, ch := range line {
-		if ch == '"' {
+	rs := []rune(line)
+	for i := 0; i < len(rs); i++ {
+		ch := rs[i]
+		switch {
+		case q && ch == '\\' && i+1 < len(rs) && (rs[i+1] == '"' || rs[i+1] == '\\'):
+			// RouterOS escapes: \" is a literal quote, \\ a literal backslash
+			i++
+			cur.WriteRune(rs[i])
+		case ch == '"':
 			q = !q
-		} else if (ch == ' ' || ch == '\t') && !q {
+		case (ch == ' ' || ch == '\t') && !q:
 			flush()
-		} else {
+		default:
 			cur.WriteRune(ch)
 		}
 	}
@@ -116,6 +123,29 @@ func mtLogicalExportLines(text string) []string {
 }
 
 // mtParseExport merges a RouterOS /export text into tree.
+// mtCommandWords end a section path on a one-line "/path command k=v" entry.
+var mtCommandWords = map[string]bool{
+	"add": true, "set": true, "remove": true, "disable": true, "enable": true,
+	"move": true, "unset": true, "print": true, "comment": true, "reset": true,
+	"find": true, "get": true, "edit": true,
+}
+
+// mtApply executes one "add k=v ..." / "set k=v ..." command on a node.
+func mtApply(node *mtNode, tokens []string) {
+	if len(tokens) == 0 {
+		return
+	}
+	cmd, rest := tokens[0], tokens[1:]
+	switch cmd {
+	case "add":
+		node.Entries = append(node.Entries, mtKV(rest))
+	case "set":
+		for k, v := range mtKV(rest) {
+			node.Settings[k] = v
+		}
+	}
+}
+
 func mtParseExport(text string, tree *mtNode) {
 	var cur []string
 	for _, raw := range mtLogicalExportLines(text) {
@@ -124,31 +154,25 @@ func mtParseExport(text string, tree *mtNode) {
 			continue
 		}
 		if strings.HasPrefix(line, "/") {
-			parts := strings.Fields(line[1:])
-			if len(parts) == 0 || !mtSectionRE.MatchString(parts[0]) {
+			// "/ip firewall filter" starts a section; "/ip firewall filter add
+			// chain=input ..." is a section plus one command on the same line
+			tokens := mtTokens(line[1:])
+			n := 0
+			for n < len(tokens) && !mtCommandWords[tokens[n]] && !strings.Contains(tokens[n], "=") {
+				n++
+			}
+			if n == 0 || !mtSectionRE.MatchString(tokens[0]) {
 				continue
 			}
-			cur = parts
-			mtNodeAt(tree, cur, true)
+			cur = tokens[:n]
+			node := mtNodeAt(tree, cur, true)
+			mtApply(node, tokens[n:])
 			continue
 		}
 		if cur == nil {
 			continue
 		}
-		tokens := mtTokens(line)
-		if len(tokens) == 0 {
-			continue
-		}
-		cmd, rest := tokens[0], tokens[1:]
-		node := mtNodeAt(tree, cur, true)
-		switch cmd {
-		case "add":
-			node.Entries = append(node.Entries, mtKV(rest))
-		case "set":
-			for k, v := range mtKV(rest) {
-				node.Settings[k] = v
-			}
-		}
+		mtApply(mtNodeAt(tree, cur, true), mtTokens(line))
 	}
 }
 
