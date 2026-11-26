@@ -2,6 +2,7 @@ package fwanalysis
 
 import (
 	"fmt"
+	"log"
 	"net/netip"
 	"slices"
 	"strings"
@@ -97,6 +98,11 @@ func LinkSites(sites []SiteCtx) (links []model.Link, paths []model.Path, oneSide
 	return links, paths, oneSided, nil
 }
 
+// MaxPaths caps the paths one ComputePaths call emits: paths are the product
+// of out-policies x in-policies x zones, so a large hostile export could
+// otherwise exhaust memory. Normal sites stay far below it.
+var MaxPaths = 50000
+
 // ComputePaths is base.py compute_paths().
 func ComputePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string) (paths []model.Path, lonely []model.OneSided) {
 	paths, lonely = []model.Path{}, []model.OneSided{}
@@ -118,51 +124,86 @@ func ComputePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string) (p
 			ins = append(ins, p)
 		}
 	}
+	// Everything that depends on one policy or one zone only is resolved once
+	// here, not inside the policy x policy x zone loops below.
+	zoneNets := func(c *Ctx) func(string) []netip.Prefix {
+		memo := map[string][]netip.Prefix{}
+		return func(z string) []netip.Prefix {
+			if n, ok := memo[z]; ok {
+				return n
+			}
+			n := ZoneNets(c, z)
+			memo[z] = n
+			return n
+		}
+	}
+	zoneX, zoneY := zoneNets(cx), zoneNets(cy)
+	lblX, lblY := NewLabeler(cx), NewLabeler(cy)
+	type inPol struct {
+		p        model.Policy
+		src, dst []netip.Prefix
+		svc      []Atom
+		zones    []string
+	}
+	inRes := make([]inPol, len(ins))
+	for i, pi := range ins {
+		inRes[i] = inPol{
+			p: pi, src: PolicyNets(cy, pi.Srcaddr), dst: PolicyNets(cy, pi.Dstaddr),
+			svc: PolicyAtoms(cy, pi), zones: except(pi.Dstintf, ty),
+		}
+	}
 	usedIn := map[string]bool{}
 	for _, po := range outs {
 		found := false
 		poSrc := PolicyNets(cx, po.Srcaddr)
 		poDst := PolicyNets(cx, po.Dstaddr)
 		poSvc := PolicyAtoms(cx, po)
+		dstSel := Intersect(poDst, selDst)
 		for _, zx := range except(po.Srcintf, tx) {
 			src0 := Intersect(poSrc, selSrc)
-			if zn := ZoneNets(cx, zx); len(zn) > 0 {
+			if zn := zoneX(zx); len(zn) > 0 {
 				src0 = Intersect(src0, zn)
 			}
-			dst0 := Intersect(poDst, selDst)
+			dst0 := dstSel
 			if len(src0) == 0 || len(dst0) == 0 {
 				continue
 			}
-			for _, pi := range ins {
-				for _, zy := range except(pi.Dstintf, ty) {
-					src := Intersect(src0, PolicyNets(cy, pi.Srcaddr))
-					dst := Intersect(dst0, PolicyNets(cy, pi.Dstaddr))
-					if zn := ZoneNets(cy, zy); len(zn) > 0 {
+			for k := range inRes {
+				ip := &inRes[k]
+				pi := ip.p
+				src := Intersect(src0, ip.src)
+				dstIn := Intersect(dst0, ip.dst)
+				svc := IntersectAtoms(poSvc, ip.svc)
+				if len(src) == 0 || len(dstIn) == 0 || (svc != nil && len(svc) == 0) {
+					continue
+				}
+				var names []string
+				switch {
+				case contains(po.Service, "ALL"):
+					names = pi.Service
+				case contains(pi.Service, "ALL"):
+					names = po.Service
+				default:
+					names = sortedIntersect(po.Service, pi.Service)
+					if len(names) == 0 {
+						names = []string{"(ports overlap)"}
+					}
+				}
+				for _, zy := range ip.zones {
+					dst := dstIn
+					if zn := zoneY(zy); len(zn) > 0 {
 						dst = Intersect(dst, zn)
 					}
-					svc := IntersectAtoms(poSvc, PolicyAtoms(cy, pi))
-					if len(src) == 0 || len(dst) == 0 || (svc != nil && len(svc) == 0) {
+					if len(dst) == 0 {
 						continue
 					}
 					found = true
 					usedIn[pi.ID] = true
-					var names []string
-					switch {
-					case contains(po.Service, "ALL"):
-						names = pi.Service
-					case contains(pi.Service, "ALL"):
-						names = po.Service
-					default:
-						names = sortedIntersect(po.Service, pi.Service)
-						if len(names) == 0 {
-							names = []string{"(ports overlap)"}
-						}
-					}
 					paths = append(paths, model.Path{
 						FromSite: x, FromZone: zx, ToSite: y, ToZone: zy,
 						Tunnel:   tx + " ⇄ " + ty,
-						Src:      LabelNets(cx, src),
-						Dst:      LabelNets(cy, dst),
+						Src:      lblX.Label(src),
+						Dst:      lblY.Label(dst),
 						Services: nz(names),
 						Ports:    AtomsText(svc),
 						Any:      svc != nil && hasAnyAtom(svc),
@@ -172,6 +213,10 @@ func ComputePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string) (p
 						In:       PolRef(y, pi),
 						Logged:   po.Logtraffic == "all" && pi.Logtraffic == "all",
 					})
+					if len(paths) >= MaxPaths {
+						log.Printf("[!] ComputePaths %s -> %s: path limit %d reached, further paths omitted", x, y, MaxPaths)
+						return paths, lonely
+					}
 				}
 			}
 		}

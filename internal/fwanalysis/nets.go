@@ -284,16 +284,35 @@ func SummarizeRange(lo, hi uint32) []netip.Prefix {
 	return out
 }
 
-// LabelNets is base.py label_nets().
-func LabelNets(ctx *Ctx, nets []netip.Prefix) []model.NetLabel {
-	exact := map[[2]uint32][]string{}
-	cat := ctx.Obj.Addr()
-	for _, name := range cat.Order {
-		r := ToRanges(ctx.Obj.Nets(name))
+// Labeler turns net lists into labelled ranges for one context. The index of
+// address objects that cover exactly one range is built once, on first use,
+// instead of re-collapsing every address object for every label call.
+type Labeler struct {
+	ctx   *Ctx
+	exact map[[2]uint32][]string
+	built bool
+}
+
+// NewLabeler returns a Labeler for ctx (the index is built lazily).
+func NewLabeler(ctx *Ctx) *Labeler { return &Labeler{ctx: ctx} }
+
+func (l *Labeler) index() {
+	if l.built {
+		return
+	}
+	l.built = true
+	l.exact = map[[2]uint32][]string{}
+	for _, name := range l.ctx.Obj.Addr().Order {
+		r := ToRanges(l.ctx.Obj.Nets(name))
 		if len(r) == 1 && r[0] != [2]uint32{0, 0xFFFFFFFF} {
-			exact[r[0]] = append(exact[r[0]], name)
+			l.exact[r[0]] = append(l.exact[r[0]], name)
 		}
 	}
+}
+
+// Label is base.py label_nets().
+func (l *Labeler) Label(nets []netip.Prefix) []model.NetLabel {
+	l.index()
 	out := []model.NetLabel{}
 	for _, rng := range ToRanges(nets) {
 		cidrs := SummarizeRange(rng[0], rng[1])
@@ -306,7 +325,7 @@ func LabelNets(ctx *Ctx, nets []netip.Prefix) []model.NetLabel {
 		if strings.HasSuffix(text, "/32") {
 			text = text[:len(text)-3]
 		}
-		names := append([]string{}, exact[rng]...)
+		names := append([]string{}, l.exact[rng]...)
 		sort.SliceStable(names, func(i, j int) bool {
 			ci, cj := strings.Contains(names[i], "address"), strings.Contains(names[j], "address")
 			if ci != cj {
@@ -317,4 +336,10 @@ func LabelNets(ctx *Ctx, nets []netip.Prefix) []model.NetLabel {
 		out = append(out, model.NetLabel{CIDR: text, Names: nz(names)})
 	}
 	return out
+}
+
+// LabelNets is base.py label_nets() for a one-off call; loops that label many
+// net lists of the same context should share a Labeler.
+func LabelNets(ctx *Ctx, nets []netip.Prefix) []model.NetLabel {
+	return NewLabeler(ctx).Label(nets)
 }
