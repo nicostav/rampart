@@ -417,3 +417,4 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 }
 .toast.err { border-color: var(--error); color: var(--error); }
 .toast.ok { border-color: var(--success); color: var(--text); }
+.login-note { text-align: center; font-size: 12px; margin: 0; }

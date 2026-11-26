@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -81,7 +82,7 @@ func (s *Server) Handler() http.Handler {
 		})
 	}
 
-	return noStore(mux)
+	return s.secure(mux)
 }
 
 // Run starts the HTTP server (with sane timeouts) and blocks.
@@ -98,12 +99,66 @@ func (s *Server) Run(addr string) error {
 	return srv.ListenAndServe()
 }
 
-func noStore(next http.Handler) http.Handler {
+// isHTTPS reports whether the client connection is TLS: directly, or via a
+// trusted proxy that says so in X-Forwarded-Proto.
+func (s *Server) isHTTPS(r *http.Request) bool {
+	if r.TLS != nil {
+		return true
+	}
+	if len(s.trusted) == 0 {
+		return false
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	peer, err := netip.ParseAddr(host)
+	if err != nil || !s.isTrusted(peer) {
+		return false
+	}
+	return strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
+}
+
+// crossSite reports whether a state-changing request comes from another site.
+// Browsers send Sec-Fetch-Site; Origin is the fallback for older ones. Requests
+// with neither (curl, scripts) are not browser-driven and are allowed.
+func crossSite(r *http.Request) bool {
+	if sf := r.Header.Get("Sec-Fetch-Site"); sf != "" {
+		return sf != "same-origin" && sf != "none"
+	}
+	if o := r.Header.Get("Origin"); o != "" {
+		u, err := url.Parse(o)
+		return err != nil || !strings.EqualFold(u.Host, r.Host)
+	}
+	return false
+}
+
+const csp = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; " +
+	"object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+
+// secure sets the response security headers and rejects cross-site writes.
+func (s *Server) secure(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("X-Frame-Options", "DENY")
-		w.Header().Set("Referrer-Policy", "same-origin")
+		h := w.Header()
+		h.Set("Cache-Control", "no-store")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "same-origin")
+		h.Set("Content-Security-Policy", csp)
+		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		h.Set("Cross-Origin-Resource-Policy", "same-origin")
+		if s.isHTTPS(r) {
+			h.Set("Strict-Transport-Security", "max-age=31536000")
+		}
+		switch r.Method {
+		case http.MethodGet, http.MethodHead, http.MethodOptions:
+		default:
+			if crossSite(r) {
+				writeErr(w, http.StatusForbidden, "cross-site request rejected")
+				return
+			}
+		}
 		next.ServeHTTP(w, r)
 	})
 }

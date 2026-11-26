@@ -115,7 +115,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
 		Name: sessionCookie, Value: tok, Path: "/",
 		Expires:  time.Now().Add(sessionTTL),
-		HttpOnly: true, SameSite: http.SameSiteLaxMode,
+		HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: s.isHTTPS(r),
 	})
 	s.Store.Audit(u.Name, "login", ip)
 	writeJSON(w, http.StatusOK, map[string]any{"name": u.Name, "admin": u.IsAdmin})
@@ -127,7 +127,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 		s.Store.DeleteSession(sum)
 	}
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/",
-		Expires: time.Unix(0, 0), HttpOnly: true, SameSite: http.SameSiteLaxMode})
+		Expires: time.Unix(0, 0), HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: s.isHTTPS(r)})
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
