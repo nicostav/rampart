@@ -160,26 +160,31 @@ func checkPolicyUnknownObject(site *model.Site, _ *fwanalysis.Ctx, _ any) []mode
 // traffic — then i is unreachable (different action) or redundant (same).
 func checkPolicyShadowed(site *model.Site, ctx *fwanalysis.Ctx, _ any) []model.Finding {
 	var out []model.Finding
+	if ctx == nil || ctx.Obj == nil {
+		return out
+	}
 	pols := site.Policies
+	// resolve every enabled policy once (not once per pair), and keep the
+	// earlier policies of each chain together so a pair is never built across
+	// chains
+	byChain := map[string][]*policyInfo{}
 	for i := range pols {
 		sub := pols[i]
 		if !enabledPolicy(sub) {
 			continue
 		}
-		for j := 0; j < i; j++ {
-			cover := pols[j]
-			if !enabledPolicy(cover) || cover.Chain != sub.Chain {
-				continue
-			}
-			if policyCovers(site, ctx, cover, sub) {
-				verb := "shadowed: all its traffic is already matched by earlier policy " + cover.ID
-				if cover.Action == sub.Action {
-					verb = "redundant: fully covered by earlier policy " + cover.ID + " (same action)"
+		pi := newPolicyInfo(ctx, sub)
+		for _, cover := range byChain[sub.Chain] {
+			if cover.covers(pi) {
+				verb := "shadowed: all its traffic is already matched by earlier policy " + cover.pol.ID
+				if cover.pol.Action == sub.Action {
+					verb = "redundant: fully covered by earlier policy " + cover.pol.ID + " (same action)"
 				}
 				out = append(out, fmtFinding(polRef(sub), "%s", verb))
 				break
 			}
 		}
+		byChain[sub.Chain] = append(byChain[sub.Chain], pi)
 	}
 	return out
 }

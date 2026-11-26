@@ -611,7 +611,7 @@ func (s *Server) handleFirewallAudit(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusUnprocessableEntity, "parse error: "+pr.err.Error())
 		return
 	}
-	findings, rs := s.rules.RunSite(&pr.top.Sites[0], pr.ctx)
+	findings, rs := pr.findings(s.rules)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"site":           pr.top.Sites[0].ID,
 		"vendor":         pr.top.Sites[0].Meta.Vendor,
@@ -641,6 +641,7 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 	}
 	var sites []fwanalysis.SiteCtx
 	var siteData []model.Site
+	var prs []*parseResult
 	seenIDs := map[string]bool{}
 	for _, id := range body.IDs { // validate everything before parsing anything
 		if !fwIDRe.MatchString(id) {
@@ -682,6 +683,7 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 		}
 		seenSite[siteID] = true
 		sites = append(sites, fwanalysis.SiteCtx{ID: siteID, Ctx: cc})
+		prs = append(prs, pr)
 		site := pr.top.Sites[0]
 		site.ID = siteID
 		site.Zones = cc.Data.Zones
@@ -695,7 +697,7 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 	rs := s.rules.Get()
 	audits := map[string][]model.Finding{}
 	for i := range siteData {
-		findings, _ := s.rules.RunSite(&siteData[i], sites[i].Ctx)
+		findings, _ := prs[i].findings(s.rules)
 		audits[siteData[i].ID] = findings // keyed by site id, like RAW.sites in the UI
 	}
 	writeJSON(w, http.StatusOK, struct {

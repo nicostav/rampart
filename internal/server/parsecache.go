@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"fwreview/internal/audit"
 	"fwreview/internal/fwanalysis"
 	"fwreview/internal/model"
 	"fwreview/internal/project"
@@ -43,6 +44,31 @@ type parseResult struct {
 	top *model.TopLevel
 	ctx *fwanalysis.Ctx // for /api/review
 	err error
+
+	// audit findings memoized for one rule-set version: a parseResult is
+	// replaced on every invalidation, so the cache key is effectively
+	// (firewall generation, Rules.Version)
+	auditMu  sync.Mutex
+	auditVer string
+	auditRes []model.Finding
+}
+
+// findings returns the audit findings for this parse under the store's
+// current rules, computing them at most once per rule-set version (the
+// audit is quadratic in policies; /audit and /review both ask for it).
+// The returned slice is shared: callers must not modify it.
+func (r *parseResult) findings(st *audit.Store) ([]model.Finding, *audit.Rules) {
+	rs := st.Get()
+	r.auditMu.Lock()
+	defer r.auditMu.Unlock()
+	if r.auditRes == nil || r.auditVer != rs.Version {
+		res := audit.Run(&r.top.Sites[0], r.ctx, rs)
+		if res == nil {
+			res = []model.Finding{}
+		}
+		r.auditRes, r.auditVer = res, rs.Version
+	}
+	return r.auditRes, rs
 }
 
 func newParseCache() *parseCache {

@@ -93,50 +93,117 @@ func atomsCover(cover, sub []fwanalysis.Atom) bool {
 	return true
 }
 
-// policyCovers reports whether policy cover matches a superset of the traffic
-// policy sub matches (first-match semantics): then sub is shadowed/redundant.
-// Unknown objects/services on either side disable the verdict (conservative).
-func policyCovers(site *model.Site, ctx *fwanalysis.Ctx, cover, sub model.Policy) bool {
-	if ctx == nil || ctx.Obj == nil {
-		return false
+// ifSet is a zone/interface list prepared for repeated coverage tests.
+type ifSet struct {
+	any bool
+	m   map[string]struct{}
+	n   int
+}
+
+func newIfSet(names []string) ifSet {
+	s := ifSet{m: make(map[string]struct{}, len(names)), n: len(names)}
+	for _, n := range names {
+		if isAnyIntf(n) {
+			s.any = true
+		}
+		s.m[n] = struct{}{}
 	}
-	if !setCovers(cover.Srcintf, sub.Srcintf) || !setCovers(cover.Dstintf, sub.Dstintf) {
-		return false
+	return s
+}
+
+// covers is setCovers(cover, sub) with the cover side precomputed.
+func (c ifSet) covers(sub []string) bool {
+	if c.any {
+		return true
 	}
-	for _, side := range []struct{ cover, sub []string }{
-		{cover.Srcaddr, sub.Srcaddr}, {cover.Dstaddr, sub.Dstaddr},
-	} {
-		if containsAll(side.cover) {
-			continue
-		}
-		for _, name := range side.sub {
-			if isAllAddr(name) {
-				return false // sub is wider than cover here
-			}
-			if len(ctx.Obj.Nets(name)) == 0 {
-				return false // unknown object — cannot decide
-			}
-		}
-		if !netsCover(fwanalysis.PolicyNets(ctx, side.cover), fwanalysis.PolicyNets(ctx, side.sub)) {
-			return false
-		}
-	}
-	if containsAllSvc(cover.Service) {
-		// covers all services
-	} else {
-		for _, name := range sub.Service {
-			if isAllSvc(name) {
-				return false
-			}
-			if _, ok := ctx.Obj.ServiceAtoms(name); !ok {
-				return false
-			}
-		}
-		if !atomsCover(fwanalysis.PolicyAtoms(ctx, cover), fwanalysis.PolicyAtoms(ctx, sub)) {
+	for _, x := range sub {
+		if _, ok := c.m[x]; !ok {
 			return false
 		}
 	}
 	return true
+}
+
+// addrSide is one resolved address side (src or dst) of a policy.
+type addrSide struct {
+	all    bool           // contains "all": as a cover it matches everything
+	subBad bool           // as a sub: "all" or an unresolvable object -> no verdict
+	nets   []netip.Prefix // collapsed nets of the names
+}
+
+// policyInfo is everything policyCovers needs about one policy, resolved once.
+type policyInfo struct {
+	pol              model.Policy
+	srcIntf, dstIntf ifSet
+	src, dst         addrSide
+	svcAll           bool
+	svcBad           bool // as a sub: "all" or an unknown service
+	atoms            []fwanalysis.Atom
+}
+
+func newAddrSide(ctx *fwanalysis.Ctx, names []string) addrSide {
+	a := addrSide{all: containsAll(names)}
+	for _, n := range names {
+		if isAllAddr(n) || len(ctx.Obj.Nets(n)) == 0 {
+			a.subBad = true
+		}
+	}
+	a.nets = fwanalysis.PolicyNets(ctx, names)
+	return a
+}
+
+func newPolicyInfo(ctx *fwanalysis.Ctx, p model.Policy) *policyInfo {
+	pi := &policyInfo{
+		pol:     p,
+		srcIntf: newIfSet(p.Srcintf), dstIntf: newIfSet(p.Dstintf),
+		src: newAddrSide(ctx, p.Srcaddr), dst: newAddrSide(ctx, p.Dstaddr),
+		svcAll: containsAllSvc(p.Service),
+	}
+	for _, n := range p.Service {
+		if isAllSvc(n) {
+			pi.svcBad = true
+			continue
+		}
+		if _, ok := ctx.Obj.ServiceAtoms(n); !ok {
+			pi.svcBad = true
+		}
+	}
+	pi.atoms = fwanalysis.PolicyAtoms(ctx, p)
+	return pi
+}
+
+// covers reports whether policy c matches a superset of the traffic policy s
+// matches (first-match semantics): then s is shadowed/redundant. Unknown
+// objects/services on either side disable the verdict (conservative).
+func (c *policyInfo) covers(s *policyInfo) bool {
+	if !c.srcIntf.covers(s.pol.Srcintf) || !c.dstIntf.covers(s.pol.Dstintf) {
+		return false
+	}
+	for _, side := range [2][2]*addrSide{{&c.src, &s.src}, {&c.dst, &s.dst}} {
+		cv, sb := side[0], side[1]
+		if cv.all {
+			continue
+		}
+		if sb.subBad || !netsCover(cv.nets, sb.nets) {
+			return false
+		}
+	}
+	if !c.svcAll {
+		if s.svcBad || !atomsCover(c.atoms, s.atoms) {
+			return false
+		}
+	}
+	return true
+}
+
+// policyCovers reports whether policy cover matches a superset of the traffic
+// policy sub matches. One-off form of policyInfo.covers; checks that compare
+// many pairs build the policyInfo values once instead.
+func policyCovers(_ *model.Site, ctx *fwanalysis.Ctx, cover, sub model.Policy) bool {
+	if ctx == nil || ctx.Obj == nil {
+		return false
+	}
+	return newPolicyInfo(ctx, cover).covers(newPolicyInfo(ctx, sub))
 }
 
 func containsAll(names []string) bool {
