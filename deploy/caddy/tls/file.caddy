@@ -1,0 +1,2 @@
+# RAMPART_TLS=file: use your own certificate from ./certs/fullchain.pem + privkey.pem.
+tls /certs/fullchain.pem /certs/privkey.pem

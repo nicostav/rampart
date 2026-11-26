@@ -26,8 +26,8 @@ The server runs only in Docker.
 
 ```bash
 cp .env.example .env          # set FW_ADMIN_PASSWORD
-docker compose up -d          # http://<host>:8000/
-docker compose logs -f fwreview
+docker compose up -d          # http://127.0.0.1:8000/ (loopback only by default)
+docker compose logs -f rampart
 ```
 
 Log in as `admin` (or `FW_ADMIN_NAME`) with the password from `.env`. The

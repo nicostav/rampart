@@ -1,0 +1,3 @@
+# RAMPART_TLS=acme: Caddy obtains a trusted certificate automatically (Let's Encrypt).
+# Needs RAMPART_HOST set to a public DNS name pointing here and ports 80/443 reachable.
+# Nothing to configure: automatic HTTPS is the default for a named host.

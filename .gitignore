@@ -11,6 +11,6 @@ web/static/data.json
 .env.*
 !.env.example
 
-# TLS certs for the optional nginx proxy — never commit
+# TLS certs for the optional Caddy proxy (RAMPART_TLS=file) — never commit
 # (gitignore has no inline comments: keep the comment on its own line)
 certs/

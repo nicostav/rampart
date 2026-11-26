@@ -1,46 +1,85 @@
-name: fwreview
+name: rampart
 
-# One-file setup: plain `docker compose up -d` works everywhere — including
-# restricted sandboxes where Docker bridge networking (veth) is unavailable.
-# Default network_mode is "host" (app on host port 8000, no port mapping needed).
-# On a normal Docker host you can set FW_NETWORK_MODE=bridge in .env to use the
-# default bridge network with the ports: mapping below instead.
+# Rampart — one-file setup: plain `docker compose up -d` works everywhere,
+# including restricted sandboxes where Docker bridge networking (veth) is
+# unavailable. Defaults are safe: the app listens on 127.0.0.1 only.
+#
+# Reaching it from other devices — pick one (details: docs/operations.md):
+#   A. your own reverse proxy (TLS terminated there): set FW_ADDR to an address
+#      the proxy can reach (e.g. 0.0.0.0:8000) and FW_TRUSTED_PROXIES to the
+#      proxy's address.
+#   B. the bundled Caddy TLS proxy:  docker compose --profile tls up -d
+#      Only Caddy listens on the network (443/80); the app stays on loopback.
+#
+# Network mode: "host" (default; works in sandboxes) or "bridge" (normal Docker
+# hosts) — see .env.example for the matching settings of each.
 services:
-  fwreview:
+  rampart:
     build:
       context: .
       network: host   # build RUN steps need network; host net works everywhere
-    image: fwreview:latest
+    image: rampart:latest
+    container_name: rampart
     restart: unless-stopped
     network_mode: ${FW_NETWORK_MODE:-host}
     ports:
-      - "${FW_BIND:-8000}:8000"   # only applied when FW_NETWORK_MODE=bridge (host mode ignores ports)
-    # with host networking, change the listen port via FW_ADDR (default 0.0.0.0:8000)
-    command: ["serve", "-addr", "${FW_ADDR:-0.0.0.0:8000}", "-data", "/data", "-web", "/app/web"]
+      - "${FW_BIND:-127.0.0.1:8000}:8000"   # bridge mode only (host mode ignores ports)
+    command: ["serve", "-addr", "${FW_ADDR:-127.0.0.1:8000}", "-data", "/data", "-web", "/app/web"]
     volumes:
-      - fw-data:/data   # SQLite db + uploaded configs (never served over HTTP)
+      - data:/data   # SQLite db + uploaded configs (never served over HTTP)
     environment:
       # read from .env automatically by compose (no env_file needed; missing .env is fine)
       - FW_ADMIN_PASSWORD=${FW_ADMIN_PASSWORD:-}   # first start auto-creates the admin
       - FW_ADMIN_NAME=${FW_ADMIN_NAME:-}
-      - FW_TRUSTED_PROXIES=${FW_TRUSTED_PROXIES:-}   # reverse-proxy CIDRs whose X-Forwarded-For is trusted (default: none)
+      - FW_TRUSTED_PROXIES=${FW_TRUSTED_PROXIES:-127.0.0.1}   # proxies whose X-Forwarded-For/-Proto are trusted
       - TZ=${TZ:-UTC}
-    # Optional TLS reverse proxy for internet/LAN exposure (bridge mode only —
-    # in host mode the app is already directly on host port 8000):
-    #   1. put fullchain.pem + privkey.pem into ./certs/ (see nginx.conf header)
-    #   2. uncomment the nginx service below
-    #   3. FW_NETWORK_MODE=bridge FW_BIND=8000:8000 docker compose --profile proxy up -d
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${FW_MEM_LIMIT:-1g}
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "/fwreview", "healthcheck", "-addr", "${FW_ADDR:-127.0.0.1:8000}"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
-  # nginx:
-  #   image: nginx:alpine
-  #   profiles: ["proxy"]
-  #   ports:
-  #     - "443:443"
-  #   volumes:
-  #     - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
-  #     - ./certs:/etc/nginx/certs:ro
-  #   depends_on:
-  #     - fwreview
+  # Optional TLS reverse proxy: docker compose --profile tls up -d
+  # Certificate mode via RAMPART_TLS = internal | acme | file (see .env.example).
+  caddy:
+    image: caddy:2-alpine
+    container_name: rampart-caddy
+    profiles: ["tls"]
+    restart: unless-stopped
+    network_mode: ${FW_NETWORK_MODE:-host}
+    ports:   # bridge mode only
+      - "${RAMPART_HTTP_PORT:-80}:${RAMPART_HTTP_PORT:-80}"
+      - "${RAMPART_HTTPS_PORT:-443}:${RAMPART_HTTPS_PORT:-443}"
+    environment:
+      - RAMPART_HOST=${RAMPART_HOST:-localhost}
+      - RAMPART_TLS=${RAMPART_TLS:-internal}
+      # host mode: follows FW_ADDR; bridge mode: set RAMPART_UPSTREAM=rampart:8000
+      - RAMPART_UPSTREAM=${RAMPART_UPSTREAM:-${FW_ADDR:-127.0.0.1:8000}}
+      - RAMPART_HTTP_PORT=${RAMPART_HTTP_PORT:-80}
+      - RAMPART_HTTPS_PORT=${RAMPART_HTTPS_PORT:-443}
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/caddy/tls:/etc/caddy/tls:ro
+      - ./certs:/certs:ro            # RAMPART_TLS=file: fullchain.pem + privkey.pem
+      - caddy-data:/data             # issued certs / local CA key
+      - caddy-config:/config
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 128
+    depends_on:
+      rampart:
+        condition: service_healthy
 
 volumes:
-  fw-data:
+  data:
+  caddy-data:
+  caddy-config:

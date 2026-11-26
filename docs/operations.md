@@ -2,37 +2,67 @@
 
 ## Networking
 
-Networking defaults to host mode (`FW_NETWORK_MODE=host`, app on host port 8000
-via `FW_ADDR`), which also works in restricted sandboxes without bridge
-networking. On a normal host, switch to the bridge network in `.env`:
-`FW_NETWORK_MODE=bridge` + `FW_BIND=8000:8000` (or `127.0.0.1:8000:8000` for
-localhost-only). In bridge mode the app listens on container port 8000 and
-`ports:` does the mapping.
+Compose project, service, container and image are all called `rampart`.
+
+By default the app listens on `127.0.0.1:8000` only, in host networking mode
+(`FW_NETWORK_MODE=host`), which also works in restricted sandboxes without
+bridge networking. On a normal Docker host you can use the bridge network
+instead; the matching settings are in `.env.example` (`FW_NETWORK_MODE=bridge`,
+`FW_ADDR=0.0.0.0:8000` inside the container, `FW_BIND` as the host side of the
+published port).
 
 State (SQLite DB + uploaded configs) lives in the named volume
-`fwreview_fw-data` (`fw-data` in docker-compose.yml, mounted at `/data`).
+`rampart_data` (`data` in docker-compose.yml, mounted at `/data`).
 
-## TLS
+The container is read-only, drops all capabilities, has memory/process limits
+and a healthcheck (`docker compose ps` shows `healthy`; the probe is the
+unauthenticated `GET /healthz`, which only checks that the database answers).
 
-Bridge mode only. Uncomment the `nginx` service in docker-compose.yml, put
-`fullchain.pem` + `privkey.pem` into `./certs/`, then:
+### Reaching it from other devices
+
+Pick one.
+
+**A. Your own reverse proxy.** The proxy talks plain HTTP to the app (and may
+terminate TLS itself). Make the app reachable for it and trust it:
 
 ```bash
-FW_NETWORK_MODE=bridge docker compose --profile proxy up -d   # listens on 443, see the nginx.conf header
+FW_ADDR=0.0.0.0:8000              # or one interface address (host mode)
+FW_TRUSTED_PROXIES=192.168.1.10   # your proxy's IP/CIDR
 ```
+
+Without `FW_TRUSTED_PROXIES` the app ignores `X-Forwarded-*` and sees every
+client as the proxy. With it, the real client IP is used for the login rate
+limit and the audit trail, and an `X-Forwarded-Proto: https` from the proxy
+makes the session cookie `Secure` and enables HSTS. Do not expose port 8000
+directly to untrusted networks: it is plain HTTP.
+
+**B. Bundled Caddy.** `docker compose --profile tls up -d` adds a Caddy
+container that terminates TLS and proxies to the app; only Caddy listens on the
+network (443, and 80 for the redirect), the app stays on loopback. The
+certificate mode is `RAMPART_TLS` in `.env`:
+
+| `RAMPART_TLS` | Certificate | Needs |
+|---|---|---|
+| `internal` (default) | Caddy's local CA | any name/IP in `RAMPART_HOST`; clients trust the CA root once |
+| `acme` | Let's Encrypt | a public DNS name in `RAMPART_HOST`, ports 80/443 reachable from the internet |
+| `file` | your own | `./certs/fullchain.pem` and `./certs/privkey.pem` |
+
+Caddy's root certificate for `internal` mode is in the `caddy-data` volume:
+`docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .` and
+import it into the OS/browser trust store of each device. Ports can be changed
+with `RAMPART_HTTP_PORT` / `RAMPART_HTTPS_PORT`. Caddy runs in the same network
+mode as the app; in bridge mode also set `RAMPART_UPSTREAM=rampart:8000` and
+`FW_TRUSTED_PROXIES` to the bridge network's range
+(`docker network inspect rampart_default`).
 
 ### Client IP behind a proxy
 
 The login rate limit and the audit trail use the TCP peer address. The
 `X-Forwarded-For` header is **ignored unless the peer is a trusted proxy**
-(otherwise any client could pick its own IP and bypass the limiter). When
-fronting the app with nginx, set the proxy's address range in `.env`:
-
-```bash
-FW_TRUSTED_PROXIES=172.16.0.0/12   # comma-separated CIDRs/IPs; find yours with: docker network inspect fwreview_default
-```
-
-The right-most hop that is not itself a trusted proxy is taken as the client.
+(otherwise any client could pick its own IP and bypass the limiter). The
+right-most hop that is not itself a trusted proxy is taken as the client. The
+compose default for `FW_TRUSTED_PROXIES` is `127.0.0.1`, which is what the
+bundled Caddy in host mode connects from.
 
 ## Limits
 
@@ -48,7 +78,7 @@ audit trail) and `uploads/<firewall_id>/`.
 
 ```bash
 # backup
-docker compose stop fwreview && docker run --rm -v fwreview_fw-data:/data -v "$PWD":/backup alpine tar czf /backup/fw-data.tgz /data && docker compose start fwreview
+docker compose stop rampart && docker run --rm -v rampart_data:/data -v "$PWD":/backup alpine tar czf /backup/fw-data.tgz /data && docker compose start rampart
 # reset everything (all users, firewalls, uploads)
 docker compose down -v && docker compose up -d
 ```

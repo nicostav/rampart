@@ -28,14 +28,14 @@ Layout: `cmd/fwreview` (CLI: `parse`/`serve`/`init-admin`), `internal/{model,fwa
 
 ```bash
 cp .env.example .env && vim .env                               # set FW_ADMIN_PASSWORD (first start auto-creates admin)
-docker compose up -d                                            # plain compose, one file; http://<host>:8000/
-                                                                # bridge mode: FW_NETWORK_MODE=bridge + FW_BIND=... in .env
-docker compose logs -f fwreview
-# TLS for internet/LAN exposure (bridge mode only): put fullchain.pem + privkey.pem
-# into ./certs/, uncomment the nginx service in docker-compose.yml, then:
-#   FW_NETWORK_MODE=bridge docker compose --profile proxy up -d   # nginx.conf, listens on 443
-# Backup / reset: all state is in the named volume `fwreview_fw-data` (/data) —
-#   backup: docker compose stop fwreview && docker run --rm -v fwreview_fw-data:/data -v "$PWD":/backup alpine tar czf /backup/fw-data.tgz /data && docker compose start fwreview
+docker compose up -d                                            # plain compose, one file; http://127.0.0.1:8000/ (loopback only)
+                                                                # bridge mode: see the presets in .env.example
+docker compose logs -f rampart
+# Other devices: (A) own reverse proxy -> FW_ADDR=0.0.0.0:8000 + FW_TRUSTED_PROXIES=<proxy>;
+# (B) bundled Caddy (deploy/caddy/, RAMPART_TLS=internal|acme|file):
+#   docker compose --profile tls up -d     # only Caddy listens on 443/80, the app stays on loopback
+# Backup / reset: all state is in the named volume `rampart_data` (/data) —
+#   backup: docker compose stop rampart && docker run --rm -v rampart_data:/data -v "$PWD":/backup alpine tar czf /backup/fw-data.tgz /data && docker compose start rampart
 #   reset:  docker compose down -v && docker compose up -d        # wipes users, firewalls, uploads
 ```
 
