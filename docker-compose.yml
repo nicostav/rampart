@@ -18,6 +18,8 @@ services:
     build:
       context: .
       network: host   # build RUN steps need network; host net works everywhere
+      args:
+        - VERSION=${RAMPART_VERSION:-dev}
     image: rampart:latest
     container_name: rampart
     restart: unless-stopped
@@ -48,7 +50,7 @@ services:
   # Optional TLS reverse proxy: docker compose --profile tls up -d
   # Certificate mode via RAMPART_TLS = internal | acme | file (see .env.example).
   caddy:
-    image: caddy:2-alpine
+    image: caddy:2-alpine@sha256:5f5c8640aae01df9654968d946d8f1a56c497f1dd5c5cda4cf95ab7c14d58648
     container_name: rampart-caddy
     profiles: ["tls"]
     restart: unless-stopped

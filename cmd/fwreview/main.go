@@ -19,6 +19,9 @@ import (
 	"fwreview/internal/vendors"
 )
 
+// version is stamped at build time: -ldflags "-X main.version=1.2.3".
+var version = "dev"
+
 func main() {
 	if len(os.Args) < 2 {
 		usage()
@@ -34,6 +37,8 @@ func main() {
 		code = runServe(os.Args[2:])
 	case "init-admin":
 		code = runInitAdmin(os.Args[2:])
+	case "version":
+		fmt.Println("fwreview", version)
 	case "healthcheck":
 		code = runHealthcheck(os.Args[2:])
 	default:
@@ -51,6 +56,7 @@ Usage:
   fwreview audit [flags]   run the YAML-configured config audit over export files
   fwreview serve [flags]   run the HTTP server (phase 3)
   fwreview init-admin      create the first admin user (phase 3)
+  fwreview version         print the build version
   fwreview healthcheck     probe a running server (exit 0 = healthy; for container healthchecks)
 
 parse flags:

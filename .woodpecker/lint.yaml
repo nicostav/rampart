@@ -12,9 +12,11 @@ when:
 
 platform: linux/amd64
 
+# Images are pinned by digest (tag kept for readability); bump them together
+# with the Dockerfile. Tool versions are pinned too.
 steps:
   go:
-    image: golang:1.27-alpine   # same Go line as the Dockerfile
+    image: golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280   # same Go line as the Dockerfile
     commands:
       - |
         if [ -n "$(gofmt -l .)" ]; then
@@ -24,9 +26,18 @@ steps:
         fi
       - go vet ./...
       - go build ./...
-      - go test ./...           # includes the golden tests vs testdata/golden
+      # the race detector needs cgo, hence a C toolchain in the (alpine) step
+      - apk add --no-cache build-base
+      - CGO_ENABLED=1 go test -race ./...   # includes the golden tests vs testdata/golden
+  static-analysis:
+    image: golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280
+    commands:
+      - go install honnef.co/go/tools/cmd/staticcheck@2026.2.2
+      - go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+      - staticcheck ./...
+      - govulncheck ./...      # fails on reachable vulnerabilities in dependencies or the stdlib
   js:
-    image: node:22-alpine
+    image: node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
     commands:
       # the frontend has no build step — syntax-check the vanilla JS directly
       - node --check web/static/app.js web/static/dashboard.js web/static/login.js web/static/select.js

@@ -65,6 +65,7 @@ func runServe(args []string) int {
 			fmt.Fprintf(os.Stderr, "    FW_ADMIN_PASSWORD=... fwreview init-admin -name admin -data %s\n", *dataDir)
 		}
 	}
+	fmt.Printf("[+] fwreview %s\n", version)
 	srv := server.New(st, *webDir)
 	srv.SetTrustedProxies(trusted)
 	if err := srv.Run(*addr); err != nil {

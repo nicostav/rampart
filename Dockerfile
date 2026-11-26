@@ -3,16 +3,24 @@
 # non-root user. The SQLite driver (modernc.org/sqlite) is pure Go, so
 # CGO_ENABLED=0 works and no runtime libs are needed.
 
-FROM golang:1.27-alpine AS build
+# Base images are pinned by digest (the tag is kept for readability); bump both
+# together, e.g. `docker buildx imagetools inspect golang:1.27-alpine`.
+FROM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
+# VERSION is stamped into the binary (`fwreview version`); RUN_TESTS=1 runs the
+# Go tests inside the build. Tests are off by default so a deploy never depends
+# on test flakiness — CI (.woodpecker/lint.yaml) runs them on every push.
+ARG VERSION=dev
+ARG RUN_TESTS=0
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-# tests run at image build time; golden fixtures prove the parsers match Python
 # tests use testdata/ (fixtures + golden) at BUILD time only; the runtime image
 # gets no sample data and no samples/ — real configs are uploaded by users
-RUN go test ./... \
- && CGO_ENABLED=0 go build -o /out/fwreview ./cmd/fwreview \
+RUN if [ "$RUN_TESTS" = "1" ]; then go test ./...; fi
+# timetzdata embeds the zone database so TZ works in the scratch image
+RUN CGO_ENABLED=0 go build -trimpath -tags timetzdata \
+      -ldflags="-s -w -X main.version=${VERSION}" -o /out/fwreview ./cmd/fwreview \
  && mkdir -p /data && chown 65534:65534 /data
 
 FROM scratch

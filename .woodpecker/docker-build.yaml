@@ -1,6 +1,5 @@
 # Image-build pipeline — proves the Dockerfile still builds (it runs
-# `go test ./...` at image build time, so the Go tests re-run inside the
-# image build too).
+# `go test ./...` only when built with RUN_TESTS=1; CI runs the tests in lint.yaml).
 #
 # Uses kaniko instead of a privileged Docker-in-Docker service: kaniko builds
 # from the Dockerfile directly and does NOT need privileged mode, so this
@@ -12,18 +11,21 @@
 # checkout. To publish images on tags instead, add --destination with your
 # registry + registry secrets (requires the repo to be marked trusted).
 name: docker-build   # <- this name is what Forgejo shows / requires as a status check
+# once per change: on pull requests, and on pushes to the default branch only
+# (a push to a PR branch would otherwise build the same commit twice)
 when:
-  - event: push
   - event: pull_request
+  - event: push
+    branch: main
 
 platform: linux/amd64
 
 steps:
   build:
-    image: gcr.io/kaniko-project/executor:v1.23.2-debug   # debug variant has a shell
+    image: gcr.io/kaniko-project/executor:v1.23.2-debug@sha256:c3109d5926a997b100c4343944e06c6b30a6804b2f9abe0994d3de6ef92b028e   # debug variant has a shell
     commands:
-      # Woodpecker mounts the cloned repo into the step container. Locate it
-      # (CI_WORKSPACE if the server sets it, else the default /workspace, else
-      # search for go.mod) — an empty context is what made kaniko fail with
-      # "lstat go.mod: no such file or directory".
-      - 'CTX="${CI_WORKSPACE:-/workspace}"; [ -f "$CTX/go.mod" ] || CTX="$(dirname "$(find / -maxdepth 4 -name go.mod 2>/dev/null | head -1)")"; echo "kaniko context: $CTX"; /kaniko/executor --dockerfile=Dockerfile --context=dir://"$CTX" --destination=rampart:ci-${CI_COMMIT_SHA} --no-push'
+      # Woodpecker mounts the cloned repo at $CI_WORKSPACE; fail loudly if not,
+      # an empty context made kaniko fail with "lstat go.mod: no such file".
+      # Tests run in lint.yaml, so this build leaves RUN_TESTS at its default (off).
+      - 'test -f "$CI_WORKSPACE/go.mod" || { echo "no go.mod in CI_WORKSPACE=$CI_WORKSPACE"; exit 1; }'
+      - '/kaniko/executor --dockerfile=Dockerfile --context=dir://"$CI_WORKSPACE" --build-arg=VERSION=ci-${CI_COMMIT_SHA} --destination=rampart:ci-${CI_COMMIT_SHA} --no-push'

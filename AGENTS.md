@@ -47,8 +47,8 @@ node --check web/static/app.js web/static/dashboard.js web/static/login.js
 go run ./cmd/fwreview parse -s HQ samples/mt_hq.rsc -s BR samples/mt_branch.rsc   # CLI parse (no server)
 ```
 
-CI: Woodpecker pipelines in `.woodpecker/` (lint.yaml = gofmt/vet/build/test + `node --check`,
-docker-build.yaml = image build via kaniko, no privileged mode needed). Enable the repo once in
+CI: Woodpecker pipelines in `.woodpecker/` (lint.yaml = gofmt/vet/build/`go test -race`/staticcheck/govulncheck + `node --check`,
+docker-build.yaml = image build via kaniko, no privileged mode needed; the Dockerfile only runs `go test` with `--build-arg RUN_TESTS=1`, and base images are pinned by digest). Enable the repo once in
 the Woodpecker app on git.disroot.org; in Forgejo protect branches by requiring the status
 checks `lint` and `docker-build`. Keep `gofmt -l .` empty — it is enforced in CI.
 
