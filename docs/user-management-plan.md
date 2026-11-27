@@ -1,7 +1,7 @@
 # User management & tenants — plan
 
-Status: in progress on `feature/user-management`. Phases 1 (schema + store) and
-2 (authorization core) are done.
+Status: in progress on `feature/user-management`. Phases 1 (schema + store),
+2 (authorization core) and 3 (tenant & user admin API) are done.
 
 ## Model
 
@@ -76,14 +76,40 @@ Backfill keeps everyone's access exactly as before:
    `authz_test.go`: endpoint × caller matrix with cross-tenant negatives (system admin,
    foreign tenant admin, multi-tenant user), tenant-scoped list, tenant selection on
    create, disabled sessions.
-   *Not yet (needs the phase 3 routes):* the user-mutation invariants (last system admin,
-   root protection, no self role change) and `requireTenantRole` for tenant routes.
    *Deliberately deferred:* restricting one review to a single tenant — a user who is a
    member of several can already read all of them, so mixing leaks nothing; it is a UI
    concern for phase 5.
-3. **Tenant & user admin API** — tenants CRUD, users (list/create/patch/disable),
-   memberships (visible-but-protected system-admin rows), password reset
-   (`must_change_password`) and self-service change, session revocation.
+3. **Tenant & user admin API** *(done)* — see the route table below. Rules as built:
+   - `tenant_admin` is the top tenant role, so "nobody grants more than they hold" holds
+     by construction; system admins may explicitly add themselves (break-glass). Instead
+     of a vague "no self role change": nobody can disable, demote, reset or delete
+     **their own** account.
+   - Tenant admins add users **by exact username only**; a system admin's account looks
+     like "no such user" to them. Existing system-admin memberships are visible in the
+     member list (`system_admin: true`) but PATCH/DELETE on them is 403 for tenant admins.
+   - Accounts created through the API start with `must_change_password`; the server
+     blocks every call except `GET /api/me` and `POST /api/me/password` until it is
+     changed (403 `password_change_required`). Reset generates a random one-time password
+     (returned once, never logged) and revokes all sessions. Changing a password revokes
+     the user's other sessions; the current-password check is throttled like logins.
+   - User names are unique case-insensitively (no "Admin" next to "admin"), max 64
+     characters, no control characters. Accounts are not renamed (names live on as text in
+     audit/upload history).
+   - Root can only be modified by itself; the last active system admin and the last
+     tenant admin of a tenant cannot be demoted/disabled/removed/deleted (store-level
+     checks in one transaction; the system-admin guard is unreachable through the API —
+     the actor always survives — and is tested on the store, which is what the phase 7
+     recovery CLI will use).
+   - Deleting a user is allowed (system admin, not self/root, guards above); disabling is
+     the reversible alternative.
+
+   | Route | Who |
+   |---|---|
+   | `GET/POST /api/tenants`, `PATCH/DELETE /api/tenants/{tid}` | list: everyone (own tenants; system admin: all + counts); write: system admin |
+   | `GET/POST /api/tenants/{tid}/members`, `PATCH/DELETE …/members/{uid}` | tenant admin of `{tid}`, or any system admin |
+   | `GET /api/users`, `PATCH/DELETE /api/users/{id}`, `POST /api/users/{id}/reset-password` | system admin |
+   | `POST /api/users` | system admin (anything, optional first membership); tenant admin (own tenant only, `tenant_id` required, never a system admin) |
+   | `POST /api/me/password` | the user themself |
 4. **Remaining tenant scoping** — the audit log gets `tenant_id`; the firewall endpoints
    themselves are already scoped (phase 2).
 5. **UI** — tenant switcher, Tenants page (system admin), Users/memberships page,
