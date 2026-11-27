@@ -184,6 +184,17 @@ func (c *parseCache) parseNow(s *Store, fw *Firewall) (r *parseResult) {
 		if err == nil && len(sites) > 0 {
 			r.ctx = sites[0].Ctx
 		}
+		// upload date of the parsed file: the subtitle fallback for configs
+		// that carry no date of their own (e.g. FortiGate "show" exports)
+		if r.err == nil && len(r.top.Sites) > 0 && len(spec.Files) == 1 {
+			if files, ferr := s.ListFiles(fw.ID); ferr == nil {
+				for _, f := range files {
+					if f.Name == filepath.Base(spec.Files[0]) && len(f.UploadedAt) >= 10 {
+						r.top.Sites[0].Meta.UploadedAt = f.UploadedAt[:10]
+					}
+				}
+			}
+		}
 		// the vendor is always fixed: once auto-detection from the uploaded
 		// files succeeds, persist the detected vendor on the firewall row,
 		// so the entry is no longer "auto" afterwards

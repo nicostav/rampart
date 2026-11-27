@@ -133,3 +133,32 @@ func TestParseCachePanicBecomesError(t *testing.T) {
 		t.Fatalf("cache wedged after a panic: %d policies", n)
 	}
 }
+
+// The parsed site carries the upload date of the active file (subtitle
+// fallback for configs without a date of their own) and, for a RouterOS
+// export with a header date, that config date as well.
+func TestParseResultMetaDates(t *testing.T) {
+	st, fw := cacheFixture(t, "mt_hq.rsc") // synthetic sample: no header date
+	c := newParseCache()
+	r := c.parseFirewall(st, fw)
+	if r.err != nil {
+		t.Fatal(r.err)
+	}
+	m := r.top.Sites[0].Meta
+	if want := time.Now().UTC().Format("2006-01-02"); m.UploadedAt != want {
+		t.Errorf("uploaded_at = %q, want %q", m.UploadedAt, want)
+	}
+	if m.ConfigDate != "" {
+		t.Errorf("config_date = %q, want empty for a file without header date", m.ConfigDate)
+	}
+
+	writeSample(t, st, fw, "mikrotik-anon.rsc") // header: "# 2026-11-23 … by RouterOS 7.25"
+	c.invalidate(fw.ID)
+	r = c.parseFirewall(st, fw)
+	if r.err != nil {
+		t.Fatal(r.err)
+	}
+	if got := r.top.Sites[0].Meta.ConfigDate; got != "2026-11-23" {
+		t.Errorf("config_date = %q, want 2026-11-23", got)
+	}
+}

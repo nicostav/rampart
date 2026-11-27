@@ -34,8 +34,15 @@ type Meta struct {
 	Vendor    string   `json:"vendor"`
 	Sources   []string `json:"sources"`
 	Generated string   `json:"generated"`
-	Counters  bool     `json:"counters"`
-	Warnings  []string `json:"warnings"`
+	// ConfigDate (YYYY-MM-DD) is when the config was exported/last changed,
+	// read from the file itself when the format carries it (RouterOS export
+	// header, pfSense/OPNsense revision time); empty otherwise.
+	ConfigDate string `json:"config_date,omitempty"`
+	// UploadedAt (YYYY-MM-DD) is when the active config file was uploaded;
+	// set by the server only (fallback when the file has no date of its own).
+	UploadedAt string   `json:"uploaded_at,omitempty"`
+	Counters   bool     `json:"counters"`
+	Warnings   []string `json:"warnings"`
 }
 
 type Zone struct {

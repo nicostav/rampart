@@ -904,7 +904,7 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 	}
 	data := &model.Site{
 		Meta: model.Meta{
-			Hostname: hostname, Vendor: flavor, Sources: nzS(sources),
+			Hostname: hostname, Vendor: flavor, Sources: nzS(sources), ConfigDate: bsConfigDate(tree),
 			Counters: countersAttached, Warnings: nzS(warnings),
 		},
 		Zones:     zoneList,

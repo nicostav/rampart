@@ -18,10 +18,14 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	tree := newMtNode()
 	var warnings []string
 	var sources []string
+	configDate := ""
 	for _, f := range configFiles {
 		raw, err := os.ReadFile(f)
 		if err != nil {
 			return nil, nil, err
+		}
+		if d := mtConfigDate(string(raw)); d > configDate {
+			configDate = d // newest header date across the files
 		}
 		mtParseExport(string(raw), tree)
 		sources = append(sources, filepath.Base(f))
@@ -914,7 +918,7 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	}
 	data := &model.Site{
 		Meta: model.Meta{
-			Hostname: hostname, Vendor: mikrotikVendor, Sources: nzS(sources),
+			Hostname: hostname, Vendor: mikrotikVendor, Sources: nzS(sources), ConfigDate: configDate,
 			Counters: countersAttached, Warnings: nzS(warnings),
 		},
 		Zones:     zoneList,
