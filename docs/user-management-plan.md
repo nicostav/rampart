@@ -1,8 +1,8 @@
 # User management & tenants — plan
 
-Status: in progress on `feature/user-management`. Phases 1–6 are done (schema + store,
-authorization core, tenant & user admin API, audit tagging, UI, audit viewer);
-phase 7 (recovery CLI + docs) is open.
+Status: all seven phases are implemented on `feature/user-management` (unmerged). This
+file is the design record; the operator view is in
+[operations.md](operations.md#users-tenants-and-permissions).
 
 ## Model
 
@@ -131,12 +131,18 @@ Backfill keeps everyone's access exactly as before:
    they are not in, 403 for lower roles). Visibility is part of the SQL filter
    (`AuditFilter`). Note: `/api/firewalls/{id}/audit` is the unrelated config-audit
    findings endpoint.
-7. **CLI + docs** — `fwreview reset-password` / `set-system-admin` for lock-out recovery,
-   update `docs/operations.md` and `AGENTS.md`.
+7. **CLI + docs** *(done)* — `fwreview list-users`, `reset-password` (new password from
+   `FW_NEW_PASSWORD`, never argv; revokes sessions, forces a change, does not re-enable)
+   and `set-system-admin [-off]` (grant also enables the account). They validate their
+   arguments before opening the store, share the store guards (the last active system
+   admin cannot be revoked) and log as user `cli`. `docs/operations.md` has the operator
+   section (roles, rules, upgrade behaviour, `docker exec` recovery commands), the README
+   links to it, `AGENTS.md` documents the authorization model and the traps.
 
 ## Notes / follow-ups
 
-- `firewalls.tenant_id` and `created_by_id` are nullable in SQL (SQLite `ALTER ADD COLUMN`);
-  phase 4 makes the Go layer reject firewalls without a tenant.
+- `firewalls.tenant_id` and `created_by_id` are nullable in SQL (SQLite `ALTER ADD COLUMN`).
+  The API always sets a tenant; a row without one (`TenantID == 0`) is reachable by
+  nobody (`tenantRole` returns no role), so it is invisible rather than exposed.
 - `firewalls.owner` and `files.uploaded_by` stay as legacy text for display/history.
 - The auth design does not assume passwords are the only login method (OIDC/TOTP later).

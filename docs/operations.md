@@ -12,8 +12,8 @@ and what sits in front of it, is up to you.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `FW_ADMIN_PASSWORD` | – | creates the admin user on first start (min. 8 characters); ignored once users exist |
-| `FW_ADMIN_NAME` | `admin` | name of that admin user |
+| `FW_ADMIN_PASSWORD` | – | creates the first account (system admin, root) on first start (min. 8 characters); ignored once users exist |
+| `FW_ADMIN_NAME` | `admin` | name of that account |
 | `FW_ADDR` | `0.0.0.0:8000` (image) | listen address inside the container |
 | `FW_TRUSTED_PROXIES` | none | comma-separated IPs/CIDRs of reverse proxies whose `X-Forwarded-*` is trusted |
 | `TZ` | `UTC` | time zone for logs and timestamps |
@@ -96,12 +96,77 @@ The login rate limit and the audit trail use the TCP peer address. The
 (otherwise any client could pick its own IP and bypass the limiter). The
 right-most hop that is not itself a trusted proxy is taken as the client.
 
+## Users, tenants and permissions
+
+Firewalls belong to **tenants**. What someone may do depends on their role in
+the firewall's tenant; a user can be a member of several tenants, with one role
+in each.
+
+| Role | Scope | May |
+|---|---|---|
+| **system admin** | platform | create/disable tenants and users, manage the members of any tenant, read the whole audit log. **No access to firewall data** unless they join a tenant |
+| **tenant admin** | one tenant | everything an editor may, plus delete firewalls, manage the tenant's members, create users in it, read its audit log |
+| **editor** | one tenant | everything a viewer may, plus create firewalls, upload configs, change the active config, rename |
+| **viewer** | one tenant | review, audit findings, data (read-only) |
+
+The system admin role is deliberately not a data role. A system admin who needs
+to look at configs adds themself to the tenant (Tenants → Members → *Add me*):
+that membership is visible to the tenant's admins, which cannot change or
+remove it, and it is written to the audit log.
+
+Rules worth knowing:
+
+- Tenant admins add **existing users by their exact name** only; they cannot list
+  or search other users, and a system admin's account looks like "no such user"
+  to them. System admins create accounts anywhere; tenant admins only inside
+  their own tenant.
+- Accounts created by an admin, and accounts after a password reset, must choose
+  their own password at the next sign-in (the API refuses everything else until
+  they do). Resetting generates a random one-time password, shown once.
+- Nothing can leave the platform without an administrator: the last active
+  system admin and the last tenant admin of a tenant cannot be demoted, disabled,
+  removed or deleted. Nobody can disable, demote, reset or delete their own
+  account, and only the root account (the first one) can modify itself.
+- Users who are not members of a firewall's tenant get the same "not found" as
+  for a firewall that does not exist.
+
+The first account created from `FW_ADMIN_PASSWORD` is system admin and root, and
+also tenant admin of the tenant **Default**, so a single-user install works out
+of the box (drop that membership for strict separation). Upgrading a database
+from before tenants keeps everybody's access as it was: admins become system
+admins (and tenant admins of every migrated tenant), firewalls owned by an admin
+go to **Default**, and each other user gets a personal tenant (named after
+them, they are its tenant admin) that receives their firewalls.
+
+The design and its rules are in
+[user-management-plan.md](user-management-plan.md).
+
+### Recovery from the command line
+
+If nobody can sign in (forgotten password, the only admin disabled), use the CLI
+inside the container. It works on the same database as the server, can run
+while the server is up, applies the same rules (the last system admin cannot be
+revoked) and logs to the audit trail as user `cli`. Passwords are read from the
+environment, never from arguments:
+
+```bash
+docker exec rampart /fwreview list-users -data /data
+docker exec -e FW_NEW_PASSWORD='a-temporary-password' rampart \
+  /fwreview reset-password -name alice -data /data
+docker exec rampart /fwreview set-system-admin -name alice -data /data        # grant + enable
+docker exec rampart /fwreview set-system-admin -name alice -off -data /data   # revoke
+```
+
+`reset-password` revokes all sessions and forces a new password at the next
+sign-in; it does not re-enable a disabled account, `set-system-admin` does.
+
 ## Limits
 
 Uploads are limited per request (64 MB), per file (32 MB), per firewall
-(50 files, 128 MB in total) and per non-admin user (100 firewalls); a review
-covers at most 20 firewalls. Exceeding a limit returns HTTP 413 or 429 with a
-message. The limits are constants in `internal/server/handlers.go`.
+(50 files, 128 MB in total) and per tenant (100 firewalls, shared by its
+members); a review covers at most 20 firewalls. Exceeding a limit returns HTTP
+413 or 429 with a message. The limits are constants in
+`internal/server/handlers.go`.
 
 ## Backup and reset
 
@@ -115,7 +180,10 @@ docker stop rampart && docker run --rm -v rampart_data:/data -v "$PWD":/backup a
 docker rm -f rampart && docker volume rm rampart_data
 ```
 
-Logins, uploads and deletes are recorded in the `audit` table.
+Logins, uploads, deletes and all user, tenant and membership changes are
+recorded in the `audit` table. System admins read it under **Audit log** (or
+`GET /api/audit`); tenant admins see the events of their own tenants. Rows are
+kept for a year or 100,000 entries, whichever is reached first.
 
 ## CI (Forgejo + Woodpecker)
 

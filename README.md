@@ -39,6 +39,12 @@ docker run -d --name rampart --restart unless-stopped \
 Open http://127.0.0.1:8000/ and log in as `admin` (or `FW_ADMIN_NAME`) with that
 password. It is only used on first start. The image ships no sample data.
 
+Firewalls belong to tenants; people get a role (viewer, editor, tenant admin) per
+tenant, and system admins manage tenants and users without seeing any firewall
+data. Create tenants and users under **Tenants** / **Users** after logging in;
+the permission model and the recovery commands for a locked-out admin are in
+[docs/operations.md](docs/operations.md#users-tenants-and-permissions).
+
 Rampart speaks plain HTTP. Keep the port on loopback (as above) or reach it over
 an SSH tunnel/VPN; for access from other devices put a reverse proxy of your
 choice in front. Proxy setup, the environment variables, Docker Compose and a
@@ -96,7 +102,7 @@ overridden at runtime; see [docs/audit.md](docs/audit.md).
 
 ## Documentation
 
-- [docs/operations.md](docs/operations.md): networking, TLS, backup/reset, CI
+- [docs/operations.md](docs/operations.md): networking, TLS, users and tenants, recovery, backup/reset, CI
 - [docs/audit.md](docs/audit.md): rule set and overrides
 - [docs/how-it-works.md](docs/how-it-works.md): how zones, tunnels and paths are derived, vendor notes
 
