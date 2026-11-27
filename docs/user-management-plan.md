@@ -41,9 +41,23 @@ Tenant admins create users only inside their tenant and add existing users
 - At least one active system admin always exists.
 - Every tenant keeps at least one tenant admin (`ErrLastTenantAdmin`).
 - The root account (`is_root`, the bootstrap admin) can only be modified by itself.
-- Nobody changes their own role; nobody grants more than they hold.
-- Disabling a user, changing a role or resetting a password revokes sessions at once
-  (`SessionUser` already filters `disabled = 0`).
+- Nobody can disable, demote, reset or delete **their own** account; nobody grants more
+  than they hold (`tenant_admin` is the top tenant role).
+- Disabling a user or resetting a password revokes sessions at once (`SessionUser` also
+  filters `disabled = 0`). Role and membership changes need no revocation: they are read
+  live on every request.
+- Root's tenant memberships are protected like the account itself: only root may add,
+  change or remove them.
+- Tenant admins can create at most 30 accounts per hour (system admins are exempt).
+- Tenant names, like user names, are unique case-insensitively. User names reject control,
+  format (zero-width, bidi) and non-ASCII space characters; cross-script homoglyphs are not
+  detected.
+- Accepted limits of "no data access for system admins": it is a policy on the data
+  routes, not a cryptographic barrier. A system admin can create a user with a tenant role
+  or reset a tenant member's password (both audit-logged) and the global audit log
+  shows firewall names and file names. Name-taken (409) on account creation reveals that
+  an account exists.
+- Audit rows written before migration 3 have no tenant and are visible to system admins only.
 - Resources outside the caller's tenants answer 404, not 403.
 - Users are disabled, not deleted; a tenant that still has firewalls cannot be deleted.
 

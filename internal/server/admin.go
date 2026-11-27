@@ -254,6 +254,12 @@ func (s *Server) memberErr(w http.ResponseWriter, err error) {
 		writeErrCode(w, http.StatusConflict, "last_tenant_admin", err.Error())
 	case errors.Is(err, ErrBadRole):
 		writeErr(w, http.StatusBadRequest, "role must be one of viewer, editor, tenant_admin")
+	case errors.Is(err, ErrMemberExists):
+		writeErrCode(w, http.StatusConflict, "exists", "already a member (change the role instead)")
+	case errors.Is(err, ErrNoSuchUser):
+		writeErr(w, http.StatusNotFound, "no such user")
+	case errors.Is(err, ErrNoSuchMember):
+		writeErr(w, http.StatusNotFound, "no such member")
 	default:
 		dbErr(w)
 	}
@@ -288,14 +294,13 @@ func (s *Server) handleAddMember(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "no such user")
 		return
 	}
-	if cur, err := s.Store.MemberRole(t.ID, target.ID); err != nil {
-		dbErr(w)
-		return
-	} else if cur != "" {
-		writeErrCode(w, http.StatusConflict, "exists", "already a member (change the role instead)")
+	if target.IsRoot && target.ID != actor.ID {
+		forbidden(w, "the root account can only be modified by itself")
 		return
 	}
-	if err := s.Store.SetMember(t.ID, target.ID, body.Role); err != nil {
+	// the store re-checks "not already a member" and "not a system admin
+	// (unless the actor is one)" inside its transaction
+	if err := s.Store.AddMember(t.ID, target.ID, body.Role, actor.IsAdmin); err != nil {
 		s.memberErr(w, err)
 		return
 	}
@@ -332,6 +337,10 @@ func (s *Server) memberTarget(w http.ResponseWriter, r *http.Request, t *Tenant)
 		forbidden(w, "the membership of a system admin can only be changed by a system admin")
 		return nil, false
 	}
+	if target.IsRoot && target.ID != currentUser(r).ID {
+		forbidden(w, "the root account can only be modified by itself")
+		return nil, false
+	}
 	return target, true
 }
 
@@ -350,7 +359,7 @@ func (s *Server) handleUpdateMember(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &body) {
 		return
 	}
-	if err := s.Store.SetMember(t.ID, target.ID, body.Role); err != nil {
+	if err := s.Store.UpdateMemberRole(t.ID, target.ID, body.Role); err != nil {
 		s.memberErr(w, err)
 		return
 	}
@@ -442,6 +451,14 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 			forbidden(w, "insufficient permissions")
 			return
 		}
+		// each account costs a scrypt hash and a name, and 409 on a taken name is
+		// an existence probe: bound what a tenant admin can do per hour
+		key := "create:" + strconv.FormatInt(actor.ID, 10)
+		if !s.createLimiter.allow(key) {
+			writeErr(w, http.StatusTooManyRequests, "too many accounts created, try again later")
+			return
+		}
+		s.createLimiter.fail(key)
 	} else if body.TenantID != 0 {
 		if t, err := s.Store.GetTenant(body.TenantID); err != nil {
 			dbErr(w)
@@ -621,11 +638,12 @@ func (s *Server) handleAuditLog(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	f := AuditFilter{User: q.Get("user"), Action: q.Get("action")}
 	if v := q.Get("since"); v != "" {
-		if _, err := time.Parse(time.RFC3339, v); err != nil {
+		ts, err := time.Parse(time.RFC3339, v)
+		if err != nil {
 			writeErr(w, http.StatusBadRequest, "since must be an RFC3339 timestamp")
 			return
 		}
-		f.Since = v
+		f.Since = ts.UTC().Format(time.RFC3339) // stored timestamps are UTC ...Z: compare like with like
 	}
 	if v := q.Get("before"); v != "" {
 		n, ok := parseID(v)

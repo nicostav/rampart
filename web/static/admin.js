@@ -437,10 +437,17 @@ async function loadAuditPage() {
 }
 
 async function loadAudit(reset) {
+  // "load more" continues with the filters of the last applied query, not
+  // whatever has been typed into the inputs since
+  if (reset) {
+    AUDIT.filters = {
+      tenant_id: $("#audit-tenant").value,
+      user: $("#audit-user").value.trim(),
+      action: $("#audit-action").value.trim(),
+    };
+  }
   const q = new URLSearchParams();
-  if ($("#audit-tenant").value) q.set("tenant_id", $("#audit-tenant").value);
-  if ($("#audit-user").value.trim()) q.set("user", $("#audit-user").value.trim());
-  if ($("#audit-action").value.trim()) q.set("action", $("#audit-action").value.trim());
+  for (const [k, v] of Object.entries(AUDIT.filters || {})) if (v) q.set(k, v);
   if (!reset && AUDIT.next) q.set("before", String(AUDIT.next));
   const d = await apiJSON("/api/audit" + (q.toString() ? "?" + q : ""));
   const tb = $("#audit-log-table tbody");
