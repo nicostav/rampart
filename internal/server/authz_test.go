@@ -13,11 +13,11 @@ func TestCanMatrix(t *testing.T) {
 		want map[Action]bool
 	}
 	rows := []row{
-		{"", map[Action]bool{ActRead: false, ActWrite: false, ActCreate: false, ActDelete: false, ActManageMembers: false}},
-		{RoleViewer, map[Action]bool{ActRead: true, ActWrite: false, ActCreate: false, ActDelete: false, ActManageMembers: false}},
-		{RoleEditor, map[Action]bool{ActRead: true, ActWrite: true, ActCreate: true, ActDelete: false, ActManageMembers: false}},
-		{RoleTenantAdmin, map[Action]bool{ActRead: true, ActWrite: true, ActCreate: true, ActDelete: true, ActManageMembers: true}},
-		{"bogus", map[Action]bool{ActRead: false, ActWrite: false, ActCreate: false, ActDelete: false, ActManageMembers: false}},
+		{"", map[Action]bool{ActRead: false, ActWrite: false, ActCreate: false, ActDelete: false, ActManageMembers: false, ActViewAudit: false}},
+		{RoleViewer, map[Action]bool{ActRead: true, ActWrite: false, ActCreate: false, ActDelete: false, ActManageMembers: false, ActViewAudit: false}},
+		{RoleEditor, map[Action]bool{ActRead: true, ActWrite: true, ActCreate: true, ActDelete: false, ActManageMembers: false, ActViewAudit: false}},
+		{RoleTenantAdmin, map[Action]bool{ActRead: true, ActWrite: true, ActCreate: true, ActDelete: true, ActManageMembers: true, ActViewAudit: true}},
+		{"bogus", map[Action]bool{ActRead: false, ActWrite: false, ActCreate: false, ActDelete: false, ActManageMembers: false, ActViewAudit: false}},
 	}
 	for _, r := range rows {
 		for act, want := range r.want {
@@ -298,12 +298,19 @@ func TestSystemAdminOnlyRoutesAndMe(t *testing.T) {
 	}
 	code, raw, _ := f.clients["multi"].do("GET", "/api/me", nil, "")
 	var me struct {
+		ID      int64        `json:"id"`
 		Admin   bool         `json:"admin"`
 		Tenants []TenantRole `json:"tenants"`
 	}
 	json.Unmarshal(raw, &me)
-	if code != 200 || me.Admin || len(me.Tenants) != 2 {
+	if code != 200 || me.Admin || len(me.Tenants) != 2 || me.ID != mustUser(t, f.st, "multi").ID {
 		t.Errorf("/api/me for multi = %d %s", code, raw)
+	}
+	// the admin page is served like the other top-level pages (the API enforces access)
+	for _, page := range []string{"/admin.html", "/dashboard.html", "/login.html"} {
+		if code := status(f.clients["outsider"], "GET", page, nil); code != 200 {
+			t.Errorf("GET %s = %d, want 200", page, code)
+		}
 	}
 }
 

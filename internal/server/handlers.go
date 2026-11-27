@@ -157,7 +157,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"name": u.Name, "admin": u.IsAdmin, "system_admin": u.IsAdmin, "tenants": tenants,
+		"id": u.ID, "name": u.Name, "admin": u.IsAdmin, "system_admin": u.IsAdmin, "tenants": tenants,
 		"must_change_password": u.MustChangePassword,
 	})
 }
@@ -303,7 +303,7 @@ func (s *Server) handleCreateFirewall(w http.ResponseWriter, r *http.Request) {
 		serverErr(w, r, http.StatusInternalServerError, "create_failed", "could not create firewall", err)
 		return
 	}
-	s.Store.Audit(u.Name, "firewall-create", fw.ID+" "+fw.Name)
+	s.Store.AuditIn(fw.TenantID, u.Name, "firewall-create", fw.ID+" "+fw.Name)
 	s.cache.invalidate(fw.ID)
 	files, _ := s.Store.ListFiles(fw.ID)
 	writeJSON(w, http.StatusCreated, s.firewallView(u, &fw, files))
@@ -414,7 +414,7 @@ func (s *Server) handleUpdateFirewall(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "db error")
 		return
 	}
-	s.Store.Audit(currentUser(r).Name, "firewall-update", fw.ID+" active_file="+fw.ActiveFile)
+	s.Store.AuditIn(fw.TenantID, currentUser(r).Name, "firewall-update", fw.ID+" active_file="+fw.ActiveFile)
 	s.cache.invalidate(fw.ID)
 	files, _ := s.Store.ListFiles(fw.ID)
 	writeJSON(w, http.StatusOK, s.firewallView(currentUser(r), fw, files))
@@ -430,7 +430,7 @@ func (s *Server) handleDeleteFirewall(w http.ResponseWriter, r *http.Request) {
 		serverErr(w, r, http.StatusInternalServerError, "delete_failed", "could not delete firewall", err)
 		return
 	}
-	s.Store.Audit(currentUser(r).Name, "firewall-delete", fw.ID+" "+fw.Name)
+	s.Store.AuditIn(fw.TenantID, currentUser(r).Name, "firewall-delete", fw.ID+" "+fw.Name)
 	s.cache.invalidate(fw.ID)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
@@ -530,7 +530,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	// Whatever was saved before a failure is on disk and in the DB, so it is
 	// audited, activated and the cache invalidated no matter how the batch ended.
 	if len(saved) > 0 {
-		s.Store.Audit(u.Name, "upload", fw.ID+": "+strings.Join(saved, ", "))
+		s.Store.AuditIn(fw.TenantID, u.Name, "upload", fw.ID+": "+strings.Join(saved, ", "))
 		// a fresh upload always becomes the active config (last non-.json file of the batch)
 		for i := len(saved) - 1; i >= 0; i-- {
 			if !isCountersName(saved[i]) {
@@ -658,7 +658,7 @@ func (s *Server) handleDeleteFile(w http.ResponseWriter, r *http.Request) {
 		serverErr(w, r, http.StatusInternalServerError, "delete_failed", "could not delete file", err)
 		return
 	}
-	s.Store.Audit(currentUser(r).Name, "file-delete", fw.ID+": "+name)
+	s.Store.AuditIn(fw.TenantID, currentUser(r).Name, "file-delete", fw.ID+": "+name)
 	s.cache.invalidate(fw.ID)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

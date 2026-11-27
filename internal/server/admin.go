@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Tenant, membership and user administration (phase 3 of
@@ -132,7 +133,7 @@ func (s *Server) handleCreateTenant(w http.ResponseWriter, r *http.Request) {
 		dbErr(w)
 		return
 	}
-	s.Store.Audit(currentUser(r).Name, "tenant-create", t.Name)
+	s.Store.AuditIn(t.ID, currentUser(r).Name, "tenant-create", t.Name)
 	writeJSON(w, http.StatusCreated, t)
 }
 
@@ -179,7 +180,7 @@ func (s *Server) handleRenameTenant(w http.ResponseWriter, r *http.Request) {
 		dbErr(w)
 		return
 	}
-	s.Store.Audit(currentUser(r).Name, "tenant-rename", t.Name+" -> "+name)
+	s.Store.AuditIn(t.ID, currentUser(r).Name, "tenant-rename", t.Name+" -> "+name)
 	t.Name = name
 	writeJSON(w, http.StatusOK, t)
 }
@@ -197,7 +198,7 @@ func (s *Server) handleDeleteTenant(w http.ResponseWriter, r *http.Request) {
 		dbErr(w)
 		return
 	}
-	s.Store.Audit(currentUser(r).Name, "tenant-delete", t.Name)
+	s.Store.AuditIn(t.ID, currentUser(r).Name, "tenant-delete", t.Name)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -295,7 +296,7 @@ func (s *Server) handleAddMember(w http.ResponseWriter, r *http.Request) {
 		s.memberErr(w, err)
 		return
 	}
-	s.Store.Audit(actor.Name, "member-add", "tenant="+t.Name+" user="+target.Name+" role="+body.Role)
+	s.Store.AuditIn(t.ID, actor.Name, "member-add", "tenant="+t.Name+" user="+target.Name+" role="+body.Role)
 	writeJSON(w, http.StatusCreated, Member{UserID: target.ID, Name: target.Name, Role: body.Role,
 		SystemAdmin: target.IsAdmin, Disabled: target.Disabled})
 }
@@ -350,7 +351,7 @@ func (s *Server) handleUpdateMember(w http.ResponseWriter, r *http.Request) {
 		s.memberErr(w, err)
 		return
 	}
-	s.Store.Audit(currentUser(r).Name, "member-update", "tenant="+t.Name+" user="+target.Name+" role="+body.Role)
+	s.Store.AuditIn(t.ID, currentUser(r).Name, "member-update", "tenant="+t.Name+" user="+target.Name+" role="+body.Role)
 	writeJSON(w, http.StatusOK, Member{UserID: target.ID, Name: target.Name, Role: body.Role,
 		SystemAdmin: target.IsAdmin, Disabled: target.Disabled})
 }
@@ -368,7 +369,7 @@ func (s *Server) handleRemoveMember(w http.ResponseWriter, r *http.Request) {
 		s.memberErr(w, err)
 		return
 	}
-	s.Store.Audit(currentUser(r).Name, "member-remove", "tenant="+t.Name+" user="+target.Name)
+	s.Store.AuditIn(t.ID, currentUser(r).Name, "member-remove", "tenant="+t.Name+" user="+target.Name)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -466,7 +467,7 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 	if body.TenantID != 0 {
 		detail += " tenant=" + strconv.FormatInt(body.TenantID, 10) + " role=" + role
 	}
-	s.Store.Audit(actor.Name, "user-create", detail)
+	s.Store.AuditIn(body.TenantID, actor.Name, "user-create", detail)
 	resp := map[string]any{"id": nu.ID, "name": nu.Name, "admin": nu.IsAdmin, "must_change_password": true}
 	if body.TenantID != 0 {
 		resp["tenant_id"], resp["role"] = body.TenantID, role
@@ -604,6 +605,93 @@ func (s *Server) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
 	}
 	s.Store.Audit(actor.Name, "user-delete", target.Name)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// GET /api/audit?tenant_id=&user=&action=&since=&before=&limit= — newest first.
+// System admins see every event (platform and all tenants); a tenant admin sees
+// the events of the tenants they administer (never platform events such as
+// logins). With tenant_id the result is narrowed to that tenant; a tenant admin
+// may only name one they administer (404 for non-members, 403 for lower roles).
+// Pagination: pass next_before from the previous page as before.
+func (s *Server) handleAuditLog(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	q := r.URL.Query()
+	f := AuditFilter{User: q.Get("user"), Action: q.Get("action")}
+	if v := q.Get("since"); v != "" {
+		if _, err := time.Parse(time.RFC3339, v); err != nil {
+			writeErr(w, http.StatusBadRequest, "since must be an RFC3339 timestamp")
+			return
+		}
+		f.Since = v
+	}
+	if v := q.Get("before"); v != "" {
+		n, ok := parseID(v)
+		if !ok {
+			writeErr(w, http.StatusBadRequest, "bad before")
+			return
+		}
+		f.Before = n
+	}
+	if v := q.Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			writeErr(w, http.StatusBadRequest, "bad limit")
+			return
+		}
+		f.Limit = n
+	}
+	mine, err := s.Store.TenantsForUser(u.ID)
+	if err != nil {
+		dbErr(w)
+		return
+	}
+	if v := q.Get("tenant_id"); v != "" {
+		id, ok := parseID(v)
+		if !ok {
+			writeErr(w, http.StatusBadRequest, "bad tenant_id")
+			return
+		}
+		if !u.IsAdmin {
+			role := ""
+			for _, t := range mine {
+				if t.ID == id {
+					role = t.Role
+				}
+			}
+			if role == "" {
+				writeErr(w, http.StatusNotFound, "no such tenant")
+				return
+			}
+			if !Can(role, ActViewAudit) {
+				forbidden(w, "insufficient permissions")
+				return
+			}
+		}
+		f.TenantIDs = []int64{id}
+		f.All = u.IsAdmin
+	} else if u.IsAdmin {
+		f.All = true
+	} else {
+		for _, t := range mine {
+			if Can(t.Role, ActViewAudit) {
+				f.TenantIDs = append(f.TenantIDs, t.ID)
+			}
+		}
+		if len(f.TenantIDs) == 0 {
+			forbidden(w, "insufficient permissions")
+			return
+		}
+	}
+	entries, err := s.Store.ListAudit(f)
+	if err != nil {
+		dbErr(w)
+		return
+	}
+	resp := map[string]any{"entries": entries}
+	if lim := f.Limit; (lim <= 0 && len(entries) == auditDefaultLimit) || (lim > 0 && len(entries) == min(lim, auditMaxLimit)) {
+		resp["next_before"] = entries[len(entries)-1].ID
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 // POST /api/me/password {current, new} — allowed while a password change is

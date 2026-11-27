@@ -60,6 +60,7 @@ func (s *Server) Handler() http.Handler {
 	authed := http.NewServeMux()
 	authed.HandleFunc("GET /api/me", s.handleMe)
 	authed.HandleFunc("POST /api/me/password", s.handleChangePassword)
+	authed.HandleFunc("GET /api/audit", s.handleAuditLog)
 
 	// users: platform administration (create is shared with tenant admins and
 	// checks its own permissions)
@@ -110,7 +111,7 @@ func (s *Server) Handler() http.Handler {
 		http.ServeFile(w, r, s.WebDir+"/index.html")
 	})
 	// top-level pages (login is public; the APIs enforce auth)
-	for _, page := range []string{"index.html", "login.html", "dashboard.html"} {
+	for _, page := range []string{"index.html", "login.html", "dashboard.html", "admin.html"} {
 		mux.HandleFunc("GET /"+page, func(w http.ResponseWriter, r *http.Request) {
 			http.ServeFile(w, r, s.WebDir+"/"+page)
 		})

@@ -528,9 +528,104 @@ func (s *Store) DeleteFile(fwID, name string) error {
 
 // ---- audit ----
 
-func (s *Store) Audit(user, action, detail string) {
-	if _, err := s.db.Exec("INSERT INTO audit(ts, user, action, detail) VALUES (?,?,?,?)", now(),
-		truncate(user, maxAuditUser), truncate(action, maxAuditAction), truncate(detail, maxAuditDetail)); err != nil {
+// Audit records a platform-level event (no tenant: logins, user and tenant
+// administration). Only system admins see these.
+func (s *Store) Audit(user, action, detail string) { s.AuditIn(0, user, action, detail) }
+
+// AuditIn records an event that belongs to a tenant (firewall, file and
+// membership changes), so that the tenant's admins can see it too.
+func (s *Store) AuditIn(tenantID int64, user, action, detail string) {
+	if _, err := s.db.Exec("INSERT INTO audit(ts, user, action, detail, tenant_id) VALUES (?,?,?,?,?)", now(),
+		truncate(user, maxAuditUser), truncate(action, maxAuditAction), truncate(detail, maxAuditDetail),
+		nullID(tenantID)); err != nil {
 		log.Printf("[!] audit write failed (%s %s): %v", action, user, err)
 	}
+}
+
+// AuditEntry is one row of the audit log as served to admins.
+type AuditEntry struct {
+	ID       int64  `json:"id"`
+	TS       string `json:"ts"`
+	User     string `json:"user"`
+	Action   string `json:"action"`
+	Detail   string `json:"detail"`
+	TenantID int64  `json:"tenant_id"` // 0 = platform event
+}
+
+// AuditFilter selects audit rows. Visibility is part of the filter, not an
+// afterthought: unless All is set, only rows of TenantIDs are returned (and
+// none at all when the list is empty).
+type AuditFilter struct {
+	All       bool
+	TenantIDs []int64
+	User      string
+	Action    string
+	Since     string // RFC3339, inclusive
+	Before    int64  // rows with id < Before (keyset pagination), 0 = newest
+	Limit     int
+}
+
+const (
+	auditDefaultLimit = 100
+	auditMaxLimit     = 500
+)
+
+// ListAudit returns matching rows, newest first.
+func (s *Store) ListAudit(f AuditFilter) ([]AuditEntry, error) {
+	if !f.All && len(f.TenantIDs) == 0 {
+		return []AuditEntry{}, nil
+	}
+	var where []string
+	var args []any
+	// (the empty non-All case returned above; All + tenants is just a filter)
+	if len(f.TenantIDs) > 0 {
+		ph := strings.TrimSuffix(strings.Repeat("?,", len(f.TenantIDs)), ",")
+		where = append(where, "tenant_id IN ("+ph+")")
+		for _, id := range f.TenantIDs {
+			args = append(args, id)
+		}
+	}
+	if f.User != "" {
+		where = append(where, "user = ?")
+		args = append(args, f.User)
+	}
+	if f.Action != "" {
+		where = append(where, "action = ?")
+		args = append(args, f.Action)
+	}
+	if f.Since != "" {
+		where = append(where, "ts >= ?")
+		args = append(args, f.Since)
+	}
+	if f.Before > 0 {
+		where = append(where, "id < ?")
+		args = append(args, f.Before)
+	}
+	limit := f.Limit
+	if limit <= 0 {
+		limit = auditDefaultLimit
+	}
+	if limit > auditMaxLimit {
+		limit = auditMaxLimit
+	}
+	q := "SELECT id, ts, user, action, detail, COALESCE(tenant_id,0) FROM audit"
+	if len(where) > 0 {
+		q += " WHERE " + strings.Join(where, " AND ")
+	}
+	q += " ORDER BY id DESC LIMIT ?"
+	args = append(args, limit)
+	rows, err := s.db.Query(q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AuditEntry{}
+	for rows.Next() {
+		var e AuditEntry
+		if err := rows.Scan(&e.ID, &e.TS, &e.User, &e.Action, &e.Detail, &e.TenantID); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
 }

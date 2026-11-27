@@ -14,6 +14,7 @@ const (
 	ActCreate                      // create a firewall in the tenant
 	ActDelete                      // delete a firewall
 	ActManageMembers               // add/change/remove memberships of the tenant
+	ActViewAudit                   // read the tenant's audit log
 )
 
 // actionMin is the lowest tenant role that may perform each action.
@@ -23,6 +24,7 @@ var actionMin = map[Action]string{
 	ActCreate:        RoleEditor,
 	ActDelete:        RoleTenantAdmin,
 	ActManageMembers: RoleTenantAdmin,
+	ActViewAudit:     RoleTenantAdmin,
 }
 
 // Can reports whether a tenant role may perform the action ("" = non-member).
