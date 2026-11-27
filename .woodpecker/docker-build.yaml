@@ -7,9 +7,9 @@
 # containers (the dind variant failed with "Insufficient trust level to use
 # privileged mode"). Build-only: --no-push, nothing is published.
 #
-# Deployment stays as-is: `docker compose up -d` on the server builds from the
-# checkout. To publish images on tags instead, add --destination with your
-# registry + registry secrets (requires the repo to be marked trusted).
+# No image is published yet; users build it from a checkout (see README). To
+# publish images on tags later, add --destination with your registry + registry
+# secrets (requires the repo to be marked trusted).
 name: docker-build   # <- this name is what Forgejo shows / requires as a status check
 # once per change: on pull requests, and on pushes to the default branch only
 # (a push to a PR branch would otherwise build the same commit twice)

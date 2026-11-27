@@ -22,17 +22,29 @@ from exported files only.
 
 ## Install
 
-The server runs only in Docker.
+Rampart is one self-contained Docker image; the server runs only in Docker.
+There is no published image yet, so build it once from a checkout:
 
 ```bash
-cp .env.example .env          # set FW_ADMIN_PASSWORD
-docker compose up -d          # http://127.0.0.1:8000/ (loopback only by default)
-docker compose logs -f rampart
+docker build -t rampart:latest .
+
+docker run -d --name rampart --restart unless-stopped \
+  -p 127.0.0.1:8000:8000 -v rampart_data:/data \
+  -e FW_ADMIN_PASSWORD='choose-a-password' \
+  --read-only --cap-drop ALL --security-opt no-new-privileges \
+  --memory 1g --pids-limit 256 \
+  rampart:latest
 ```
 
-Log in as `admin` (or `FW_ADMIN_NAME`) with the password from `.env`. The
-image ships no sample data. Host vs. bridge networking and the optional TLS
-proxy are covered in [docs/operations.md](docs/operations.md).
+Open http://127.0.0.1:8000/ and log in as `admin` (or `FW_ADMIN_NAME`) with that
+password. It is only used on first start. The image ships no sample data.
+
+Rampart speaks plain HTTP. Keep the port on loopback (as above) or reach it over
+an SSH tunnel/VPN; for access from other devices put a reverse proxy of your
+choice in front. Proxy setup, the environment variables, Docker Compose and a
+ready-made Caddy example are in [docs/operations.md](docs/operations.md).
+
+Quick local check of the image: `scripts/smoke.sh`.
 
 Any uploaded file ending in `.json` (case-insensitive) is treated as the
 counters file, everything else as a config; if several `.json` files exist the

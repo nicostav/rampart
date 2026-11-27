@@ -13,9 +13,9 @@ Next work = improvements on top of this. **Branching rule: never commit directly
 `main`** — each improvement lands on its own new feature branch off the current tip
 (the Go rewrite itself landed via `feature/go-upload-server`, since merged into `main`).
 Do not push.
-The **app runs only inside the Docker container** (see Dockerfile/docker-compose.yml) —
-do not run the Go binary on the host; use `docker build --network=host` (sandbox) /
-`docker compose build` (server) and `docker run`/`docker compose up` for verification.
+The **app runs only inside the Docker container** (see Dockerfile; compose files are examples) —
+do not run the Go binary on the host; use `docker build --network=host` (sandbox) and
+`docker run` / `scripts/smoke.sh` for verification.
 The image ships **no sample data** — real configs are uploaded per firewall via UI/API.
 Frontend is vanilla JS/CSS in `web/` with **no build step** — edit files directly.
 Design system sources live in `design/` (never served; only `web/` is).
@@ -26,17 +26,22 @@ Layout: `cmd/fwreview` (CLI: `parse`/`serve`/`init-admin`), `internal/{model,fwa
 
 ## Run / verify
 
+**The image is the product** (no registry yet — built from the checkout); compose files are examples.
+The image defaults to `FW_ADDR=0.0.0.0:8000`, has its own `HEALTHCHECK`, and takes `FW_ADMIN_PASSWORD`,
+`FW_ADMIN_NAME`, `FW_TRUSTED_PROXIES`, `FW_ADDR`, `TZ` from the environment. Hardening flags
+(`--read-only --cap-drop ALL …`) are passed by whoever runs it, not baked in.
+
 ```bash
-cp .env.example .env && vim .env                               # set FW_ADMIN_PASSWORD (first start auto-creates admin)
-docker compose up -d                                            # plain compose, one file; http://127.0.0.1:8000/ (loopback only)
-                                                                # bridge mode: see the presets in .env.example
+scripts/smoke.sh                                                # build rampart:smoke + end-to-end check via docker run (host net default; SMOKE_NETWORK=bridge)
+cp .env.example .env && vim .env                                # set FW_ADMIN_PASSWORD (first start auto-creates admin)
+docker compose -f docker-compose.yml -f compose.dev.yaml up -d --build   # dev: builds here, host networking (sandbox has no bridge/veth)
 docker compose logs -f rampart
-# Other devices: (A) own reverse proxy -> FW_ADDR=0.0.0.0:8000 + FW_TRUSTED_PROXIES=<proxy>;
-# (B) bundled Caddy (deploy/caddy/, RAMPART_TLS=internal|acme|file):
-#   docker compose --profile tls up -d     # only Caddy listens on 443/80, the app stays on loopback
+# docker-compose.yml alone = image-based example (bridge, 127.0.0.1:8000, needs `docker build -t rampart:latest .`)
+# Other devices: own reverse proxy + FW_TRUSTED_PROXIES=<proxy> (operator's job), or the example stack
+#   deploy/caddy/compose.yaml (Caddy at a fixed address on its own network; bridge networking required — can't run in this sandbox)
 # Backup / reset: all state is in the named volume `rampart_data` (/data) —
-#   backup: docker compose stop rampart && docker run --rm -v rampart_data:/data -v "$PWD":/backup alpine tar czf /backup/fw-data.tgz /data && docker compose start rampart
-#   reset:  docker compose down -v && docker compose up -d        # wipes users, firewalls, uploads
+#   backup: docker stop rampart && docker run --rm -v rampart_data:/data -v "$PWD":/backup alpine tar czf /backup/fw-data.tgz /data && docker start rampart
+#   reset:  docker rm -f rampart && docker volume rm rampart_data  # wipes users, firewalls, uploads
 ```
 
 Go checks (compile/tests only — never run the server binary on the host):

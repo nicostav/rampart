@@ -1,7 +1,7 @@
 # Lint + test pipeline — runs on every push and pull request.
 # Every step runs in a container; nothing is installed on the host. The app
-# itself still ships as a Docker image (see docker-build.yaml) and is deployed
-# with `docker compose up -d` on the server — CI only verifies the code.
+# itself ships as a Docker image (see docker-build.yaml) that users run however
+# they like — CI only verifies the code.
 #
 # To enable: activate this repo in the Woodpecker app (ci.disroot.org) — it
 # registers the Forgejo webhook automatically.
