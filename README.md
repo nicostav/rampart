@@ -46,6 +46,21 @@ ready-made Caddy example are in [docs/operations.md](docs/operations.md).
 
 Quick local check of the image: `scripts/smoke.sh`.
 
+### Development
+
+Rebuild from the working tree and run it (host networking, see
+[`compose.dev.yaml`](compose.dev.yaml)):
+
+```bash
+cp .env.example .env && $EDITOR .env   # once: set FW_ADMIN_PASSWORD
+docker compose -f docker-compose.yml -f compose.dev.yaml up -d --build
+docker compose logs -f rampart         # logs
+docker compose down                    # stop (data stays in the rampart_data volume)
+```
+
+The UI in `web/` has no build step, but it is baked into the image, so re-run
+the `up -d --build` line after editing it.
+
 Any uploaded file ending in `.json` (case-insensitive) is treated as the
 counters file, everything else as a config; if several `.json` files exist the
 last one by name is used. Parsing is bounded (file/line/depth limits, and a
