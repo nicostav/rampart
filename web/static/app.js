@@ -971,9 +971,7 @@ function usedInCell(ids) {
   return td;
 }
 function usedInLink(id) {
-  const p = DATA.policies.find(p => p.id === id);
-  const label = p ? (p.name || (p.chain ? `${p.chain} rule` : "(no name)")) : `#${id}`;
-  const b = el("button", "used-rule", label);
+  const b = el("button", "used-rule", ruleLabel(id));
   b.type = "button";
   b.title = `rule #${id}`;
   b.addEventListener("click", () => {
@@ -1494,18 +1492,52 @@ function addrLabel(name) {
   return name;
 }
 
+// group member line ("<name>: <values>") without the group name: strips a
+// "<group>/" prefix (MikroTik address-list members are "list/address") and
+// shows just the value when the name only repeats it
+function shortMember(line, group) {
+  const i = line.indexOf(": ");
+  let name = i < 0 ? line : line.slice(0, i);
+  const vals = i < 0 ? "" : line.slice(i + 2);
+  if (name.startsWith(`${group}/`)) name = name.slice(group.length + 1);
+  return !vals || vals === name ? name : `${name}: ${vals}`;
+}
+// readable rule label: its name, else "<chain> rule" / "(no name)"; id as fallback
+function ruleLabel(id) {
+  const p = DATA && DATA.policies.find(p => p.id === id);
+  return p ? (p.name || (p.chain ? `${p.chain} rule` : "(no name)")) : `#${id}`;
+}
+// tooltip block "used in rules": one rule name per line, same cap as the
+// Objects table (up to 5, else first 4 + "+N more")
+function tipRules(ids) {
+  if (!ids || !ids.length) return [];
+  const shown = ids.length > USED_IN_MAX ? ids.slice(0, USED_IN_SHOWN) : ids;
+  const ul = el("ul", null);
+  shown.forEach(id => ul.append(el("li", null, ruleLabel(id))));
+  if (shown.length < ids.length) ul.append(el("li", "muted", `+${ids.length - shown.length} more`));
+  return [el("div", "tt-note", "used in rules:"), ul];
+}
+
 function buildTip(t) {
   const out = [];
   if (t.dataset.addr && DATA) {
     const a = DATA.addresses[t.dataset.addr];
     if (a) {
       out.push(el("div", "tt-title", a.name), el("div", "tt-sub", `${a.kind} / ${a.type}`));
-      (a.values || []).forEach(v => out.push(el("div", "tt-val", v)));
-      if (a.resolved) out.push(el("ul", null), ...a.resolved.map(r => { const li = el("li", null, r); return li; }));
-      if (a.used_in && a.used_in.length) out.push(el("div", "tt-note", `used in policies: ${a.used_in.join(", ")}`));
+      if (a.kind === "group") {
+        // the group's own name is the title; list just its (resolved) members
+        const members = (a.resolved && a.resolved.length) ? a.resolved : (a.members || []);
+        if (members.length) {
+          const ul = el("ul", null);
+          members.forEach(m => ul.append(el("li", null, shortMember(m, a.name))));
+          out.push(ul);
+        }
+      } else {
+        (a.values || []).forEach(v => out.push(el("div", "tt-val", v)));
+      }
+      out.push(...tipRules(a.used_in));
       if (a.zones && a.zones.length) out.push(el("div", "tt-note", `zones: ${a.zones.join(", ")}`));
       if (a.comment) out.push(el("div", "tt-note", a.comment));
-      const site = RAW.sites.find(s => s.addresses[t.dataset.addr]);
       return out;
     }
   }
@@ -1515,7 +1547,7 @@ function buildTip(t) {
       out.push(el("div", "tt-title", s.name));
       (s.values || []).forEach(v => out.push(el("div", "tt-val", v)));
       if (s.members) out.push(el("div", "tt-note", `members: ${s.members.join(", ")}`));
-      if (s.used_in && s.used_in.length) out.push(el("div", "tt-note", `used in policies: ${s.used_in.join(", ")}`));
+      out.push(...tipRules(s.used_in));
       return out;
     }
   }
