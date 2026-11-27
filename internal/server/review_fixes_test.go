@@ -71,7 +71,7 @@ func TestAuditSinceNormalisedToUTC(t *testing.T) {
 }
 
 func TestValidUserNameRejectsInvisibleAndOddSpaces(t *testing.T) {
-	for _, n := range []string{"ad​min", "a‮b", "a b", "a b", "\ufeffadmin"} {
+	for _, n := range []string{"ad\u200bmin", "a\u202eb", "a\u00a0b", "a\u2028b", "\ufeffadmin"} {
 		if validUserName(n) {
 			t.Errorf("validUserName(%q) = true, want false", n)
 		}
