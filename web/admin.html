@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rampart — Administration</title>
+  <link rel="icon" type="image/png" href="static/assets/nodath-favicon-32.png">
+  <link rel="stylesheet" href="static/fonts.css">
+  <!-- preload the latin display/mono faces so the top bar never flashes the fallback font on navigation -->
+  <link rel="preload" href="static/fonts/SpaceGrotesk-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/SpaceGrotesk-500-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/SpaceGrotesk-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/SpaceGrotesk-700-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/IBMPlexMono-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/IBMPlexMono-500-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="static/style.css">
+</head>
+<body class="viz-root">
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <img src="static/assets/nodath-logo-mark.png" alt="Nodath">
+        <h1>Rampart</h1>
+      </div>
+      <nav class="tabs" aria-label="Main">
+        <a href="/dashboard.html">Firewalls</a>
+      </nav>
+      <div class="topbar-side">
+        <span id="subtitle" class="muted"></span>
+        <button id="logout-btn" class="ghost" type="button">Log out</button>
+      </div>
+    </header>
+
+    <div class="app-body no-sidebar">
+      <div class="content">
+      <main>
+
+        <!-- ===== Tenants ===== -->
+        <section id="sec-tenants" hidden>
+          <div class="dash-toolbar">
+            <h2>Tenants</h2>
+            <div class="dash-actions">
+              <button id="tenant-new" class="primary" type="button" hidden>New tenant</button>
+            </div>
+          </div>
+          <p class="note" id="tenants-note"></p>
+          <section class="card">
+            <div class="table-wrap">
+              <table id="tenant-table" class="admin-table">
+                <thead><tr>
+                  <th>Name</th><th class="num c-count">Members</th><th class="num c-count">Firewalls</th>
+                  <th>Your role</th><th>Created</th><th>Actions</th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <!-- ===== Users (system admin) ===== -->
+        <section id="sec-users" hidden>
+          <div class="dash-toolbar">
+            <h2>Users</h2>
+            <div class="dash-actions">
+              <input id="user-search" type="search" placeholder="Filter by name" aria-label="Filter users by name">
+              <button id="user-new" class="primary" type="button">New user</button>
+            </div>
+          </div>
+          <section class="card">
+            <div class="table-wrap">
+              <table id="user-table" class="admin-table">
+                <thead><tr>
+                  <th>Name</th><th>Tenants</th><th>Status</th><th>Last sign-in</th><th>Created</th><th>Actions</th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <!-- ===== Audit log ===== -->
+        <section id="sec-audit" hidden>
+          <div class="dash-toolbar">
+            <h2>Audit log</h2>
+          </div>
+          <p class="note" id="audit-note"></p>
+          <section class="card">
+            <div class="filters">
+              <label>Tenant <select id="audit-tenant" aria-label="Tenant"></select></label>
+              <label>User <input id="audit-user" type="text" placeholder="exact name" aria-label="User"></label>
+              <label>Action <input id="audit-action" type="text" placeholder="e.g. upload" aria-label="Action"></label>
+              <button id="audit-apply" class="primary" type="button">Apply</button>
+            </div>
+            <div class="table-wrap">
+              <table id="audit-log-table" class="admin-table">
+                <thead><tr>
+                  <th>Time</th><th>User</th><th>Action</th><th>Detail</th><th>Tenant</th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="dialog-actions"><button id="audit-more" class="ghost" type="button" hidden>Load more</button></div>
+          </section>
+        </section>
+
+      </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- tenant create / rename -->
+  <div class="dialog-overlay" id="tenant-dialog" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="tenant-dialog-title">
+      <h3 id="tenant-dialog-title">New tenant</h3>
+      <form id="tenant-form">
+        <label>Name
+          <input id="tenant-name" type="text" maxlength="64" required aria-label="Tenant name">
+        </label>
+        <div class="dialog-error" id="tenant-error" role="alert"></div>
+        <div class="dialog-actions">
+          <button type="button" class="ghost" id="tenant-cancel">Cancel</button>
+          <button type="submit" class="primary" id="tenant-submit">Create</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- members of one tenant -->
+  <div class="dialog-overlay" id="members-dialog" hidden>
+    <div class="dialog dialog-xwide" role="dialog" aria-modal="true" aria-labelledby="members-title">
+      <h3 id="members-title">Members</h3>
+      <div class="dialog-body">
+        <div class="file-list">
+          <table class="file-table member-table">
+            <thead><tr><th>User</th><th>Role</th><th></th></tr></thead>
+            <tbody id="member-rows"></tbody>
+          </table>
+        </div>
+        <p class="note muted" id="members-note"></p>
+        <form id="member-add-form" class="member-add">
+          <input id="member-add-name" type="text" placeholder="exact user name" required aria-label="User name to add">
+          <select id="member-add-role" aria-label="Role"></select>
+          <button type="submit" class="primary">Add</button>
+          <button type="button" class="ghost" id="member-add-me" hidden title="Add yourself to this tenant (visible to its admins, audit-logged)">Add me</button>
+        </form>
+        <div class="dialog-error" id="members-error" role="alert"></div>
+        <div class="dialog-actions">
+          <button type="button" class="ghost" id="member-create-user">Create user in this tenant…</button>
+          <button type="button" class="ghost" id="members-close">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- new user -->
+  <div class="dialog-overlay" id="user-dialog" hidden>
+    <div class="dialog dialog-wide" role="dialog" aria-modal="true" aria-labelledby="user-dialog-title">
+      <h3 id="user-dialog-title">New user</h3>
+      <form id="user-form">
+        <label>Name
+          <input id="user-name" type="text" maxlength="64" required autocomplete="off" aria-label="User name">
+        </label>
+        <label>Initial password
+          <span class="input-row">
+            <input id="user-password" type="password" minlength="8" maxlength="256" required autocomplete="new-password" aria-label="Initial password">
+            <button type="button" class="ghost" id="user-generate" title="Fill in a random password and show it">Generate</button>
+          </span>
+        </label>
+        <label id="user-admin-wrap" class="check" hidden>
+          <input id="user-admin" type="checkbox"> System admin (manages tenants and users, no access to firewall data)
+        </label>
+        <label>Tenant
+          <select id="user-tenant" aria-label="Tenant"></select>
+        </label>
+        <label id="user-role-wrap">Role in the tenant
+          <select id="user-role" aria-label="Role"></select>
+        </label>
+        <p class="note muted">The user has to choose their own password at the first sign-in.</p>
+        <div class="dialog-error" id="user-error" role="alert"></div>
+        <div class="dialog-actions">
+          <button type="button" class="ghost" id="user-cancel">Cancel</button>
+          <button type="submit" class="primary">Create user</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- one-time password after a reset -->
+  <div class="dialog-overlay" id="secret-dialog" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="secret-title">
+      <h3 id="secret-title">One-time password</h3>
+      <div class="dialog-body">
+        <p class="note muted" id="secret-msg"></p>
+        <div class="secret-box" id="secret-box"></div>
+        <p class="note muted">This is the only time it is shown. The user must change it at the next sign-in; their open sessions were signed out.</p>
+        <div class="dialog-actions">
+          <button type="button" class="ghost" id="secret-copy">Copy</button>
+          <button type="button" class="primary" id="secret-close">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="static/select.js"></script>
+  <script src="static/common.js"></script>
+  <script src="static/admin.js"></script>
+</body>
+</html>

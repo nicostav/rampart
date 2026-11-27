@@ -306,7 +306,13 @@ function selectView(v) {
 const logoutBtn = $("#logout-btn");
 if (logoutBtn) {
   fetch("/api/me", { cache: "no-store" })
-    .then(r => { if (!r.ok && logoutBtn) logoutBtn.hidden = true; })
+    .then(async r => {
+      if (!r.ok) { logoutBtn.hidden = true; return; }
+      // a pending password change blocks every data call: send the user to the
+      // dashboard, which shows the (non-dismissable) change dialog
+      const me = await r.json().catch(() => ({}));
+      if (me.must_change_password) location.href = "/dashboard.html";
+    })
     .catch(() => { if (logoutBtn) logoutBtn.hidden = true; });
   logoutBtn.addEventListener("click", async () => {
     await fetch("/api/logout", { method: "POST" }).catch(() => {});

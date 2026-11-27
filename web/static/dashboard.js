@@ -1,64 +1,73 @@
-/* dashboard — firewall CRUD, upload, review selection. Talks to /api/*. */
+/* dashboard — firewall CRUD, upload, review selection. Talks to /api/*.
+   Shared helpers ($, el, api, toast, roles, top bar, dialogs) live in common.js. */
 "use strict";
 
-const $ = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const el = (tag, cls, text) => {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
-};
-
-let ME = null;
-let FWS = [];          // [{id,name,vendor,owner,created,files,file_count}]
+let FWS = [];          // [{id,name,vendor,owner,created,files,file_count,tenant_id,tenant,role}]
 let SELECTED = new Set();
 let UPLOAD_FW = null;  // firewall currently shown in the upload card
+let TENANT_FILTER = localStorage.getItem("rampart.tenant") || ""; // "" = all tenants
 
 const VENDOR_TYPES = ["fortigate", "mikrotik", "opnsense", "pfsense"]; // no "auto": the type is always fixed
 
-function closeMenus() {
-  $$(".menu").forEach(m => { m.hidden = true; });
-  $$(".more-btn").forEach(b => b.setAttribute("aria-expanded", "false"));
-}
-document.addEventListener("click", e => { if (!e.target.closest(".row-actions")) closeMenus(); });
-window.addEventListener("keydown", e => { if (e.key === "Escape") closeMenus(); });
-window.addEventListener("scroll", () => closeMenus(), true);
-
-async function api(path, opts = {}) {
-  const r = await fetch(path, { cache: "no-store", ...opts });
-  if (r.status === 401) { location.href = "/login.html?next=" + encodeURIComponent(location.pathname); throw new Error("unauthorized"); }
-  return r;
-}
-
-async function apiJSON(path, opts = {}) {
-  const r = await api(path, opts);
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(body.error || r.status);
-  return body;
-}
-
-function toast(msg, kind = "ok") {
-  const t = $("#toast");
-  t.textContent = msg;
-  t.className = "toast " + kind;
-  t.hidden = false;
-  clearTimeout(toast._t);
-  toast._t = setTimeout(() => { t.hidden = true; }, 5000);
-}
 
 async function refresh() {
   const data = await apiJSON("/api/firewalls");
   FWS = data.firewalls;
+  const ids = new Set(FWS.map(f => f.id));
+  for (const id of [...SELECTED]) if (!ids.has(id)) SELECTED.delete(id);
+  renderTenantFilter();
   renderTable();
+  renderEmptyNote();
   if (UPLOAD_FW) renderUploadCard();
   updateReviewBtn();
+}
+
+const visibleFWS = () => (TENANT_FILTER ? FWS.filter(f => String(f.tenant_id) === TENANT_FILTER) : FWS);
+const multiTenant = () => (ME.tenants || []).length > 1;
+// tenants where this user may create firewalls (editor or tenant admin)
+const creatableTenants = () => (ME.tenants || []).filter(t => roleAtLeast(t.role, "editor"));
+
+// the tenant filter only exists for users in several tenants (kept across reloads)
+function renderTenantFilter() {
+  const wrap = $("#tenant-filter-wrap");
+  wrap.hidden = !multiTenant();
+  if (!multiTenant()) { TENANT_FILTER = ""; return; }
+  const sel = $("#tenant-filter");
+  if (!ME.tenants.some(t => String(t.id) === TENANT_FILTER)) TENANT_FILTER = "";
+  sel.replaceChildren(new Option("All tenants", ""));
+  for (const t of ME.tenants) sel.append(new Option(t.name, String(t.id)));
+  sel.value = TENANT_FILTER;
+}
+
+// say why the table is empty (a system admin has no data access by design)
+function renderEmptyNote() {
+  const note = $("#empty-note");
+  note.replaceChildren();
+  note.hidden = true;
+  if (visibleFWS().length) return;
+  note.hidden = false;
+  if (!(ME.tenants || []).length) {
+    note.append(ME.system_admin
+      ? "You are a system admin: you manage tenants and users, but have no access to firewall data. To review a tenant's firewalls, add yourself to it under "
+      : "You are not a member of any tenant yet — ask an administrator to add you.");
+    if (ME.system_admin) {
+      const a = el("a", null, "Tenants");
+      a.href = "/admin.html#tenants";
+      note.append(a, ".");
+    }
+  } else {
+    note.append(creatableTenants().length ? "No firewalls yet — add one to get started." : "No firewalls in this tenant yet.");
+  }
 }
 
 function renderTable() {
   const tb = $("#fw-table tbody");
   tb.replaceChildren();
-  for (const fw of FWS) {
+  const showTenant = multiTenant();
+  $$("#fw-table .c-tenant").forEach(th => { th.hidden = !showTenant; });
+  for (const fw of visibleFWS()) {
+    const canWrite = roleAtLeast(fw.role, "editor");
+    const canDelete = roleAtLeast(fw.role, "tenant_admin");
     const tr = el("tr");
     tr.dataset.id = fw.id;
 
@@ -74,10 +83,16 @@ function renderTable() {
     tr.append(cbTd);
 
     tr.append(el("td", "pname", fw.name)); // active config name is only shown inside the Manage configs dialog
+    if (showTenant) {
+      const tTd = el("td", null, fw.tenant);
+      tTd.title = `your role: ${ROLE_LABEL[fw.role] || fw.role}`;
+      tr.append(tTd);
+    }
 
     const vTd = el("td");
     const sel = el("select");
     sel.setAttribute("aria-label", "Vendor type");
+    sel.disabled = !canWrite; // viewers read only (set before the dropdown is upgraded)
     const cur = fw.vendor || "";
     if (cur && !VENDOR_TYPES.includes(cur)) {
       // legacy rows only: shown disabled, the server fixes it to the detected
@@ -117,22 +132,30 @@ function renderTable() {
     const menu = el("div", "menu");
     menu.setAttribute("role", "menu");
     menu.hidden = true;
-    const up = el("button", null, "Manage configs…");
+    // what the menu offers follows the role: viewers only look at the configs,
+    // editors manage/rename, only tenant admins delete (the server enforces the same)
+    const up = el("button", null, canWrite ? "Manage configs…" : "View configs…");
     up.setAttribute("role", "menuitem");
     up.addEventListener("click", () => { closeMenus(); openUploadDialog(fw.id); });
-    const ren = el("button", null, "Rename…");
-    ren.setAttribute("role", "menuitem");
-    ren.addEventListener("click", () => {
-      closeMenus();
-      openRenameDialog(fw); // design-system Dialog, not the native prompt()
-    });
-    const del = el("button", "danger", "Delete…");
-    del.setAttribute("role", "menuitem");
-    del.addEventListener("click", () => {
-      closeMenus();
-      openDeleteDialog(fw); // design-system Dialog, not the native confirm()
-    });
-    menu.append(up, ren, del);
+    menu.append(up);
+    if (canWrite) {
+      const ren = el("button", null, "Rename…");
+      ren.setAttribute("role", "menuitem");
+      ren.addEventListener("click", () => {
+        closeMenus();
+        openRenameDialog(fw); // design-system Dialog, not the native prompt()
+      });
+      menu.append(ren);
+    }
+    if (canDelete) {
+      const del = el("button", "danger", "Delete…");
+      del.setAttribute("role", "menuitem");
+      del.addEventListener("click", () => {
+        closeMenus();
+        openDeleteDialog(fw); // design-system Dialog, not the native confirm()
+      });
+      menu.append(del);
+    }
     more.addEventListener("click", e => {
       e.stopPropagation();
       const wasOpen = !menu.hidden;
@@ -151,7 +174,8 @@ function renderTable() {
     tr.append(act);
     tb.append(tr);
   }
-  $("#select-all").checked = FWS.length > 0 && FWS.every(f => SELECTED.has(f.id));
+  const vis = visibleFWS();
+  $("#select-all").checked = vis.length > 0 && vis.every(f => SELECTED.has(f.id));
 }
 
 function updateReviewBtn() {
@@ -166,7 +190,7 @@ function openUploadDialog(id) {
   UPLOAD_FW = id;
   renderUploadCard();
   $("#upload-dialog").hidden = false;
-  $("#dropzone").focus();
+  if (!$("#dropzone").hidden) $("#dropzone").focus();
 }
 
 function hideUpload() {
@@ -242,14 +266,16 @@ let fileSort = { key: "name", dir: 1 }; // name | size | uploaded_at
 // one row per uploaded file; exactly one is active (the review always uses a single config)
 function fileRow(fw, f) {
   const isActive = fw.active_file === f.name;
+  const canWrite = roleAtLeast(fw.role, "editor");
   const tr = el("tr", isActive ? "active-row" : "");
 
   const useTd = el("td");
   const use = el("button", "use", isActive ? "✓ active" : "use");
   use.type = "button";
   use.title = isActive ? "this config is used for the review" : `use ${f.name} for the review`;
-  if (isActive) use.disabled = true;
+  if (isActive || !canWrite) use.disabled = true; // viewers cannot switch the active config
   else use.addEventListener("click", () => setActiveFile(fw, f.name));
+  if (!isActive && !canWrite) use.title = "viewers cannot change the active config";
   useTd.append(use);
 
   const nameTd = el("td", "name", f.name);
@@ -259,16 +285,18 @@ function fileRow(fw, f) {
   const atTd = el("td", null, (f.uploaded_at || "").slice(0, 19).replace("T", " "));
 
   const actTd = el("td");
-  const x = el("button", "del", "×");
-  x.type = "button";
-  x.title = `delete ${f.name}`;
-  x.addEventListener("click", async () => {
-    try {
-      await apiJSON(`/api/firewalls/${fw.id}/files/${encodeURIComponent(f.name)}`, { method: "DELETE" });
-      await refresh();
-    } catch (e) { toast(e.message, "err"); }
-  });
-  actTd.append(x);
+  if (canWrite) {
+    const x = el("button", "del", "×");
+    x.type = "button";
+    x.title = `delete ${f.name}`;
+    x.addEventListener("click", async () => {
+      try {
+        await apiJSON(`/api/firewalls/${fw.id}/files/${encodeURIComponent(f.name)}`, { method: "DELETE" });
+        await refresh();
+      } catch (e) { toast(e.message, "err"); }
+    });
+    actTd.append(x);
+  }
 
   tr.append(useTd, nameTd, sizeTd, byTd, atTd, actTd);
   return tr;
@@ -294,7 +322,9 @@ function renderFileTable(fw) {
 async function renderUploadCard() {
   const fw = FWS.find(f => f.id === UPLOAD_FW);
   if (!fw) { hideUpload(); return; }
-  $("#upload-title").textContent = `Manage configs — ${fw.name}`;
+  const canWrite = roleAtLeast(fw.role, "editor");
+  $("#upload-title").textContent = `${canWrite ? "Manage configs" : "Configs"} — ${fw.name}`;
+  $("#dropzone").hidden = !canWrite; // read-only for viewers
   renderFileTable(fw);
 }
 
@@ -324,20 +354,34 @@ async function uploadFiles(files) {
 
 (async () => {
   try {
-    ME = await apiJSON("/api/me");
-    $("#subtitle").textContent = `signed in as ${ME.name}${ME.admin ? " (admin)" : ""}`;
+    await loadMe(); // also shows the forced password-change dialog when one is pending
   } catch (e) {
     return; // api() already redirected to login
   }
+  initTopbar("firewalls");
+  $("#add-btn").hidden = creatableTenants().length === 0; // viewers (and tenant-less users) cannot add
 
-  $("#logout-btn").addEventListener("click", async () => {
-    await api("/api/logout", { method: "POST" }).catch(() => {});
-    location.href = "/login.html";
+  $("#tenant-filter").addEventListener("change", e => {
+    TENANT_FILTER = e.target.value;
+    localStorage.setItem("rampart.tenant", TENANT_FILTER);
+    renderTable();
+    renderEmptyNote();
+    updateReviewBtn();
   });
 
   // "Add firewall" dialog (design-system Dialog: scrim + elev-2 panel)
   const dialog = $("#add-dialog");
-  const openDialog = () => { dialog.hidden = false; $("#new-name").focus(); };
+  const openDialog = () => {
+    // the tenant picker only appears when there is a choice; the current filter is the default
+    const cands = creatableTenants();
+    const sel = $("#new-tenant");
+    sel.replaceChildren(...cands.map(t => new Option(t.name, String(t.id))));
+    const pre = cands.find(t => String(t.id) === TENANT_FILTER) || cands[0];
+    if (pre) sel.value = String(pre.id);
+    $("#new-tenant-wrap").hidden = cands.length < 2;
+    dialog.hidden = false;
+    $("#new-name").focus();
+  };
   const closeDialog = () => { dialog.hidden = true; $("#create-form").reset(); };
   $("#add-btn").addEventListener("click", openDialog);
   $("#add-cancel").addEventListener("click", closeDialog);
@@ -351,7 +395,7 @@ async function uploadFiles(files) {
     try {
       await apiJSON("/api/firewalls", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, vendor: $("#new-vendor").value }),
+        body: JSON.stringify({ name, vendor: $("#new-vendor").value, tenant_id: Number($("#new-tenant").value) }),
       });
       closeDialog();
       await refresh();
@@ -390,8 +434,8 @@ async function uploadFiles(files) {
   $("#delete-confirm").addEventListener("click", confirmDelete);
 
   $("#select-all").addEventListener("change", e => {
-    if (e.target.checked) FWS.forEach(f => SELECTED.add(f.id));
-    else SELECTED.clear();
+    if (e.target.checked) visibleFWS().forEach(f => SELECTED.add(f.id));
+    else visibleFWS().forEach(f => SELECTED.delete(f.id)); // only what is on screen
     renderTable();
     updateReviewBtn();
   });

@@ -22,8 +22,8 @@
         <img src="static/assets/nodath-logo-mark.png" alt="Nodath">
         <h1>Rampart</h1>
       </div>
-      <nav class="tabs" role="tablist" aria-label="Main">
-        <button type="button" role="tab" aria-selected="true">Firewalls</button>
+      <nav class="tabs" aria-label="Main">
+        <a href="/dashboard.html" aria-selected="true">Firewalls</a>
       </nav>
       <div class="topbar-side">
         <span id="subtitle" class="muted"></span>
@@ -38,17 +38,21 @@
         <div class="dash-toolbar">
           <h2>Firewall entries</h2>
           <div class="dash-actions">
+            <span id="tenant-filter-wrap" hidden>
+              <select id="tenant-filter" aria-label="Filter by tenant"></select>
+            </span>
             <button id="review-btn" class="primary" type="button" disabled>Open review</button>
-            <button id="add-btn" class="primary" type="button">Add firewall</button>
+            <button id="add-btn" class="primary" type="button" hidden>Add firewall</button>
           </div>
         </div>
+        <p id="empty-note" class="note" hidden></p>
 
         <section class="card">
           <div class="table-wrap">
             <table id="fw-table" class="fw-table">
               <thead><tr>
                 <th><input type="checkbox" id="select-all" aria-label="select all"></th>
-                <th>Name</th><th>Vendor</th><th>Owner</th><th>Files</th><th>Created</th><th>Actions</th>
+                <th>Name</th><th class="c-tenant" hidden>Tenant</th><th>Vendor</th><th>Created by</th><th>Files</th><th>Created</th><th>Actions</th>
               </tr></thead>
               <tbody></tbody>
             </table>
@@ -65,6 +69,9 @@
       <form id="create-form">
         <label>Name
           <input id="new-name" type="text" placeholder="e.g. HQ" required aria-label="New firewall name">
+        </label>
+        <label id="new-tenant-wrap" hidden>Tenant
+          <select id="new-tenant" aria-label="Tenant for the new firewall"></select>
         </label>
         <label>Type
           <select id="new-vendor" aria-label="Firewall type">
@@ -140,6 +147,7 @@
 
   <div id="toast" class="toast" hidden></div>
   <script src="static/select.js"></script>
+  <script src="static/common.js"></script>
   <script src="static/dashboard.js"></script>
 </body>
 </html>

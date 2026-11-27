@@ -430,3 +430,45 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 .toast.err { border-color: var(--error); color: var(--error); }
 .toast.ok { border-color: var(--success); color: var(--text); }
 .login-note { text-align: center; font-size: 12px; margin: 0; }
+
+/* ---------- admin pages: tenants / users / audit log ---------- */
+/* link tabs (multi-page nav) share the button-tab look */
+.tabs a[aria-selected="true"] { color: var(--brand-link); border-bottom-color: var(--brand); font-weight: 600; }
+/* Badge (design system): monospace uppercase pill; tone = neutral | brand | success | warning | error */
+.badge {
+  display: inline-flex; align-items: center; font-family: var(--font-mono); font-size: 10px; line-height: 1.6;
+  text-transform: uppercase; letter-spacing: var(--letter-mono); padding: 0 8px; border-radius: var(--radius-pill);
+  border: var(--border-w) solid var(--border-strong); color: var(--text-light); white-space: nowrap; vertical-align: middle;
+}
+.badge.brand { border-color: var(--brand); color: var(--brand-link); }
+.badge.success { border-color: var(--success); color: var(--success); }
+.badge.warning { border-color: var(--warning); color: var(--warning); }
+.badge.error { border-color: var(--error); color: var(--error); }
+.admin-table tbody td { vertical-align: middle; }
+.admin-table.no-counts .c-count { display: none; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.dialog-error { color: var(--error); font-family: var(--font-mono); font-size: 12px; min-height: 1.2em; overflow-wrap: anywhere; }
+.dialog .input-row { display: flex; gap: 8px; align-items: center; }
+.dialog .input-row input { flex: 1 1 auto; min-width: 0; }
+.dialog label.check { display: flex; align-items: flex-start; gap: 8px; }
+.dialog label.check input { width: auto; margin-top: 3px; accent-color: var(--brand); }
+/* members dialog: name + role + remove; add form on one row */
+.member-table td { vertical-align: middle; }
+.member-add { display: grid; grid-template-columns: minmax(0, 1fr) 170px auto auto; gap: 8px; align-items: center; }
+.member-add .select-btn { width: 100%; }
+.member-table .select-btn { min-width: 150px; }
+/* one-time password: selectable in one click, wraps on narrow screens */
+.secret-box {
+  font-family: var(--font-mono); font-size: 16px; padding: 12px; user-select: all; overflow-wrap: anywhere;
+  background: var(--surface-1); border: var(--border-w) solid var(--border-strong); border-radius: var(--radius-sm);
+  color: var(--text-strong); letter-spacing: 0.04em;
+}
+.audit-detail { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
+#audit-log-table td:nth-child(4) { min-width: 280px; }
+/* admin sections: toolbar, note and card stack with a steady gap; timestamps stay on one line */
+#sec-tenants, #sec-users, #sec-audit { display: grid; gap: var(--space-3); align-content: start; }
+#sec-tenants .note, #sec-audit .note { margin: 0 2px; }
+.time { white-space: nowrap; }
+/* the Tenant column makes the dashboard table tight: keep "Review" and "⋯" on one line */
+#fw-table .row-actions { flex-wrap: nowrap; }
+#fw-table th:last-child, #fw-table td:last-child { width: 150px; }
