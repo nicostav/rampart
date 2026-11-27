@@ -24,6 +24,11 @@ RUN CGO_ENABLED=0 go build -trimpath -tags timetzdata \
  && mkdir -p /data && chown 65534:65534 /data
 
 FROM scratch
+ARG VERSION=dev
+LABEL org.opencontainers.image.title="Rampart" \
+      org.opencontainers.image.description="Multi-vendor firewall config review" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.licenses="MIT"
 COPY --from=build /out/fwreview /fwreview
 COPY --from=build /src/web /app/web
 # /data keeps its 65534 ownership when a named volume is first mounted there
@@ -33,5 +38,11 @@ USER 65534:65534
 WORKDIR /app
 VOLUME ["/data"]
 EXPOSE 8000
+# Listen address is env-driven (the flag -addr still overrides it); the
+# healthcheck follows the same variable and probes loopback for wildcards.
+# Publish the port on loopback unless a reverse proxy sits in front.
+ENV FW_ADDR=0.0.0.0:8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["/fwreview", "healthcheck"]
 ENTRYPOINT ["/fwreview"]
-CMD ["serve", "-addr", "0.0.0.0:8000", "-data", "/data", "-web", "/app/web"]
+CMD ["serve", "-data", "/data", "-web", "/app/web"]
