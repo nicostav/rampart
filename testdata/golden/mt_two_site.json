@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-22T22:26:57",
+ "generated": "2026-11-27T21:29:49",
  "sites": [
   {
    "meta": {
@@ -8,7 +8,7 @@
     "sources": [
      "mt_hq.rsc"
     ],
-    "generated": "2026-11-22T22:26:57",
+    "generated": "2026-11-27T21:29:49",
     "counters": false,
     "warnings": []
    },
@@ -267,8 +267,21 @@
     },
     {
      "seq": 6,
+     "id": "tunnel-6",
      "name": "to Branch",
      "chain": "ipsec",
+     "srcintf": [
+      "(any)"
+     ],
+     "dstintf": [
+      "ipsec:branch"
+     ],
+     "srcaddr": [
+      "10.10.0.0/24"
+     ],
+     "dstaddr": [
+      "10.20.0.0/16"
+     ],
      "service": [
       "ALL"
      ],
@@ -282,26 +295,26 @@
      "logtraffic": "all",
      "comments": "to Branch",
      "flags": [],
-     "tunnel": true,
-     "id": "tunnel-6",
-     "srcintf": [
-      "(any)"
-     ],
-     "dstintf": [
-      "ipsec:branch"
-     ],
-     "srcaddr": [
-      "10.10.0.0/24"
-     ],
-     "dstaddr": [
-      "10.20.0.0/16"
-     ],
-     "summary": "Allow 10.10.0.0/24 in (any) to reach 10.20.0.0/16 in ipsec:branch on any service."
+     "summary": "Allow 10.10.0.0/24 in (any) to reach 10.20.0.0/16 in ipsec:branch on any service.",
+     "tunnel": true
     },
     {
      "seq": 7,
+     "id": "tunnel-7",
      "name": "to Branch",
      "chain": "ipsec",
+     "srcintf": [
+      "ipsec:branch"
+     ],
+     "dstintf": [
+      "(any)"
+     ],
+     "srcaddr": [
+      "10.20.0.0/16"
+     ],
+     "dstaddr": [
+      "10.10.0.0/24"
+     ],
      "service": [
       "ALL"
      ],
@@ -315,21 +328,8 @@
      "logtraffic": "all",
      "comments": "to Branch",
      "flags": [],
-     "tunnel": true,
-     "id": "tunnel-7",
-     "srcintf": [
-      "ipsec:branch"
-     ],
-     "dstintf": [
-      "(any)"
-     ],
-     "srcaddr": [
-      "10.20.0.0/16"
-     ],
-     "dstaddr": [
-      "10.10.0.0/24"
-     ],
-     "summary": "Allow 10.20.0.0/16 in ipsec:branch to reach 10.10.0.0/24 in (any) on any service."
+     "summary": "Allow 10.20.0.0/16 in ipsec:branch to reach 10.10.0.0/24 in (any) on any service.",
+     "tunnel": true
     }
    ],
    "flows": [
@@ -416,10 +416,10 @@
      "name": "LAN-NETS",
      "kind": "group",
      "type": "group",
+     "comment": "address-list",
      "members": [
       "LAN-NETS/10.10.0.0/24"
      ],
-     "comment": "address-list",
      "resolved": [
       "LAN-NETS/10.10.0.0/24: 10.10.0.0/24"
      ],
@@ -440,16 +440,18 @@
      ],
      "comment": "",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "LAN"
+     ]
     },
     "REMOTE-NETS": {
      "name": "REMOTE-NETS",
      "kind": "group",
      "type": "group",
+     "comment": "address-list",
      "members": [
       "REMOTE-NETS/10.20.0.0/16"
      ],
-     "comment": "address-list",
      "resolved": [
       "REMOTE-NETS/10.20.0.0/16: 10.20.0.0/16"
      ],
@@ -469,7 +471,9 @@
      ],
      "comment": "Branch site",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "ipsec:branch"
+     ]
     },
     "all": {
      "name": "all",
@@ -493,8 +497,8 @@
      "values": [
       "10.10.0.0/24 (subnet of interface bridge-lan)"
      ],
-     "interface": "bridge-lan",
      "comment": "LAN subnet",
+     "interface": "bridge-lan",
      "used_in": [],
      "zones": []
     },
@@ -516,8 +520,8 @@
      "values": [
       "203.0.113.0/24 (subnet of interface ether1-wan)"
      ],
-     "interface": "ether1-wan",
      "comment": "WAN uplink",
+     "interface": "ether1-wan",
      "used_in": [],
      "zones": []
     }
@@ -554,21 +558,21 @@
      {
       "name": "peer-branch",
       "settings": {
-       "name": "peer-branch",
        "address": "198.51.100.20/32",
        "exchange-mode": "ike2",
-       "local-address": "203.0.113.10"
+       "local-address": "203.0.113.10",
+       "name": "peer-branch"
       },
       "phase2": [
        {
         "name": "policy0",
         "settings": {
+         "comment": "to Branch",
          "dst-address": "10.20.0.0/16",
-         "src-address": "10.10.0.0/24",
-         "peer": "peer-branch",
-         "tunnel": "yes",
          "group": "branch",
-         "comment": "to Branch"
+         "peer": "peer-branch",
+         "src-address": "10.10.0.0/24",
+         "tunnel": "yes"
         }
        }
       ]
@@ -586,9 +590,9 @@
      {
       "name": "prop-a",
       "settings": {
-       "name": "prop-a",
        "auth-algorithms": "sha256",
-       "enc-algorithms": "aes-256-cbc"
+       "enc-algorithms": "aes-256-cbc",
+       "name": "prop-a"
       }
      }
     ]
@@ -602,7 +606,7 @@
     "sources": [
      "mt_branch.rsc"
     ],
-    "generated": "2026-11-22T22:26:57",
+    "generated": "2026-11-27T21:29:49",
     "counters": false,
     "warnings": []
    },
@@ -792,8 +796,21 @@
     },
     {
      "seq": 4,
+     "id": "tunnel-4",
      "name": "to HQ",
      "chain": "ipsec",
+     "srcintf": [
+      "(any)"
+     ],
+     "dstintf": [
+      "ipsec:hq"
+     ],
+     "srcaddr": [
+      "10.20.0.0/16"
+     ],
+     "dstaddr": [
+      "10.10.0.0/24"
+     ],
      "service": [
       "ALL"
      ],
@@ -807,26 +824,26 @@
      "logtraffic": "all",
      "comments": "to HQ",
      "flags": [],
-     "tunnel": true,
-     "id": "tunnel-4",
-     "srcintf": [
-      "(any)"
-     ],
-     "dstintf": [
-      "ipsec:hq"
-     ],
-     "srcaddr": [
-      "10.20.0.0/16"
-     ],
-     "dstaddr": [
-      "10.10.0.0/24"
-     ],
-     "summary": "Allow 10.20.0.0/16 in (any) to reach 10.10.0.0/24 in ipsec:hq on any service."
+     "summary": "Allow 10.20.0.0/16 in (any) to reach 10.10.0.0/24 in ipsec:hq on any service.",
+     "tunnel": true
     },
     {
      "seq": 5,
+     "id": "tunnel-5",
      "name": "to HQ",
      "chain": "ipsec",
+     "srcintf": [
+      "ipsec:hq"
+     ],
+     "dstintf": [
+      "(any)"
+     ],
+     "srcaddr": [
+      "10.10.0.0/24"
+     ],
+     "dstaddr": [
+      "10.20.0.0/16"
+     ],
      "service": [
       "ALL"
      ],
@@ -840,21 +857,8 @@
      "logtraffic": "all",
      "comments": "to HQ",
      "flags": [],
-     "tunnel": true,
-     "id": "tunnel-5",
-     "srcintf": [
-      "ipsec:hq"
-     ],
-     "dstintf": [
-      "(any)"
-     ],
-     "srcaddr": [
-      "10.10.0.0/24"
-     ],
-     "dstaddr": [
-      "10.20.0.0/16"
-     ],
-     "summary": "Allow 10.10.0.0/24 in ipsec:hq to reach 10.20.0.0/16 in (any) on any service."
+     "summary": "Allow 10.10.0.0/24 in ipsec:hq to reach 10.20.0.0/16 in (any) on any service.",
+     "tunnel": true
     }
    ],
    "flows": [
@@ -929,10 +933,10 @@
      "name": "LAN-NETS",
      "kind": "group",
      "type": "group",
+     "comment": "address-list",
      "members": [
       "LAN-NETS/10.20.0.0/16"
      ],
-     "comment": "address-list",
      "resolved": [
       "LAN-NETS/10.20.0.0/16: 10.20.0.0/16"
      ],
@@ -952,16 +956,18 @@
      ],
      "comment": "",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "LAN"
+     ]
     },
     "REMOTE-NETS": {
      "name": "REMOTE-NETS",
      "kind": "group",
      "type": "group",
+     "comment": "address-list",
      "members": [
       "REMOTE-NETS/10.10.0.0/24"
      ],
-     "comment": "address-list",
      "resolved": [
       "REMOTE-NETS/10.10.0.0/24: 10.10.0.0/24"
      ],
@@ -981,7 +987,9 @@
      ],
      "comment": "HQ site",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "ipsec:hq"
+     ]
     },
     "all": {
      "name": "all",
@@ -1003,8 +1011,8 @@
      "values": [
       "10.20.0.0/16 (subnet of interface bridge-lan)"
      ],
-     "interface": "bridge-lan",
      "comment": "LAN subnet",
+     "interface": "bridge-lan",
      "used_in": [],
      "zones": []
     },
@@ -1015,8 +1023,8 @@
      "values": [
       "198.51.100.0/24 (subnet of interface ether2-wan)"
      ],
-     "interface": "ether2-wan",
      "comment": "WAN uplink",
+     "interface": "ether2-wan",
      "used_in": [],
      "zones": []
     }
@@ -1041,21 +1049,21 @@
      {
       "name": "peer-hq",
       "settings": {
-       "name": "peer-hq",
        "address": "203.0.113.10/32",
        "exchange-mode": "ike2",
-       "local-address": "198.51.100.20"
+       "local-address": "198.51.100.20",
+       "name": "peer-hq"
       },
       "phase2": [
        {
         "name": "policy0",
         "settings": {
+         "comment": "to HQ",
          "dst-address": "10.10.0.0/24",
-         "src-address": "10.20.0.0/16",
-         "peer": "peer-hq",
-         "tunnel": "yes",
          "group": "hq",
-         "comment": "to HQ"
+         "peer": "peer-hq",
+         "src-address": "10.20.0.0/16",
+         "tunnel": "yes"
         }
        }
       ]

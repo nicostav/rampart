@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-23T17:55:13",
+ "generated": "2026-11-27T21:29:50",
  "sites": [
   {
    "meta": {
@@ -8,7 +8,7 @@
     "sources": [
      "mikrotik-anon.rsc"
     ],
-    "generated": "2026-11-23T17:55:13",
+    "generated": "2026-11-27T21:29:50",
     "counters": false,
     "warnings": []
    },
@@ -2409,7 +2409,9 @@
      ],
      "comment": "nas01.internal",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "DMZ"
+     ]
     },
     "List_Storage/10.0.30.51": {
      "name": "List_Storage/10.0.30.51",
@@ -2420,7 +2422,9 @@
      ],
      "comment": "nas02.internal",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "DMZ"
+     ]
     },
     "Pool_Client_10.0.20.0/24": {
      "name": "Pool_Client_10.0.20.0/24",
@@ -2644,7 +2648,9 @@
      ],
      "comment": "Backup Server",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "SRV"
+     ]
     },
     "bridge-subnet": {
      "name": "bridge-subnet",
@@ -2685,7 +2691,9 @@
      ],
      "comment": "",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "WAN"
+     ]
     },
     "chat.localdomain": {
      "name": "chat.localdomain",
@@ -2739,7 +2747,9 @@
      ],
      "comment": "",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "DMZ"
+     ]
     },
     "default-dhcp": {
      "name": "default-dhcp",
@@ -2804,7 +2814,9 @@
      ],
      "comment": "Document Management Server",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "SRV"
+     ]
     },
     "hypervisor.internal": {
      "name": "hypervisor.internal",
@@ -2833,7 +2845,9 @@
      ],
      "comment": "Hypervisor",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "SRV"
+     ]
     },
     "ipam.internal": {
      "name": "ipam.internal",
@@ -2863,7 +2877,9 @@
      ],
      "comment": "",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "SRV"
+     ]
     },
     "ipam_internet": {
      "name": "ipam_internet",
@@ -2892,7 +2908,9 @@
      ],
      "comment": "",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "WAN"
+     ]
     },
     "logserver.internal": {
      "name": "logserver.internal",
@@ -2921,7 +2939,9 @@
      ],
      "comment": "Syslog Server",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "SRV"
+     ]
     },
     "nas01.internal": {
      "name": "nas01.internal",
@@ -2950,7 +2970,9 @@
      ],
      "comment": "NAS 01",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "DMZ"
+     ]
     },
     "nas02.internal": {
      "name": "nas02.internal",
@@ -3031,7 +3053,9 @@
      ],
      "comment": "",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "WAN"
+     ]
     },
     "os-updates/security.example.org": {
      "name": "os-updates/security.example.org",
@@ -3042,7 +3066,9 @@
      ],
      "comment": "",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "WAN"
+     ]
     },
     "pip": {
      "name": "pip",
@@ -3073,7 +3099,9 @@
      ],
      "comment": "",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "WAN"
+     ]
     },
     "pip/packages.example-python.org": {
      "name": "pip/packages.example-python.org",
@@ -3084,7 +3112,9 @@
      ],
      "comment": "",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "WAN"
+     ]
     },
     "pki.internal": {
      "name": "pki.internal",
@@ -3113,7 +3143,9 @@
      ],
      "comment": "PKI Server",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "SRV"
+     ]
     },
     "registry": {
      "name": "registry",
@@ -3148,7 +3180,9 @@
      ],
      "comment": "",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "WAN"
+     ]
     },
     "registry/packages.example.com": {
      "name": "registry/packages.example.com",
@@ -3159,7 +3193,9 @@
      ],
      "comment": "",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "WAN"
+     ]
     },
     "registry/production.example-cdn.com": {
      "name": "registry/production.example-cdn.com",
@@ -3170,7 +3206,9 @@
      ],
      "comment": "",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "WAN"
+     ]
     },
     "registry/registry-1.example.com": {
      "name": "registry/registry-1.example.com",
@@ -3181,7 +3219,9 @@
      ],
      "comment": "",
      "used_in": [],
-     "zones": []
+     "zones": [
+      "WAN"
+     ]
     },
     "solar.internal": {
      "name": "solar.internal",

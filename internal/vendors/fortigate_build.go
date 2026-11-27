@@ -496,6 +496,7 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		names = append(names, n)
 	}
 	slices.Sort(names)
+	inherited := inheritedZoneObjects(zoneOrder, zoneIdx, obj.describeAddress)
 	addresses := map[string]model.Address{}
 	for _, n := range names {
 		d := obj.describeAddress(n)
@@ -513,7 +514,8 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		entry.UsedIn = sortedIDs(usageOrder[n])
 		var zs []string
 		for _, zn := range zoneOrder {
-			if _, ok := zoneIdx[zn].objects[n]; ok {
+			_, direct := zoneIdx[zn].objects[n]
+			if direct || inherited[zn][n] {
 				zs = append(zs, zn)
 			}
 		}

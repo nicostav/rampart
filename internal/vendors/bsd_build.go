@@ -799,6 +799,7 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 		names = append(names, n)
 	}
 	slices.Sort(names)
+	inherited := inheritedZoneObjects(zoneOrder, zoneIdx, obj.describeAddress)
 	addresses := map[string]model.Address{}
 	for _, n := range names {
 		d := obj.describeAddress(n)
@@ -816,7 +817,8 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 		entry.UsedIn = sortedIDs(usageOrder[n])
 		var zs []string
 		for _, zn := range zoneOrder {
-			if _, ok := zoneIdx[zn].objects[n]; ok {
+			_, direct := zoneIdx[zn].objects[n]
+			if direct || inherited[zn][n] {
 				zs = append(zs, zn)
 			}
 		}
