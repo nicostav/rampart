@@ -12,7 +12,8 @@ import (
 // runServe starts the HTTP server.
 func runServe(args []string) int {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
-	addr := fs.String("addr", "127.0.0.1:8000", "listen address (use 0.0.0.0 only behind a reverse proxy)")
+	addr := fs.String("addr", envOr("FW_ADDR", "127.0.0.1:8000"),
+		"listen address (env FW_ADDR; use 0.0.0.0 only inside a container or behind a reverse proxy)")
 	dataDir := fs.String("data", "data", "runtime data directory (SQLite db + uploads)")
 	webDir := fs.String("web", "web", "directory with the static UI (index.html, static/)")
 	proxies := fs.String("trusted-proxies", os.Getenv("FW_TRUSTED_PROXIES"),
@@ -32,11 +33,11 @@ func runServe(args []string) int {
 		return 1
 	}
 	defer st.Close()
-	// first start: auto-create the admin from the environment (e.g. via .env in
-	// docker compose) so no extra init-admin command is needed
+	// first start: auto-create the admin from the environment (docker run -e,
+	// compose, ...) so no extra init-admin command is needed
 	if n, err := st.UserCount(); err == nil && n > 0 && os.Getenv("FW_ADMIN_PASSWORD") != "" {
 		fmt.Fprintln(os.Stderr, "[!] users already exist — FW_ADMIN_PASSWORD is ignored (only used on first start).")
-		fmt.Fprintln(os.Stderr, "    To reset: docker compose down -v, then up again with your .env")
+		fmt.Fprintln(os.Stderr, "    To reset, remove the data volume and start again with FW_ADMIN_PASSWORD set.")
 	}
 	if n, err := st.UserCount(); err == nil && n == 0 {
 		if pw := os.Getenv("FW_ADMIN_PASSWORD"); pw != "" {
@@ -60,7 +61,7 @@ func runServe(args []string) int {
 			os.Unsetenv("FW_ADMIN_PASSWORD") // don't keep the plaintext in the process env
 			fmt.Printf("[+] Created initial admin user %q from FW_ADMIN_PASSWORD\n", name)
 		} else {
-			fmt.Fprintln(os.Stderr, "[!] no users yet — set FW_ADMIN_PASSWORD in .env (see .env.example);")
+			fmt.Fprintln(os.Stderr, "[!] no users yet — set the FW_ADMIN_PASSWORD environment variable (e.g. docker run -e FW_ADMIN_PASSWORD=...);")
 			fmt.Fprintf(os.Stderr, "    the admin is created automatically on first start. Manual alternative:\n")
 			fmt.Fprintf(os.Stderr, "    FW_ADMIN_PASSWORD=... fwreview init-admin -name admin -data %s\n", *dataDir)
 		}
