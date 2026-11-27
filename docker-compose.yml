@@ -1,87 +1,38 @@
 name: rampart
 
-# Rampart — one-file setup: plain `docker compose up -d` works everywhere,
-# including restricted sandboxes where Docker bridge networking (veth) is
-# unavailable. Defaults are safe: the app listens on 127.0.0.1 only.
+# Example: run the Rampart image with Docker Compose. The image is the product;
+# this file is just one convenient way to run it. Plain HTTP on loopback only —
+# put your own reverse proxy in front for access from other devices (see
+# docs/operations.md), or use the Caddy example in deploy/caddy/.
 #
-# Reaching it from other devices — pick one (details: docs/operations.md):
-#   A. your own reverse proxy (TLS terminated there): set FW_ADDR to an address
-#      the proxy can reach (e.g. 0.0.0.0:8000) and FW_TRUSTED_PROXIES to the
-#      proxy's address.
-#   B. the bundled Caddy TLS proxy:  docker compose --profile tls up -d
-#      Only Caddy listens on the network (443/80); the app stays on loopback.
-#
-# Network mode: "host" (default; works in sandboxes) or "bridge" (normal Docker
-# hosts) — see .env.example for the matching settings of each.
+# There is no published image yet: build it once with
+#   docker build -t rampart:latest .
+# or use the dev override, which builds for you:
+#   docker compose -f docker-compose.yml -f compose.dev.yaml up -d --build
+# Point RAMPART_IMAGE at a registry image once one exists.
 services:
   rampart:
-    build:
-      context: .
-      network: host   # build RUN steps need network; host net works everywhere
-      args:
-        - VERSION=${RAMPART_VERSION:-dev}
-    image: rampart:latest
+    image: ${RAMPART_IMAGE:-rampart:latest}
     container_name: rampart
     restart: unless-stopped
-    network_mode: ${FW_NETWORK_MODE:-host}
     ports:
-      - "${FW_BIND:-127.0.0.1:8000}:8000"   # bridge mode only (host mode ignores ports)
-    command: ["serve", "-addr", "${FW_ADDR:-127.0.0.1:8000}", "-data", "/data", "-web", "/app/web"]
+      # loopback only; change the host side deliberately if you expose it
+      - "${FW_BIND:-127.0.0.1:8000}:8000"
     volumes:
       - data:/data   # SQLite db + uploaded configs (never served over HTTP)
     environment:
-      # read from .env automatically by compose (no env_file needed; missing .env is fine)
-      - FW_ADMIN_PASSWORD=${FW_ADMIN_PASSWORD:-}   # first start auto-creates the admin
-      - FW_ADMIN_NAME=${FW_ADMIN_NAME:-}
-      - FW_TRUSTED_PROXIES=${FW_TRUSTED_PROXIES:-127.0.0.1}   # proxies whose X-Forwarded-For/-Proto are trusted
-      - TZ=${TZ:-UTC}
+      # compose reads .env automatically (a missing .env is fine)
+      FW_ADMIN_PASSWORD: ${FW_ADMIN_PASSWORD:-}   # first start auto-creates the admin
+      FW_ADMIN_NAME: ${FW_ADMIN_NAME:-}
+      # proxies whose X-Forwarded-For/-Proto are trusted; empty = trust none
+      FW_TRUSTED_PROXIES: ${FW_TRUSTED_PROXIES:-}
+      TZ: ${TZ:-UTC}
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: ${FW_MEM_LIMIT:-1g}
     pids_limit: 256
-    healthcheck:
-      test: ["CMD", "/fwreview", "healthcheck", "-addr", "${FW_ADDR:-127.0.0.1:8000}"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
-
-  # Optional TLS reverse proxy: docker compose --profile tls up -d
-  # Certificate mode via RAMPART_TLS = internal | acme | file (see .env.example).
-  caddy:
-    image: caddy:2-alpine@sha256:5f5c8640aae01df9654968d946d8f1a56c497f1dd5c5cda4cf95ab7c14d58648
-    container_name: rampart-caddy
-    profiles: ["tls"]
-    restart: unless-stopped
-    network_mode: ${FW_NETWORK_MODE:-host}
-    ports:   # bridge mode only
-      - "${RAMPART_HTTP_PORT:-80}:${RAMPART_HTTP_PORT:-80}"
-      - "${RAMPART_HTTPS_PORT:-443}:${RAMPART_HTTPS_PORT:-443}"
-    environment:
-      - RAMPART_HOST=${RAMPART_HOST:-localhost}
-      - RAMPART_TLS=${RAMPART_TLS:-internal}
-      # host mode: follows FW_ADDR; bridge mode: set RAMPART_UPSTREAM=rampart:8000
-      - RAMPART_UPSTREAM=${RAMPART_UPSTREAM:-${FW_ADDR:-127.0.0.1:8000}}
-      - RAMPART_HTTP_PORT=${RAMPART_HTTP_PORT:-80}
-      - RAMPART_HTTPS_PORT=${RAMPART_HTTPS_PORT:-443}
-    volumes:
-      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./deploy/caddy/tls:/etc/caddy/tls:ro
-      - ./certs:/certs:ro            # RAMPART_TLS=file: fullchain.pem + privkey.pem
-      - caddy-data:/data             # issued certs / local CA key
-      - caddy-config:/config
-    read_only: true
-    cap_drop: [ALL]
-    cap_add: [NET_BIND_SERVICE]
-    security_opt: ["no-new-privileges:true"]
-    mem_limit: 256m
-    pids_limit: 128
-    depends_on:
-      rampart:
-        condition: service_healthy
+    # the healthcheck is defined in the image
 
 volumes:
   data:
-  caddy-data:
-  caddy-config:

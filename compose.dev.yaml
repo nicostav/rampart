@@ -1,0 +1,21 @@
+# Local development override: builds the image from this checkout and uses host
+# networking, which also works in restricted sandboxes without Docker bridge
+# networking (veth). Use together with the main file:
+#
+#   docker compose -f docker-compose.yml -f compose.dev.yaml up -d --build
+#   docker compose -f docker-compose.yml -f compose.dev.yaml logs -f rampart
+#
+# Host mode: the app must listen on loopback itself, otherwise it would be
+# reachable on every interface of the machine.
+services:
+  rampart:
+    build:
+      context: .
+      network: host   # build RUN steps need network; host net works everywhere
+      args:
+        VERSION: ${RAMPART_VERSION:-dev}
+    image: rampart:dev
+    network_mode: host
+    ports: !reset []   # ignored in host mode
+    environment:
+      FW_ADDR: ${FW_ADDR:-127.0.0.1:8000}

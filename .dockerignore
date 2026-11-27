@@ -16,3 +16,6 @@ design/
 samples/
 web/static/data.json
 *.log
+scripts/
+compose.dev.yaml
+deploy/

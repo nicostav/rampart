@@ -1,5 +1,5 @@
 # Rampart TLS proxy. Everything is driven by environment variables (compose
-# passes them from .env); see .env.example and docs/operations.md.
+# passes them from .env); see .env.example here and docs/operations.md.
 {
 	admin off
 	# the container trust store is irrelevant (and read-only): never try to install the local CA there

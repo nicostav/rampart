@@ -1,0 +1,87 @@
+name: rampart-caddy
+
+# Example stack: Rampart behind a Caddy TLS reverse proxy. Only Caddy publishes
+# ports (443, plus 80 for the redirect); Rampart stays on the private network.
+# This is one option among many — any proxy that speaks HTTP to the app works,
+# see docs/operations.md.
+#
+#   cd deploy/caddy
+#   $EDITOR .env      # (gitignored) set the variables below
+#   docker compose up -d
+#
+# Variables (shell or .env next to this file):
+#   FW_ADMIN_PASSWORD  first-start admin password (min. 8 characters)
+#   FW_ADMIN_NAME      optional, default "admin"
+#   RAMPART_IMAGE      default rampart:latest
+#   RAMPART_HOST       name or IP clients use (default localhost)
+#   RAMPART_TLS        internal (Caddy's local CA; clients trust the root once),
+#                      acme (Let's Encrypt; public DNS name + ports 80/443 reachable)
+#                      or file (./certs/fullchain.pem + ./certs/privkey.pem)
+#   RAMPART_HTTP_PORT / RAMPART_HTTPS_PORT   default 80 / 443
+#
+# Requires Docker bridge networking and a rampart image (see ../../docker-compose.yml).
+services:
+  rampart:
+    image: ${RAMPART_IMAGE:-rampart:latest}
+    container_name: rampart
+    restart: unless-stopped
+    volumes:
+      - data:/data
+    environment:
+      FW_ADMIN_PASSWORD: ${FW_ADMIN_PASSWORD:-}
+      FW_ADMIN_NAME: ${FW_ADMIN_NAME:-}
+      # trust exactly the Caddy container (fixed address below), nothing else
+      FW_TRUSTED_PROXIES: 172.30.88.2
+      TZ: ${TZ:-UTC}
+    networks:
+      - proxy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${FW_MEM_LIMIT:-1g}
+    pids_limit: 256
+
+  caddy:
+    image: caddy:2-alpine@sha256:5f5c8640aae01df9654968d946d8f1a56c497f1dd5c5cda4cf95ab7c14d58648
+    container_name: rampart-caddy
+    restart: unless-stopped
+    ports:
+      - "${RAMPART_HTTP_PORT:-80}:${RAMPART_HTTP_PORT:-80}"
+      - "${RAMPART_HTTPS_PORT:-443}:${RAMPART_HTTPS_PORT:-443}"
+    environment:
+      RAMPART_HOST: ${RAMPART_HOST:-localhost}
+      RAMPART_TLS: ${RAMPART_TLS:-internal}   # internal | acme | file
+      RAMPART_UPSTREAM: rampart:8000
+      RAMPART_HTTP_PORT: ${RAMPART_HTTP_PORT:-80}
+      RAMPART_HTTPS_PORT: ${RAMPART_HTTPS_PORT:-443}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./tls:/etc/caddy/tls:ro
+      - ./certs:/certs:ro            # RAMPART_TLS=file: fullchain.pem + privkey.pem
+      - caddy-data:/data             # issued certs / local CA key
+      - caddy-config:/config
+    networks:
+      proxy:
+        ipv4_address: 172.30.88.2
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 128
+    depends_on:
+      rampart:
+        condition: service_healthy
+
+networks:
+  proxy:
+    ipam:
+      config:
+        # fixed subnet so the proxy address is known; change both here and in
+        # FW_TRUSTED_PROXIES / ipv4_address if it collides with your networks
+        - subnet: 172.30.88.0/24
+
+volumes:
+  data:
+  caddy-data:
+  caddy-config:
