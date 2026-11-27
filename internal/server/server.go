@@ -59,7 +59,26 @@ func (s *Server) Handler() http.Handler {
 
 	authed := http.NewServeMux()
 	authed.HandleFunc("GET /api/me", s.handleMe)
-	authed.HandleFunc("POST /api/users", s.requireSystemAdmin(s.handleCreateUser))
+	authed.HandleFunc("POST /api/me/password", s.handleChangePassword)
+
+	// users: platform administration (create is shared with tenant admins and
+	// checks its own permissions)
+	authed.HandleFunc("GET /api/users", s.requireSystemAdmin(s.handleListUsers))
+	authed.HandleFunc("POST /api/users", s.handleCreateUser)
+	authed.HandleFunc("PATCH /api/users/{id}", s.requireSystemAdmin(s.handlePatchUser))
+	authed.HandleFunc("DELETE /api/users/{id}", s.requireSystemAdmin(s.handleDeleteUser))
+	authed.HandleFunc("POST /api/users/{id}/reset-password", s.requireSystemAdmin(s.handleResetPassword))
+
+	// tenants and memberships
+	authed.HandleFunc("GET /api/tenants", s.handleListTenants)
+	authed.HandleFunc("POST /api/tenants", s.requireSystemAdmin(s.handleCreateTenant))
+	authed.HandleFunc("PATCH /api/tenants/{tid}", s.requireSystemAdmin(s.handleRenameTenant))
+	authed.HandleFunc("DELETE /api/tenants/{tid}", s.requireSystemAdmin(s.handleDeleteTenant))
+	authed.HandleFunc("GET /api/tenants/{tid}/members", s.handleListMembers)
+	authed.HandleFunc("POST /api/tenants/{tid}/members", s.handleAddMember)
+	authed.HandleFunc("PATCH /api/tenants/{tid}/members/{uid}", s.handleUpdateMember)
+	authed.HandleFunc("DELETE /api/tenants/{tid}/members/{uid}", s.handleRemoveMember)
+
 	authed.HandleFunc("GET /api/firewalls", s.handleListFirewalls)
 	authed.HandleFunc("POST /api/firewalls", s.handleCreateFirewall)
 	authed.HandleFunc("GET /api/firewalls/{id}", s.handleGetFirewall)
@@ -245,6 +264,13 @@ func (s *Server) requireAuth(next http.Handler) http.Handler {
 			return
 		}
 		setLogUser(r, u.Name)
+		// a pending password change (new account, admin reset) blocks everything
+		// except reading /api/me and changing the password
+		if u.MustChangePassword && !(r.Method == http.MethodGet && r.URL.Path == "/api/me") &&
+			!(r.Method == http.MethodPost && r.URL.Path == "/api/me/password") {
+			writeErrCode(w, http.StatusForbidden, "password_change_required", "you must change your password first")
+			return
+		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userCtxKey, u)))
 	})
 }

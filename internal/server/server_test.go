@@ -483,10 +483,15 @@ func TestOwnership(t *testing.T) {
 	if code, _, _ := admin.do("GET", "/api/firewalls/"+bobFw.ID, nil, ""); code != http.StatusNotFound {
 		t.Fatalf("system admin GET of another tenant's firewall = %d, want 404", code)
 	}
-	// non-admin cannot create users
+	// a tenant admin cannot create platform-level users: a tenant is required,
+	// and it must be their own (the system admin's Default tenant is invisible to bob)
 	code, _, _ = bob.do("POST", "/api/users", map[string]string{"name": "x", "password": "xxxxxxxx"}, "")
-	if code != http.StatusForbidden {
-		t.Fatalf("bob POST /api/users = %d, want 403", code)
+	if code != http.StatusBadRequest {
+		t.Fatalf("bob POST /api/users without tenant = %d, want 400", code)
+	}
+	code, _, _ = bob.do("POST", "/api/users", map[string]any{"name": "x", "password": "xxxxxxxx", "tenant_id": fw.TenantID}, "")
+	if code != http.StatusNotFound {
+		t.Fatalf("bob POST /api/users into a foreign tenant = %d, want 404", code)
 	}
 	// admin can
 	code, _, _ = admin.do("POST", "/api/users", map[string]string{"name": "carol", "password": "carol-password-1"}, "")

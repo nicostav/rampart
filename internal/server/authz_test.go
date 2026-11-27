@@ -289,8 +289,9 @@ func mustUser(t *testing.T, st *Store, name string) *User {
 func TestSystemAdminOnlyRoutesAndMe(t *testing.T) {
 	f := newAuthzFixture(t)
 	body := map[string]string{"name": "newbie", "password": "newbie-password"}
-	if code, _, _ := f.clients["t1admin"].do("POST", "/api/users", body, ""); code != http.StatusForbidden {
-		t.Errorf("tenant admin POST /api/users = %d, want 403 (until the tenant-scoped route lands)", code)
+	// tenant admins may only create users inside their tenant: tenant_id is required
+	if code, _, _ := f.clients["t1admin"].do("POST", "/api/users", body, ""); code != http.StatusBadRequest {
+		t.Errorf("tenant admin POST /api/users without tenant_id = %d, want 400", code)
 	}
 	if code, _, _ := f.clients["sysadmin"].do("POST", "/api/users", body, ""); code != http.StatusCreated {
 		t.Errorf("system admin POST /api/users = %d, want 201", code)

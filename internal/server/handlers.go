@@ -162,41 +162,6 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// POST /api/users — system admin only (see requireSystemAdmin); creates a user account.
-func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
-	u := currentUser(r)
-	var body struct {
-		Name     string `json:"name"`
-		Password string `json:"password"`
-		Admin    bool   `json:"admin"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
-		writeErr(w, http.StatusBadRequest, "invalid JSON body")
-		return
-	}
-	name := strings.TrimSpace(body.Name)
-	if name == "" || len(body.Password) < 8 {
-		writeErr(w, http.StatusBadRequest, "name required, password >= 8 chars")
-		return
-	}
-	if existing, _ := s.Store.UserByName(name); existing != nil {
-		writeErr(w, http.StatusConflict, "user already exists")
-		return
-	}
-	hash, err := HashPassword(body.Password)
-	if err != nil {
-		writeErr(w, http.StatusInternalServerError, "hash error")
-		return
-	}
-	nu, err := s.Store.CreateUser(name, hash, body.Admin)
-	if err != nil {
-		writeErr(w, http.StatusInternalServerError, "could not create user")
-		return
-	}
-	s.Store.Audit(u.Name, "user-create", name)
-	writeJSON(w, http.StatusCreated, map[string]any{"name": nu.Name, "admin": nu.IsAdmin})
-}
-
 // ---- firewalls ----
 
 type firewallJSON struct {
