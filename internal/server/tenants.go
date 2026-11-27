@@ -30,6 +30,8 @@ var (
 	ErrTenantNotEmpty  = errors.New("tenant still has firewalls")
 	ErrLastTenantAdmin = errors.New("a tenant must keep at least one tenant admin")
 	ErrBadRole         = errors.New("unknown tenant role")
+	ErrMemberExists    = errors.New("already a member")
+	ErrNoSuchMember    = errors.New("no such member")
 )
 
 type Tenant struct {
@@ -281,7 +283,17 @@ func (s *Store) CreateTenant(name string) (*Tenant, error) {
 		return nil, errors.New("tenant name required")
 	}
 	created := now()
-	res, err := s.db.Exec("INSERT INTO tenants(name, created) VALUES (?,?)", name, created)
+	tx, err := s.db.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	if taken, err := tenantNameTaken(tx, name, 0); err != nil {
+		return nil, err
+	} else if taken {
+		return nil, ErrTenantExists
+	}
+	res, err := tx.Exec("INSERT INTO tenants(name, created) VALUES (?,?)", name, created)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return nil, ErrTenantExists
@@ -289,7 +301,20 @@ func (s *Store) CreateTenant(name string) (*Tenant, error) {
 		return nil, err
 	}
 	id, _ := res.LastInsertId()
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
 	return &Tenant{ID: id, Name: name, Created: created}, nil
+}
+
+// tenantNameTaken: tenant names are unique case-insensitively, like user
+// names (the column's own UNIQUE is case-sensitive; changing it would need a
+// table rebuild and could fail on existing data). except = the tenant being
+// renamed.
+func tenantNameTaken(tx *sql.Tx, name string, except int64) (bool, error) {
+	var taken bool
+	err := tx.QueryRow("SELECT COUNT(*) > 0 FROM tenants WHERE name = ? COLLATE NOCASE AND id != ?", name, except).Scan(&taken)
+	return taken, err
 }
 
 func (s *Store) GetTenant(id int64) (*Tenant, error) {
@@ -323,11 +348,23 @@ func (s *Store) RenameTenant(id int64, name string) error {
 	if name == "" {
 		return errors.New("tenant name required")
 	}
-	_, err := s.db.Exec("UPDATE tenants SET name = ? WHERE id = ?", name, id)
-	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if taken, err := tenantNameTaken(tx, name, id); err != nil {
+		return err
+	} else if taken {
 		return ErrTenantExists
 	}
-	return err
+	if _, err := tx.Exec("UPDATE tenants SET name = ? WHERE id = ?", name, id); err != nil {
+		if strings.Contains(err.Error(), "UNIQUE") {
+			return ErrTenantExists
+		}
+		return err
+	}
+	return tx.Commit()
 }
 
 // DeleteTenant removes an empty tenant (memberships cascade). Tenants that
@@ -423,6 +460,69 @@ func (s *Store) SetMember(tenantID, userID int64, role string) error {
 	if _, err := tx.Exec(`INSERT INTO memberships(tenant_id, user_id, role) VALUES (?,?,?)
 	  ON CONFLICT(tenant_id, user_id) DO UPDATE SET role = excluded.role`, tenantID, userID, role); err != nil {
 		return err
+	}
+	return tx.Commit()
+}
+
+// AddMember inserts a new membership and refuses to overwrite one. The target
+// is re-checked inside the transaction: it must still exist and, unless
+// allowSystemAdmin, must not be a system admin (the caller's permission check
+// happened earlier and could be stale).
+func (s *Store) AddMember(tenantID, userID int64, role string, allowSystemAdmin bool) error {
+	if !ValidRole(role) {
+		return ErrBadRole
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var isAdmin bool
+	err = tx.QueryRow("SELECT is_admin FROM users WHERE id = ?", userID).Scan(&isAdmin)
+	if err == sql.ErrNoRows || (err == nil && isAdmin && !allowSystemAdmin) {
+		return ErrNoSuchUser
+	}
+	if err != nil {
+		return err
+	}
+	var exists bool
+	if err := tx.QueryRow("SELECT COUNT(*) > 0 FROM memberships WHERE tenant_id = ? AND user_id = ?",
+		tenantID, userID).Scan(&exists); err != nil {
+		return err
+	}
+	if exists {
+		return ErrMemberExists
+	}
+	if _, err := tx.Exec("INSERT INTO memberships(tenant_id, user_id, role) VALUES (?,?,?)",
+		tenantID, userID, role); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// UpdateMemberRole changes the role of an existing membership only (it never
+// creates one, so a concurrent removal cannot be undone by a late PATCH).
+// Demoting the last tenant admin is refused.
+func (s *Store) UpdateMemberRole(tenantID, userID int64, role string) error {
+	if !ValidRole(role) {
+		return ErrBadRole
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if role != RoleTenantAdmin {
+		if err := guardLastTenantAdmin(tx, tenantID, userID); err != nil {
+			return err
+		}
+	}
+	res, err := tx.Exec("UPDATE memberships SET role = ? WHERE tenant_id = ? AND user_id = ?", role, tenantID, userID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNoSuchMember
 	}
 	return tx.Commit()
 }

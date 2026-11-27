@@ -16,13 +16,18 @@ var (
 
 const maxUserName = 64
 
-// validUserName: non-empty, at most 64 characters, no control characters.
+// validUserName: non-empty, at most 64 characters, no control/format/odd-space
+// characters. Cross-script homoglyphs (Cyrillic "а") are not detected.
 func validUserName(n string) bool {
 	if n == "" || utf8.RuneCountInString(n) > maxUserName {
 		return false
 	}
 	for _, r := range n {
-		if unicode.IsControl(r) {
+		// control and format characters (zero-width, bidi overrides), line/paragraph
+		// separators and non-ASCII spaces make names that look alike or render
+		// misleadingly in member lists and the audit log
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || unicode.Is(unicode.Zl, r) ||
+			unicode.Is(unicode.Zp, r) || (unicode.Is(unicode.Zs, r) && r != ' ') {
 			return false
 		}
 	}
