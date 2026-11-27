@@ -1,7 +1,8 @@
 # User management & tenants — plan
 
-Status: in progress on `feature/user-management`. Phases 1 (schema + store),
-2 (authorization core) and 3 (tenant & user admin API) are done.
+Status: in progress on `feature/user-management`. Phases 1–6 are done (schema + store,
+authorization core, tenant & user admin API, audit tagging, UI, audit viewer);
+phase 7 (recovery CLI + docs) is open.
 
 ## Model
 
@@ -110,11 +111,26 @@ Backfill keeps everyone's access exactly as before:
    | `GET /api/users`, `PATCH/DELETE /api/users/{id}`, `POST /api/users/{id}/reset-password` | system admin |
    | `POST /api/users` | system admin (anything, optional first membership); tenant admin (own tenant only, `tenant_id` required, never a system admin) |
    | `POST /api/me/password` | the user themself |
-4. **Remaining tenant scoping** — the audit log gets `tenant_id`; the firewall endpoints
-   themselves are already scoped (phase 2).
-5. **UI** — tenant switcher, Tenants page (system admin), Users/memberships page,
-   forced password change, viewer-mode hiding of write controls.
-6. **Audit viewer** — `audit.tenant_id` is populated; platform-wide vs tenant-scoped views.
+4. **Remaining tenant scoping** *(done)* — audit rows carry `tenant_id` (`AuditIn`):
+   firewall/file/membership/tenant events belong to a tenant; sign-ins, user and
+   password administration are platform events (`tenant_id` NULL).
+5. **UI** *(done)* — shared `static/common.js` (helpers, top bar, dialogs, password
+   change); the dashboard is role-aware (tenant filter and column when in several
+   tenants, tenant picker in "Add firewall", viewers read-only, editors cannot delete,
+   empty-state notes — a system admin sees why there is no data); new
+   `admin.html`/`admin.js` with Tenants (members dialog with exact-name add, "Add me"
+   break-glass, create user in the tenant), Users (system admin) and Audit log.
+   System-admin rows in a member list are badged and locked for tenant admins. The forced
+   password change is a non-dismissable dialog shown by any page that makes an API call
+   (`password_change_required`); `index.html` redirects to the dashboard for it. Checked
+   end to end in a real browser against the Docker image (system admin, tenant admin,
+   editor in two tenants, viewer, forced change); there is no automated browser test.
+6. **Audit viewer** *(done)* — `GET /api/audit` (`tenant_id`, `user`, `action`, `since`,
+   `before`, `limit`; keyset pagination, newest first). System admins see everything;
+   tenant admins only the tenants they administer, never platform events (404 for tenants
+   they are not in, 403 for lower roles). Visibility is part of the SQL filter
+   (`AuditFilter`). Note: `/api/firewalls/{id}/audit` is the unrelated config-audit
+   findings endpoint.
 7. **CLI + docs** — `fwreview reset-password` / `set-system-admin` for lock-out recovery,
    update `docs/operations.md` and `AGENTS.md`.
 
