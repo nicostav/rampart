@@ -63,6 +63,9 @@ func tempPassword() (string, error) {
 
 func validPassword(pw string) bool { return len(pw) >= minPasswordLen && len(pw) <= maxPasswordLen }
 
+// ValidPassword applies the same length rule to the recovery CLI as the API uses.
+func ValidPassword(pw string) bool { return validPassword(pw) }
+
 // ---- tenants (system admin) ----
 
 type tenantView struct {

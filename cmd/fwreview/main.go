@@ -9,6 +9,7 @@
 //	               [--fail-on critical|high|medium|low|info]
 //	fwreview serve [-addr 127.0.0.1:8000] [-data data/]
 //	fwreview init-admin -name admin   (phase 3)
+//	fwreview list-users | reset-password | set-system-admin   (recovery, see users.go)
 package main
 
 import (
@@ -37,6 +38,12 @@ func main() {
 		code = runServe(os.Args[2:])
 	case "init-admin":
 		code = runInitAdmin(os.Args[2:])
+	case "list-users":
+		code = runListUsers(os.Args[2:])
+	case "reset-password":
+		code = runResetPassword(os.Args[2:])
+	case "set-system-admin":
+		code = runSetSystemAdmin(os.Args[2:])
 	case "version":
 		fmt.Println("fwreview", version)
 	case "healthcheck":
@@ -56,6 +63,9 @@ Usage:
   fwreview audit [flags]   run the YAML-configured config audit over export files
   fwreview serve [flags]   run the HTTP server (phase 3)
   fwreview init-admin      create the first admin user (phase 3)
+  fwreview list-users      list accounts, flags and tenant memberships   [-data DIR]
+  fwreview reset-password  recovery: set a new password (FW_NEW_PASSWORD) [-name NAME -data DIR]
+  fwreview set-system-admin  recovery: grant/revoke the system admin role [-name NAME [-off] -data DIR]
   fwreview version         print the build version
   fwreview healthcheck     probe a running server (exit 0 = healthy; for container healthchecks)
 
