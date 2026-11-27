@@ -165,7 +165,7 @@ main { padding: var(--space-4); padding-bottom: var(--space-6); display: grid; g
 .chip {
   display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-family: var(--font-mono);
   padding: 1px 7px; border-radius: var(--radius-pill); border: var(--border-w) solid var(--border-strong);
-  background: var(--surface-1); color: var(--text); cursor: help; white-space: nowrap;
+  background: var(--surface-1); color: var(--text); white-space: nowrap;
 }
 .chip .t { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: var(--letter-mono); }
 .chip.warn { border-color: var(--error); color: var(--error); }
