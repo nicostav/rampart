@@ -384,10 +384,10 @@ func (s *Store) ListFirewalls() ([]Firewall, error) {
 	return out, rows.Err()
 }
 
-// CountFirewallsByOwner returns how many firewalls the named user owns.
-func (s *Store) CountFirewallsByOwner(owner string) (int, error) {
+// CountFirewallsByTenant returns how many firewalls the tenant holds.
+func (s *Store) CountFirewallsByTenant(tenantID int64) (int, error) {
 	var n int
-	err := s.db.QueryRow("SELECT COUNT(*) FROM firewalls WHERE owner = ?", owner).Scan(&n)
+	err := s.db.QueryRow("SELECT COUNT(*) FROM firewalls WHERE tenant_id = ?", tenantID).Scan(&n)
 	return n, err
 }
 

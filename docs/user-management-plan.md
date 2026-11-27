@@ -1,6 +1,7 @@
 # User management & tenants — plan
 
-Status: in progress on `feature/user-management`. Phase 1 (schema + store) is done.
+Status: in progress on `feature/user-management`. Phases 1 (schema + store) and
+2 (authorization core) are done.
 
 ## Model
 
@@ -62,16 +63,29 @@ Backfill keeps everyone's access exactly as before:
 
 1. **Schema + store** — migration 3, tenants/memberships store API, user state
    columns, disabled login/session handling. *(done)*
-2. **Authorization core** — replace `canAccess` with a `(user, tenant, firewall) → role`
-   resolver; `requireSystemAdmin` / `requireTenantRole` middleware; invariants;
-   role × action × tenant matrix test incl. cross-tenant negatives; system-admin
-   `is_admin` no longer implies firewall access.
+2. **Authorization core** *(done)* — `canAccess` is replaced by `Can(role, Action)` over
+   the caller's role in the firewall's tenant (`authz.go`); `getFW` takes the required
+   action (404 for non-members, 403 for a too-low role); `requireSystemAdmin` guards
+   `POST /api/users`; the firewall list, create and review are membership-scoped;
+   `/api/review` authorizes every id before parsing any; `is_admin` no longer implies
+   firewall access. Firewall creation takes an optional `tenant_id` (implicit when the
+   caller has exactly one eligible tenant) and the quota is now **per tenant**
+   (`maxFirewallsPerTenant`) — both pulled forward from phase 4 because creation cannot
+   work without them. The bootstrap admin (`CreateBootstrapAdmin`) is root + tenant
+   admin of Default so single-user installs work out of the box. Covered by
+   `authz_test.go`: endpoint × caller matrix with cross-tenant negatives (system admin,
+   foreign tenant admin, multi-tenant user), tenant-scoped list, tenant selection on
+   create, disabled sessions.
+   *Not yet (needs the phase 3 routes):* the user-mutation invariants (last system admin,
+   root protection, no self role change) and `requireTenantRole` for tenant routes.
+   *Deliberately deferred:* restricting one review to a single tenant — a user who is a
+   member of several can already read all of them, so mixing leaks nothing; it is a UI
+   concern for phase 5.
 3. **Tenant & user admin API** — tenants CRUD, users (list/create/patch/disable),
    memberships (visible-but-protected system-admin rows), password reset
    (`must_change_password`) and self-service change, session revocation.
-4. **Scope existing endpoints to a tenant** — firewall list/get/files/data/audit/review,
-   firewall creation takes a tenant, per-tenant quota replaces `maxFirewallsPerUser`,
-   `/api/me` returns memberships.
+4. **Remaining tenant scoping** — the audit log gets `tenant_id`; the firewall endpoints
+   themselves are already scoped (phase 2).
 5. **UI** — tenant switcher, Tenants page (system admin), Users/memberships page,
    forced password change, viewer-mode hiding of write controls.
 6. **Audit viewer** — `audit.tenant_id` is populated; platform-wide vs tenant-scoped views.

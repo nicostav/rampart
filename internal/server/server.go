@@ -59,7 +59,7 @@ func (s *Server) Handler() http.Handler {
 
 	authed := http.NewServeMux()
 	authed.HandleFunc("GET /api/me", s.handleMe)
-	authed.HandleFunc("POST /api/users", s.handleCreateUser) // admin only
+	authed.HandleFunc("POST /api/users", s.requireSystemAdmin(s.handleCreateUser))
 	authed.HandleFunc("GET /api/firewalls", s.handleListFirewalls)
 	authed.HandleFunc("POST /api/firewalls", s.handleCreateFirewall)
 	authed.HandleFunc("GET /api/firewalls/{id}", s.handleGetFirewall)
@@ -252,11 +252,6 @@ func (s *Server) requireAuth(next http.Handler) http.Handler {
 func currentUser(r *http.Request) *User {
 	u, _ := r.Context().Value(userCtxKey).(*User)
 	return u
-}
-
-// canAccess: owner or admin.
-func canAccess(u *User, f *Firewall) bool {
-	return u != nil && (u.IsAdmin || f.Owner == u.Name)
 }
 
 func newID() string {

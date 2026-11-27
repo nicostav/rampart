@@ -242,6 +242,37 @@ func migrateTenants(tx *sql.Tx) error {
 	return nil
 }
 
+// CreateBootstrapAdmin creates the first account: system admin and root, and
+// tenant admin of the "Default" tenant (as the migration does for existing
+// admins) so a single-user install can create and review firewalls right away.
+// The Default membership can be dropped later for strict separation.
+func (s *Store) CreateBootstrapAdmin(name, passHash string) (*User, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	created := now()
+	res, err := tx.Exec("INSERT INTO users(name, pass_hash, is_admin, is_root, created) VALUES (?,?,1,1,?)",
+		name, passHash, created)
+	if err != nil {
+		return nil, err
+	}
+	id, _ := res.LastInsertId()
+	var def int64
+	if err := tx.QueryRow("SELECT id FROM tenants WHERE name = 'Default'").Scan(&def); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec("INSERT INTO memberships(tenant_id, user_id, role) VALUES (?,?,?)",
+		def, id, RoleTenantAdmin); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return &User{ID: id, Name: name, PassHash: passHash, IsAdmin: true, IsRoot: true, Created: created}, nil
+}
+
 // ---- tenants ----
 
 func (s *Store) CreateTenant(name string) (*Tenant, error) {

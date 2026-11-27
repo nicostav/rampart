@@ -29,10 +29,10 @@ const maxUploadBytes = 64 << 20 // 64 MB total per request
 // unlimited 64 MB requests). Real exports are a few MB.
 // (vars, not consts, so tests can lower them.)
 var (
-	maxFileBytes        = 32 << 20  // one config file
-	maxFilesPerFirewall = 50        // files kept per firewall
-	maxBytesPerFirewall = 128 << 20 // total bytes kept per firewall
-	maxFirewallsPerUser = 100       // non-admin users
+	maxFileBytes          = 32 << 20  // one config file
+	maxFilesPerFirewall   = 50        // files kept per firewall
+	maxBytesPerFirewall   = 128 << 20 // total bytes kept per firewall
+	maxFirewallsPerTenant = 100       // shared by all members of a tenant
 )
 
 // maxReviewSites bounds one /api/review request (cross-site linking is
@@ -147,18 +147,24 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+// handleMe: "admin" is kept for the existing UI and means system admin, which
+// no longer implies any access to firewall data; "tenants" lists memberships.
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
-	writeJSON(w, http.StatusOK, map[string]any{"name": u.Name, "admin": u.IsAdmin})
-}
-
-// POST /api/users — admin only; creates a user account.
-func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
-	u := currentUser(r)
-	if !u.IsAdmin {
-		writeErr(w, http.StatusForbidden, "admin only")
+	tenants, err := s.Store.TenantsForUser(u.ID)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "db error")
 		return
 	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"name": u.Name, "admin": u.IsAdmin, "system_admin": u.IsAdmin, "tenants": tenants,
+		"must_change_password": u.MustChangePassword,
+	})
+}
+
+// POST /api/users — system admin only (see requireSystemAdmin); creates a user account.
+func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
 	var body struct {
 		Name     string `json:"name"`
 		Password string `json:"password"`
@@ -202,6 +208,9 @@ type firewallJSON struct {
 	Created    string      `json:"created"`
 	Files      []FileEntry `json:"files"`
 	FilesLen   int         `json:"file_count"`
+	TenantID   int64       `json:"tenant_id"`
+	Tenant     string      `json:"tenant"` // tenant name
+	Role       string      `json:"role"`   // caller's role in the tenant
 }
 
 func toFirewallJSON(f *Firewall, files []FileEntry) firewallJSON {
@@ -209,14 +218,35 @@ func toFirewallJSON(f *Firewall, files []FileEntry) firewallJSON {
 		Owner: f.Owner, Created: f.Created, Files: files, FilesLen: len(files)}
 }
 
+// firewallView is toFirewallJSON plus the tenant and the caller's role in it.
+func (s *Server) firewallView(u *User, f *Firewall, files []FileEntry) firewallJSON {
+	j := toFirewallJSON(f, files)
+	j.TenantID = f.TenantID
+	if t, _ := s.Store.GetTenant(f.TenantID); t != nil {
+		j.Tenant = t.Name
+	}
+	j.Role, _ = s.tenantRole(u, f.TenantID)
+	return j
+}
+
+// handleListFirewalls returns the firewalls of every tenant the caller is a
+// member of. System admins get no extra visibility.
 func (s *Server) handleListFirewalls(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	mine, err := s.Store.TenantsForUser(u.ID)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "db error")
+		return
+	}
+	member := map[int64]TenantRole{}
+	for _, t := range mine {
+		member[t.ID] = t
+	}
 	fws, err := s.Store.ListFirewalls()
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "db error")
 		return
 	}
-	// owners see their own firewalls, admins see all
-	u := currentUser(r)
 	allFiles, err := s.Store.ListAllFiles()
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "db error")
@@ -224,19 +254,64 @@ func (s *Server) handleListFirewalls(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []firewallJSON{}
 	for i := range fws {
-		if !canAccess(u, &fws[i]) {
+		t, ok := member[fws[i].TenantID]
+		if !ok {
 			continue
 		}
-		out = append(out, toFirewallJSON(&fws[i], allFiles[fws[i].ID]))
+		j := toFirewallJSON(&fws[i], allFiles[fws[i].ID])
+		j.TenantID, j.Tenant, j.Role = t.ID, t.Name, t.Role
+		out = append(out, j)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"firewalls": out})
+}
+
+// createTenantFor picks the tenant a new firewall goes into. An explicit
+// tenant_id must be one the caller belongs to (404 otherwise: no existence
+// oracle) and allow creation (403). Without it the caller must have exactly one
+// tenant where they may create firewalls. Writes the error response itself.
+func (s *Server) createTenantFor(w http.ResponseWriter, u *User, wanted int64) (TenantRole, bool) {
+	mine, err := s.Store.TenantsForUser(u.ID)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "db error")
+		return TenantRole{}, false
+	}
+	if wanted != 0 {
+		for _, t := range mine {
+			if t.ID != wanted {
+				continue
+			}
+			if !Can(t.Role, ActCreate) {
+				writeErrCode(w, http.StatusForbidden, "forbidden", "insufficient permissions to create firewalls in this tenant")
+				return TenantRole{}, false
+			}
+			return t, true
+		}
+		writeErr(w, http.StatusNotFound, "no such tenant")
+		return TenantRole{}, false
+	}
+	var cands []TenantRole
+	for _, t := range mine {
+		if Can(t.Role, ActCreate) {
+			cands = append(cands, t)
+		}
+	}
+	switch len(cands) {
+	case 0:
+		writeErrCode(w, http.StatusForbidden, "forbidden", "you are not an editor or admin of any tenant")
+	case 1:
+		return cands[0], true
+	default:
+		writeErrCode(w, http.StatusBadRequest, "tenant_required", "tenant_id required: you can create firewalls in several tenants")
+	}
+	return TenantRole{}, false
 }
 
 func (s *Server) handleCreateFirewall(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	var body struct {
-		Name   string `json:"name"`
-		Vendor string `json:"vendor"`
+		Name     string `json:"name"`
+		Vendor   string `json:"vendor"`
+		TenantID int64  `json:"tenant_id"` // optional when the caller has exactly one eligible tenant
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil || strings.TrimSpace(body.Name) == "" {
 		writeErr(w, http.StatusBadRequest, "name required")
@@ -249,13 +324,16 @@ func (s *Server) handleCreateFirewall(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "unknown vendor "+vendor+" (known: "+strings.Join(vendors.Names(), ", ")+")")
 		return
 	}
-	if !u.IsAdmin {
-		if n, err := s.Store.CountFirewallsByOwner(u.Name); err == nil && n >= maxFirewallsPerUser {
-			writeErr(w, http.StatusTooManyRequests, "firewall limit reached (max "+strconv.Itoa(maxFirewallsPerUser)+" per user)")
-			return
-		}
+	tn, ok := s.createTenantFor(w, u, body.TenantID)
+	if !ok {
+		return
 	}
-	fw := Firewall{ID: newID(), Name: strings.TrimSpace(body.Name), Vendor: vendor, Owner: u.Name, Created: now()}
+	if n, err := s.Store.CountFirewallsByTenant(tn.ID); err == nil && n >= maxFirewallsPerTenant {
+		writeErr(w, http.StatusTooManyRequests, "firewall limit reached (max "+strconv.Itoa(maxFirewallsPerTenant)+" per tenant)")
+		return
+	}
+	fw := Firewall{ID: newID(), Name: strings.TrimSpace(body.Name), Vendor: vendor, Owner: u.Name, Created: now(),
+		TenantID: tn.ID, CreatedByID: u.ID}
 	if err := s.Store.CreateFirewall(fw); err != nil {
 		serverErr(w, r, http.StatusInternalServerError, "create_failed", "could not create firewall", err)
 		return
@@ -263,11 +341,13 @@ func (s *Server) handleCreateFirewall(w http.ResponseWriter, r *http.Request) {
 	s.Store.Audit(u.Name, "firewall-create", fw.ID+" "+fw.Name)
 	s.cache.invalidate(fw.ID)
 	files, _ := s.Store.ListFiles(fw.ID)
-	writeJSON(w, http.StatusCreated, toFirewallJSON(&fw, files))
+	writeJSON(w, http.StatusCreated, s.firewallView(u, &fw, files))
 }
 
-// getFW loads and access-checks a firewall by path id.
-func (s *Server) getFW(w http.ResponseWriter, r *http.Request) *Firewall {
+// getFW loads a firewall by path id and checks that the caller's role in its
+// tenant allows act. Non-members (and everyone for tenant-less firewalls) get
+// the same 404 as for a nonexistent id; members with too low a role get 403.
+func (s *Server) getFW(w http.ResponseWriter, r *http.Request, act Action) *Firewall {
 	id := r.PathValue("id")
 	if !fwIDRe.MatchString(id) {
 		writeErr(w, http.StatusNotFound, "no such firewall")
@@ -282,25 +362,34 @@ func (s *Server) getFW(w http.ResponseWriter, r *http.Request) *Firewall {
 		writeErr(w, http.StatusNotFound, "no such firewall")
 		return nil
 	}
-	if !canAccess(currentUser(r), fw) {
+	role, err := s.tenantRole(currentUser(r), fw.TenantID)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "db error")
+		return nil
+	}
+	if role == "" {
 		// 404, not 403: don't reveal that someone else's firewall ID exists
 		writeErr(w, http.StatusNotFound, "no such firewall")
+		return nil
+	}
+	if !Can(role, act) {
+		writeErrCode(w, http.StatusForbidden, "forbidden", "insufficient permissions")
 		return nil
 	}
 	return fw
 }
 
 func (s *Server) handleGetFirewall(w http.ResponseWriter, r *http.Request) {
-	fw := s.getFW(w, r)
+	fw := s.getFW(w, r, ActRead)
 	if fw == nil {
 		return
 	}
 	files, _ := s.Store.ListFiles(fw.ID)
-	writeJSON(w, http.StatusOK, toFirewallJSON(fw, files))
+	writeJSON(w, http.StatusOK, s.firewallView(currentUser(r), fw, files))
 }
 
 func (s *Server) handleUpdateFirewall(w http.ResponseWriter, r *http.Request) {
-	fw := s.getFW(w, r)
+	fw := s.getFW(w, r, ActWrite)
 	if fw == nil {
 		return
 	}
@@ -363,11 +452,11 @@ func (s *Server) handleUpdateFirewall(w http.ResponseWriter, r *http.Request) {
 	s.Store.Audit(currentUser(r).Name, "firewall-update", fw.ID+" active_file="+fw.ActiveFile)
 	s.cache.invalidate(fw.ID)
 	files, _ := s.Store.ListFiles(fw.ID)
-	writeJSON(w, http.StatusOK, toFirewallJSON(fw, files))
+	writeJSON(w, http.StatusOK, s.firewallView(currentUser(r), fw, files))
 }
 
 func (s *Server) handleDeleteFirewall(w http.ResponseWriter, r *http.Request) {
-	fw := s.getFW(w, r)
+	fw := s.getFW(w, r, ActDelete)
 	if fw == nil {
 		return
 	}
@@ -384,7 +473,7 @@ func (s *Server) handleDeleteFirewall(w http.ResponseWriter, r *http.Request) {
 // ---- upload / files ----
 
 func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
-	fw := s.getFW(w, r)
+	fw := s.getFW(w, r, ActWrite)
 	if fw == nil {
 		return
 	}
@@ -577,7 +666,7 @@ func (s *Server) lockFW(id string) func() {
 }
 
 func (s *Server) handleListFiles(w http.ResponseWriter, r *http.Request) {
-	fw := s.getFW(w, r)
+	fw := s.getFW(w, r, ActRead)
 	if fw == nil {
 		return
 	}
@@ -590,7 +679,7 @@ func (s *Server) handleListFiles(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDeleteFile(w http.ResponseWriter, r *http.Request) {
-	fw := s.getFW(w, r)
+	fw := s.getFW(w, r, ActWrite)
 	if fw == nil {
 		return
 	}
@@ -613,7 +702,7 @@ func (s *Server) handleDeleteFile(w http.ResponseWriter, r *http.Request) {
 
 // GET /api/firewalls/{id}/data → the single-firewall data.json payload.
 func (s *Server) handleFirewallData(w http.ResponseWriter, r *http.Request) {
-	fw := s.getFW(w, r)
+	fw := s.getFW(w, r, ActRead)
 	if fw == nil {
 		return
 	}
@@ -628,7 +717,7 @@ func (s *Server) handleFirewallData(w http.ResponseWriter, r *http.Request) {
 // GET /api/firewalls/{id}/audit → the config-audit findings for one firewall,
 // computed from the YAML rule set (hot-reloaded from <dataDir>/rules.yaml).
 func (s *Server) handleFirewallAudit(w http.ResponseWriter, r *http.Request) {
-	fw := s.getFW(w, r)
+	fw := s.getFW(w, r, ActRead)
 	if fw == nil {
 		return
 	}
@@ -680,18 +769,31 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 		}
 		seenIDs[id] = true
 	}
-	seenSite := map[string]bool{}
+	// authorize every id before parsing any: one foreign or missing id fails the
+	// whole request with the same 404, independent of the order of the ids
+	fws := make([]*Firewall, 0, len(body.IDs))
 	for _, id := range body.IDs {
 		fw, err := s.Store.GetFirewall(id)
 		if err != nil {
 			writeErr(w, http.StatusInternalServerError, "db error")
 			return
 		}
-		if fw == nil || !canAccess(u, fw) {
+		role := ""
+		if fw != nil {
+			if role, err = s.tenantRole(u, fw.TenantID); err != nil {
+				writeErr(w, http.StatusInternalServerError, "db error")
+				return
+			}
+		}
+		if fw == nil || !Can(role, ActRead) {
 			// same answer for "missing" and "not yours": no existence oracle
 			writeErr(w, http.StatusNotFound, "no such firewall "+id)
 			return
 		}
+		fws = append(fws, fw)
+	}
+	seenSite := map[string]bool{}
+	for _, fw := range fws {
 		pr := s.cache.parseFirewall(s.Store, fw)
 		if pr.err != nil {
 			writeErr(w, http.StatusUnprocessableEntity, fw.Name+": "+s.publicErr(pr.err))

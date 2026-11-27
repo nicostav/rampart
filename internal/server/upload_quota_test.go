@@ -12,9 +12,11 @@ import (
 // setLimits lowers the storage quotas for one test.
 func setLimits(t *testing.T, file, files, bytes, fws int) {
 	t.Helper()
-	of, ofs, ob, ofw := maxFileBytes, maxFilesPerFirewall, maxBytesPerFirewall, maxFirewallsPerUser
-	maxFileBytes, maxFilesPerFirewall, maxBytesPerFirewall, maxFirewallsPerUser = file, files, bytes, fws
-	t.Cleanup(func() { maxFileBytes, maxFilesPerFirewall, maxBytesPerFirewall, maxFirewallsPerUser = of, ofs, ob, ofw })
+	of, ofs, ob, ofw := maxFileBytes, maxFilesPerFirewall, maxBytesPerFirewall, maxFirewallsPerTenant
+	maxFileBytes, maxFilesPerFirewall, maxBytesPerFirewall, maxFirewallsPerTenant = file, files, bytes, fws
+	t.Cleanup(func() {
+		maxFileBytes, maxFilesPerFirewall, maxBytesPerFirewall, maxFirewallsPerTenant = of, ofs, ob, ofw
+	})
 }
 
 func TestUploadFileSizeLimit(t *testing.T) {
@@ -72,23 +74,36 @@ func TestUploadByteQuota(t *testing.T) {
 	}
 }
 
-func TestFirewallQuotaPerUser(t *testing.T) {
+// The firewall quota is per tenant: shared by its members, independent of other tenants.
+func TestFirewallQuotaPerTenant(t *testing.T) {
 	setLimits(t, 1<<20, 50, 1<<20, 2)
 	_, st, ts := newTestServer(t)
 	hash, _ := HashPassword("bob-password-1")
-	st.CreateUser("bob", hash, false)
-	bob := &client{t: t, base: ts.URL, jar: map[string]string{}}
-	bob.do("POST", "/api/login", map[string]string{"name": "bob", "password": "bob-password-1"}, "")
+	bobU, _ := st.CreateUser("bob", hash, false)
+	carolU, _ := st.CreateUser("carol", hash, false)
+	tn, _ := st.CreateTenant("team")
+	st.SetMember(tn.ID, bobU.ID, RoleTenantAdmin)
+	st.SetMember(tn.ID, carolU.ID, RoleEditor)
+	login := func(name string) *client {
+		c := &client{t: t, base: ts.URL, jar: map[string]string{}}
+		c.do("POST", "/api/login", map[string]string{"name": name, "password": "bob-password-1"}, "")
+		return c
+	}
+	bob, carol := login("bob"), login("carol")
 	for i, want := range []int{http.StatusCreated, http.StatusCreated, http.StatusTooManyRequests} {
 		if code, _, _ := bob.do("POST", "/api/firewalls", map[string]string{"name": "fw"}, ""); code != want {
 			t.Fatalf("bob firewall #%d = %d, want %d", i+1, code, want)
 		}
 	}
+	if code, _, _ := carol.do("POST", "/api/firewalls", map[string]string{"name": "fw"}, ""); code != http.StatusTooManyRequests {
+		t.Fatalf("carol (same tenant) = %d, want 429: the quota is shared", code)
+	}
+	// another tenant has its own budget
 	admin := &client{t: t, base: ts.URL, jar: map[string]string{}}
 	admin.do("POST", "/api/login", map[string]string{"name": "admin", "password": "test-password-123"}, "")
-	for i := 0; i < 3; i++ {
-		if code, _, _ := admin.do("POST", "/api/firewalls", map[string]string{"name": "fw"}, ""); code != http.StatusCreated {
-			t.Fatalf("admin firewall #%d = %d (admins are exempt)", i+1, code)
+	for i, want := range []int{http.StatusCreated, http.StatusCreated, http.StatusTooManyRequests} {
+		if code, _, _ := admin.do("POST", "/api/firewalls", map[string]string{"name": "fw"}, ""); code != want {
+			t.Fatalf("admin firewall #%d = %d, want %d", i+1, code, want)
 		}
 	}
 }

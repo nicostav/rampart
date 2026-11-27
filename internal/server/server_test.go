@@ -25,7 +25,14 @@ func newTestServer(t *testing.T) (*Server, *Store, *httptest.Server) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.CreateUser("admin", hash, true); err != nil {
+	adm, err := st.CreateUser("admin", hash, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// system admins have no implicit access to firewall data: the test admin
+	// is also a tenant admin of the migration's "Default" tenant (the explicit
+	// "break-glass" membership), so tests can create and use firewalls.
+	if err := st.SetMember(tenantByName(t, st, "Default").ID, adm.ID, RoleTenantAdmin); err != nil {
 		t.Fatal(err)
 	}
 	srv := New(st, "../../web")
@@ -416,9 +423,12 @@ func TestOwnership(t *testing.T) {
 	admin.do("POST", "/api/login", map[string]string{"name": "admin", "password": "test-password-123"}, "")
 	// admin creates bob
 	hash, _ := HashPassword("bob-password-1")
-	if _, err := st.CreateUser("bob", hash, false); err != nil {
+	bobU, err := st.CreateUser("bob", hash, false)
+	if err != nil {
 		t.Fatal(err)
 	}
+	bobT, _ := st.CreateTenant("bob-tenant")
+	st.SetMember(bobT.ID, bobU.ID, RoleTenantAdmin)
 	_, raw, _ := admin.do("POST", "/api/firewalls", map[string]string{"name": "HQ"}, "")
 	var fw firewallJSON
 	json.Unmarshal(raw, &fw)
@@ -465,8 +475,13 @@ func TestOwnership(t *testing.T) {
 	if ids := listIDs(bob); len(ids) != 1 || ids[0] != bobFw.ID {
 		t.Fatalf("bob's list = %v, want only %s", ids, bobFw.ID)
 	}
-	if ids := listIDs(admin); len(ids) != 2 {
-		t.Fatalf("admin's list = %v, want both firewalls", ids)
+	// the system admin has no implicit access: only its own tenant's firewall,
+	// and bob's is as invisible (404) to it as admin's is to bob
+	if ids := listIDs(admin); len(ids) != 1 || ids[0] != fw.ID {
+		t.Fatalf("admin's list = %v, want only %s", ids, fw.ID)
+	}
+	if code, _, _ := admin.do("GET", "/api/firewalls/"+bobFw.ID, nil, ""); code != http.StatusNotFound {
+		t.Fatalf("system admin GET of another tenant's firewall = %d, want 404", code)
 	}
 	// non-admin cannot create users
 	code, _, _ = bob.do("POST", "/api/users", map[string]string{"name": "x", "password": "xxxxxxxx"}, "")

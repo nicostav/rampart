@@ -187,6 +187,24 @@ func TestTenantCRUDAndInvariants(t *testing.T) {
 	}
 }
 
+func TestCreateBootstrapAdmin(t *testing.T) {
+	st := openTestStore(t)
+	u, err := st.CreateBootstrapAdmin("root", "h")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := st.UserByName("root")
+	if !got.IsAdmin || !got.IsRoot || got.ID != u.ID {
+		t.Fatalf("bootstrap admin flags wrong: %+v", got)
+	}
+	if r, _ := st.MemberRole(tenantByName(t, st, "Default").ID, u.ID); r != RoleTenantAdmin {
+		t.Fatalf("bootstrap admin role in Default = %q, want tenant_admin", r)
+	}
+	if _, err := st.CreateBootstrapAdmin("root", "h"); err == nil {
+		t.Fatal("duplicate bootstrap admin accepted")
+	}
+}
+
 func TestRoleAtLeast(t *testing.T) {
 	cases := []struct {
 		have, want string

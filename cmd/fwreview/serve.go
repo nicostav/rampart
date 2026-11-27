@@ -54,7 +54,7 @@ func runServe(args []string) int {
 				fmt.Fprintln(os.Stderr, "error:", err)
 				return 1
 			}
-			if _, err := st.CreateUser(name, hash, true); err != nil {
+			if _, err := st.CreateBootstrapAdmin(name, hash); err != nil {
 				fmt.Fprintln(os.Stderr, "error:", err)
 				return 1
 			}
@@ -114,7 +114,7 @@ func runInitAdmin(args []string) int {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 1
 	}
-	u, err := st.CreateUser(strings.TrimSpace(*name), hash, true)
+	u, err := st.CreateBootstrapAdmin(strings.TrimSpace(*name), hash)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 1
