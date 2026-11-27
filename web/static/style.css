@@ -210,6 +210,18 @@ tr.selected-row td { background: var(--brand-subtle); }
 #audit-table .ref-link:hover { text-decoration: underline; }
 #audit-table td:nth-child(3) { min-width: 320px; } /* finding title + detail */
 #audit-table td:nth-child(4) { min-width: 140px; } /* reference */
+/* objects table "used in": rule links read as cell text (same font/size,
+   underline on hover); the expand/collapse toggle is visibly a control */
+button.used-rule {
+  display: block; padding: 0; border: 0; background: transparent; text-align: left;
+  font: inherit; font-size: inherit; color: inherit; line-height: 1.5;
+}
+button.used-rule:hover { background: transparent; text-decoration: underline; color: var(--text-strong); }
+button.used-toggle {
+  display: block; padding: 0; border: 0; background: transparent; margin-top: 2px;
+  font: inherit; font-size: 11px; font-style: italic; color: var(--muted);
+}
+button.used-toggle:hover { background: transparent; text-decoration: underline; }
 .pcomment { color: var(--muted); font-size: 11px; margin-top: 2px; }
 .cell-list { display: flex; flex-wrap: wrap; gap: 3px; }
 .zone-badge { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-family: var(--font-mono); font-size: 12px; }

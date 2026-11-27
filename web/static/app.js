@@ -938,10 +938,51 @@ function renderObjects(filter) {
     const n = el("td"); n.append(el("span", "pname", a.name));
     tr.append(n, el("td", null, a.type || a.kind), el("td", null, (a.values || []).join("; ") || "–"),
                el("td", null, (a.zones || []).join(", ") || "–"),
-               el("td", null, (a.used_in || []).join(", ") || "–"),
+               usedInCell(a.used_in),
                el("td", null, a.comment || ""));
     tb.append(tr);
   }
+}
+
+// "Used in policies" cell: one rule per line, labelled with the rule name
+// (falls back to "<chain> rule" / "(no name)"); the id is in the tooltip.
+// Click jumps to the rule in the policies table.
+// Collapsed lists never exceed 5 lines: up to 5 rules fit as-is, more show
+// the first 4 and the 5th line is the "+N more" toggle.
+const USED_IN_MAX = 5, USED_IN_SHOWN = 4;
+function usedInCell(ids) {
+  const td = el("td");
+  if (!ids || !ids.length) { td.textContent = "–"; return td; }
+  const list = el("div");
+  const toggle = el("button", "used-toggle", "");
+  toggle.type = "button";
+  let open = false;
+  const paint = () => {
+    list.replaceChildren();
+    const long = ids.length > USED_IN_MAX;
+    const shown = long && !open ? ids.slice(0, USED_IN_SHOWN) : ids;
+    for (const id of shown) list.append(usedInLink(id));
+    toggle.textContent = open ? "show fewer" : `+${ids.length - USED_IN_SHOWN} more`;
+    toggle.hidden = !long;
+  };
+  toggle.addEventListener("click", () => { open = !open; paint(); });
+  paint();
+  td.append(list, toggle);
+  return td;
+}
+function usedInLink(id) {
+  const p = DATA.policies.find(p => p.id === id);
+  const label = p ? (p.name || (p.chain ? `${p.chain} rule` : "(no name)")) : `#${id}`;
+  const b = el("button", "used-rule", label);
+  b.type = "button";
+  b.title = `rule #${id}`;
+  b.addEventListener("click", () => {
+    state.search = String(id).toLowerCase();
+    $("#f-search").value = id;
+    goSection("policies");
+    setTimeout(() => renderPolicies(id), 0);
+  });
+  return b;
 }
 
 // ---------- VPN ----------
