@@ -26,17 +26,25 @@ type User struct {
 	ID       int64
 	Name     string
 	PassHash string
-	IsAdmin  bool
-	Created  string
+	// IsAdmin is the platform-level "system admin" flag (column is_admin):
+	// manages tenants and users, but has no implicit access to firewall data.
+	IsAdmin            bool
+	Created            string
+	Disabled           bool   // login and sessions rejected
+	IsRoot             bool   // bootstrap account: only it can modify itself
+	MustChangePassword bool   // forced change on next login
+	LastLogin          string // RFC3339, "" = never
 }
 
 type Firewall struct {
-	ID         string
-	Name       string
-	Vendor     string // "auto" or a forced vendor name
-	ActiveFile string // the one config file used for the review; "" only while no files exist
-	Owner      string
-	Created    string
+	ID          string
+	Name        string
+	Vendor      string // "auto" or a forced vendor name
+	ActiveFile  string // the one config file used for the review; "" only while no files exist
+	Owner       string // legacy creator name; superseded by CreatedByID/TenantID
+	Created     string
+	TenantID    int64 // 0 = not assigned (legacy rows / pre-tenant callers)
+	CreatedByID int64 // 0 = unknown
 }
 
 type FileEntry struct {
@@ -145,6 +153,8 @@ CREATE INDEX IF NOT EXISTS idx_firewalls_owner ON firewalls(owner);
 CREATE INDEX IF NOT EXISTS idx_audit_ts ON audit(ts);`)
 		return err
 	},
+	// 3: tenants, memberships, account state, tenant-scoped firewalls/audit
+	migrateTenants,
 }
 
 func migrate(db *sql.DB) error {
@@ -274,10 +284,22 @@ func (s *Store) UserCount() (int, error) {
 	return n, err
 }
 
+// userCols is the column list scanned by scanUser (prefix is a table alias
+// such as "u." or "").
+func userCols(prefix string) string {
+	p := prefix
+	return p + "id, " + p + "name, " + p + "pass_hash, " + p + "is_admin, " + p + "created, " +
+		p + "disabled, " + p + "is_root, " + p + "must_change_password, " + p + "last_login"
+}
+
+func userDests(u *User) []any {
+	return []any{&u.ID, &u.Name, &u.PassHash, &u.IsAdmin, &u.Created,
+		&u.Disabled, &u.IsRoot, &u.MustChangePassword, &u.LastLogin}
+}
+
 func (s *Store) UserByName(name string) (*User, error) {
 	u := &User{}
-	err := s.db.QueryRow("SELECT id, name, pass_hash, is_admin, created FROM users WHERE name = ?",
-		name).Scan(&u.ID, &u.Name, &u.PassHash, &u.IsAdmin, &u.Created)
+	err := s.db.QueryRow("SELECT "+userCols("")+" FROM users WHERE name = ?", name).Scan(userDests(u)...)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -295,6 +317,13 @@ func (s *Store) CreateUser(name, passHash string, admin bool) (*User, error) {
 	return &User{ID: id, Name: name, PassHash: passHash, IsAdmin: admin, Created: created}, nil
 }
 
+// TouchLogin records a successful login time. Best effort.
+func (s *Store) TouchLogin(userID int64) {
+	if _, err := s.db.Exec("UPDATE users SET last_login = ? WHERE id = ?", now(), userID); err != nil {
+		log.Printf("[!] last_login update failed: %v", err)
+	}
+}
+
 // ---- sessions ----
 
 func (s *Store) CreateSession(tokenHash string, userID int64, expires time.Time) error {
@@ -306,10 +335,11 @@ func (s *Store) CreateSession(tokenHash string, userID int64, expires time.Time)
 func (s *Store) SessionUser(tokenHash string) (*User, error) {
 	u := &User{}
 	var exp string
-	err := s.db.QueryRow(`SELECT u.id, u.name, u.pass_hash, u.is_admin, u.created, s.expires
+	// disabled accounts never resolve to a user, so existing sessions die at once
+	err := s.db.QueryRow(`SELECT `+userCols("u.")+`, s.expires
 	                      FROM sessions s JOIN users u ON u.id = s.user_id
-	                      WHERE s.token_hash = ?`, tokenHash).
-		Scan(&u.ID, &u.Name, &u.PassHash, &u.IsAdmin, &u.Created, &exp)
+	                      WHERE s.token_hash = ? AND u.disabled = 0`, tokenHash).
+		Scan(append(userDests(u), &exp)...)
 	if err == nil {
 		if t, perr := time.Parse(time.RFC3339, exp); perr != nil || time.Now().UTC().After(t) {
 			s.db.Exec("DELETE FROM sessions WHERE token_hash = ?", tokenHash)
@@ -329,8 +359,16 @@ func (s *Store) DeleteSession(tokenHash string) error {
 
 // ---- firewalls ----
 
+// fwCols/fwDests: tenant_id and created_by_id are nullable in SQL (legacy
+// rows), so they are scanned through COALESCE into 0.
+const fwCols = "id, name, vendor, active_file, owner, created, COALESCE(tenant_id,0), COALESCE(created_by_id,0)"
+
+func fwDests(f *Firewall) []any {
+	return []any{&f.ID, &f.Name, &f.Vendor, &f.ActiveFile, &f.Owner, &f.Created, &f.TenantID, &f.CreatedByID}
+}
+
 func (s *Store) ListFirewalls() ([]Firewall, error) {
-	rows, err := s.db.Query("SELECT id, name, vendor, active_file, owner, created FROM firewalls ORDER BY created")
+	rows, err := s.db.Query("SELECT " + fwCols + " FROM firewalls ORDER BY created")
 	if err != nil {
 		return nil, err
 	}
@@ -338,7 +376,7 @@ func (s *Store) ListFirewalls() ([]Firewall, error) {
 	var out []Firewall
 	for rows.Next() {
 		var f Firewall
-		if err := rows.Scan(&f.ID, &f.Name, &f.Vendor, &f.ActiveFile, &f.Owner, &f.Created); err != nil {
+		if err := rows.Scan(fwDests(&f)...); err != nil {
 			return nil, err
 		}
 		out = append(out, f)
@@ -354,8 +392,8 @@ func (s *Store) CountFirewallsByOwner(owner string) (int, error) {
 }
 
 func (s *Store) CreateFirewall(f Firewall) error {
-	_, err := s.db.Exec("INSERT INTO firewalls(id, name, vendor, owner, created) VALUES (?,?,?,?,?)",
-		f.ID, f.Name, f.Vendor, f.Owner, f.Created)
+	_, err := s.db.Exec("INSERT INTO firewalls(id, name, vendor, owner, created, tenant_id, created_by_id) VALUES (?,?,?,?,?,?,?)",
+		f.ID, f.Name, f.Vendor, f.Owner, f.Created, nullID(f.TenantID), nullID(f.CreatedByID))
 	if err != nil {
 		return err
 	}
@@ -368,8 +406,7 @@ func (s *Store) CreateFirewall(f Firewall) error {
 
 func (s *Store) GetFirewall(id string) (*Firewall, error) {
 	f := &Firewall{}
-	err := s.db.QueryRow("SELECT id, name, vendor, active_file, owner, created FROM firewalls WHERE id = ?",
-		id).Scan(&f.ID, &f.Name, &f.Vendor, &f.ActiveFile, &f.Owner, &f.Created)
+	err := s.db.QueryRow("SELECT "+fwCols+" FROM firewalls WHERE id = ?", id).Scan(fwDests(f)...)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}

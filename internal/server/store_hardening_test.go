@@ -86,8 +86,8 @@ INSERT INTO firewalls(id,name,vendor,owner,created) VALUES ('fw1','HQ','mikrotik
 		}
 		var n int
 		st.db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name LIKE 'idx_%'").Scan(&n)
-		if n != 4 {
-			t.Errorf("indexes = %d, want 4", n)
+		if n != 7 { // 4 baseline + memberships(user), firewalls(tenant), audit(tenant)
+			t.Errorf("indexes = %d, want 7", n)
 		}
 		st.Close()
 	}

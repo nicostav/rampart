@@ -110,7 +110,8 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if u != nil {
 		hash = u.PassHash
 	}
-	if ok := verifyPassword(body.Password, hash); u == nil || !ok {
+	// disabled accounts get the same answer as a wrong password
+	if ok := verifyPassword(body.Password, hash); u == nil || !ok || u.Disabled {
 		s.limiter.fail(ipKey)
 		s.userLimiter.fail(userKey)
 		s.Store.Audit(truncate(body.Name, 64), "login-failed", ip)
@@ -131,6 +132,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		Expires:  time.Now().Add(sessionTTL),
 		HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: s.isHTTPS(r),
 	})
+	s.Store.TouchLogin(u.ID)
 	s.Store.Audit(u.Name, "login", ip)
 	writeJSON(w, http.StatusOK, map[string]any{"name": u.Name, "admin": u.IsAdmin})
 }
