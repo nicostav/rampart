@@ -78,8 +78,11 @@ networks:
     ipam:
       config:
         # fixed subnet so the proxy address is known; change both here and in
-        # FW_TRUSTED_PROXIES / ipv4_address if it collides with your networks
+        # FW_TRUSTED_PROXIES / ipv4_address if it collides with your networks.
+        # ip_range keeps automatically assigned addresses (the app container)
+        # away from the proxy's fixed 172.30.88.2.
         - subnet: 172.30.88.0/24
+          ip_range: 172.30.88.128/25
 
 volumes:
   data:
