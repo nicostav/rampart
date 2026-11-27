@@ -267,14 +267,20 @@ function selectView(v) {
   $("#app-body").classList.toggle("no-sidebar", overview);
   if (overview) {
     // keep the top-bar line short enough to never ellipsize; full detail on hover
-    $("#subtitle").textContent = `Sites: ${RAW.sites.map(s => s.id).join(", ")}`;
-    $("#subtitle").title = `generated ${RAW.generated}`;
+    $("#subtitle").textContent = `${RAW.sites.length} sites · ${RAW.links.length} ${RAW.links.length === 1 ? "tunnel" : "tunnels"}`;
+    $("#subtitle").title = `sites: ${RAW.sites.map(s => s.id).join(", ")} · generated ${RAW.generated}`;
     renderOverview();
   } else {
     DATA = SITES[v];
     const m = DATA.meta;
-    $("#subtitle").textContent = `${m.hostname || v} · ${m.vendor || "?"} · ${capList(m.sources, 2)}`;
-    $("#subtitle").title = `sources: ${m.sources.join(", ")} · generated ${m.generated}` +
+    // same shape for every vendor: hostname plus a date. The config's own date
+    // when the file carries one, else the upload date (labelled differently, as
+    // it is not the export date); vendor and sources stay in the tooltip
+    const parts = [m.hostname || v];
+    if (m.config_date) parts.push(`config from ${m.config_date}`);
+    else if (m.uploaded_at) parts.push(`uploaded ${m.uploaded_at}`);
+    $("#subtitle").textContent = parts.join(" · ");
+    $("#subtitle").title = `${m.vendor || "?"} · sources: ${m.sources.join(", ")} · generated ${m.generated}` +
       (m.counters ? " · hit counters attached" : "");
     $("#map-title").textContent = `Network derived from policies (${DATA.zones.length} zones)`;
     selectSection(state.section);
