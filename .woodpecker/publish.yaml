@@ -64,6 +64,8 @@ steps:
 
   push:
     image: *crane
+    # this image has no /bin/sh (Woodpecker's default); its shell is busybox's
+    entrypoint: ["/busybox/sh", "-c"]
     environment:
       REGISTRY_USER:
         from_secret: registry_user
