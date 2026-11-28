@@ -22,11 +22,9 @@ from exported files only.
 
 ## Install
 
-Rampart is one self-contained Docker image; the server runs only in Docker.
-Images for `linux/amd64` and `linux/arm64` (e.g. Raspberry Pi 4/5) are published
-on Docker Hub as `nicostav/rampart`; pin a version tag (`nicostav/rampart:1.2.3`)
-rather than `latest` for anything you depend on. To build from a checkout
-instead: `docker build -t rampart:latest .` and use `rampart:latest` below.
+Rampart is one Docker image (`linux/amd64`, `linux/arm64`); the server runs only
+in Docker. Pin a version instead of `latest` for anything you depend on; see
+[tags and updating](docs/operations.md#image-and-tags).
 
 ```bash
 docker run -d --name rampart --restart unless-stopped \
@@ -55,7 +53,8 @@ Quick local check of the image: `scripts/smoke.sh`.
 
 ### Development
 
-Rebuild from the working tree and run it (host networking, see
+To build the image from a checkout, run `docker build -t rampart:latest .`. To
+rebuild from the working tree and run it (host networking, see
 [`compose.dev.yaml`](compose.dev.yaml)):
 
 ```bash
