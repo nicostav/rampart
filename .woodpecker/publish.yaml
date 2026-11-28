@@ -64,8 +64,10 @@ steps:
 
   push:
     image: *crane
-    # this image has no /bin/sh (Woodpecker's default); its shell is busybox's
-    entrypoint: ["/busybox/sh", "-c"]
+    # this image has no /bin/sh (Woodpecker's default); its shell is busybox's.
+    # Overriding the entrypoint replaces Woodpecker's whole wrapper, so it must
+    # include the part that decodes and runs the generated script ($CI_SCRIPT).
+    entrypoint: ["/busybox/sh", "-c", "echo $CI_SCRIPT | /busybox/base64 -d | /busybox/sh -e"]
     environment:
       REGISTRY_USER:
         from_secret: registry_user
