@@ -5,11 +5,12 @@ name: rampart
 # put your own reverse proxy in front for access from other devices (see
 # docs/operations.md), or use the Caddy example in deploy/caddy/.
 #
-# There is no published image yet: build it once with
+# Use the published image (pin a version, not latest):
+#   RAMPART_IMAGE=nicostav/rampart:1.2.3 docker compose up -d
+# or build it once from this checkout (the default image name below):
 #   docker build -t rampart:latest .
 # or use the dev override, which builds for you:
 #   docker compose -f docker-compose.yml -f compose.dev.yaml up -d --build
-# Point RAMPART_IMAGE at a registry image once one exists.
 services:
   rampart:
     image: ${RAMPART_IMAGE:-rampart:latest}

@@ -23,17 +23,18 @@ from exported files only.
 ## Install
 
 Rampart is one self-contained Docker image; the server runs only in Docker.
-There is no published image yet, so build it once from a checkout:
+Images for `linux/amd64` and `linux/arm64` (e.g. Raspberry Pi 4/5) are published
+on Docker Hub as `nicostav/rampart`; pin a version tag (`nicostav/rampart:1.2.3`)
+rather than `latest` for anything you depend on. To build from a checkout
+instead: `docker build -t rampart:latest .` and use `rampart:latest` below.
 
 ```bash
-docker build -t rampart:latest .
-
 docker run -d --name rampart --restart unless-stopped \
   -p 127.0.0.1:8000:8000 -v rampart_data:/data \
   -e FW_ADMIN_PASSWORD='choose-a-password' \
   --read-only --cap-drop ALL --security-opt no-new-privileges \
   --memory 1g --pids-limit 256 \
-  rampart:latest
+  nicostav/rampart:latest
 ```
 
 Open http://127.0.0.1:8000/ and log in as `admin` (or `FW_ADMIN_NAME`) with that
