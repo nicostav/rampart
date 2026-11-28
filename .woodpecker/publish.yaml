@@ -1,0 +1,87 @@
+# Release pipeline — builds, scans and publishes the image to Docker Hub when a
+# version tag (vX.Y.Z or vX.Y.Z-rc1) is pushed. Nothing is pushed unless the
+# vulnerability scan passes: both architectures are built to tarballs first,
+# scanned, and only then pushed (the exact scanned bytes) and merged into one
+# multi-arch manifest.
+#
+# Tags published for v1.2.3:  1.2.3, 1.2, latest   (plus 1.2.3-amd64/-arm64)
+# Pre-releases (v1.2.3-rc1):  1.2.3-rc1 only
+#
+# Needs the Woodpecker secrets `registry_user` and `registry_token` (Docker Hub
+# user + access token with Read & Write scope), available to the `tag` event.
+# Secrets in `environment:` may need the repo marked "trusted" on some setups.
+#
+# kaniko does not need privileged mode. arm64 is cross-compiled by Go on the
+# amd64 agent (see the Dockerfile) — no QEMU emulation.
+name: publish
+when:
+  - event: tag
+    ref: refs/tags/v*
+
+platform: linux/amd64
+
+variables:
+  - &kaniko gcr.io/kaniko-project/executor:v1.23.2-debug@sha256:c3109d5926a997b100c4343944e06c6b30a6804b2f9abe0994d3de6ef92b028e
+  - &trivy aquasec/trivy:0.58.1@sha256:ab70a02200597efa04748f210f793936eb647cbcdb0ea69cc30b226d6f5a22c7
+  - &crane gcr.io/go-containerregistry/crane:debug@sha256:e78770b31258a3846f878036d9c1f63fbe4c871f9f56990bf77fd95c013e3c1b
+
+steps:
+  build-amd64:
+    image: *kaniko
+    commands:
+      - 'test -f "$CI_WORKSPACE/go.mod" || { echo "no go.mod in CI_WORKSPACE=$CI_WORKSPACE"; exit 1; }'
+      - |
+        /kaniko/executor --dockerfile=Dockerfile --context=dir://"$CI_WORKSPACE" \
+          --custom-platform=linux/amd64 \
+          --build-arg=VERSION="$${CI_COMMIT_TAG#v}" --build-arg=REVISION="$CI_COMMIT_SHA" \
+          --label=org.opencontainers.image.source="$CI_REPO_URL" \
+          --no-push --tar-path="$CI_WORKSPACE/amd64.tar" --destination=rampart:amd64
+
+  # kaniko cannot run a foreign-arch build stage (--custom-platform=linux/arm64
+  # fails with "exec format error": it pulls the arm64 Go image). So the build
+  # stage stays native and TARGETARCH=arm64 makes Go cross-compile; the image
+  # config would still say amd64, which the push step fixes (crane mutate).
+  build-arm64:
+    image: *kaniko
+    commands:
+      - |
+        /kaniko/executor --dockerfile=Dockerfile --context=dir://"$CI_WORKSPACE" \
+          --build-arg=TARGETARCH=arm64 \
+          --build-arg=VERSION="$${CI_COMMIT_TAG#v}" --build-arg=REVISION="$CI_COMMIT_SHA" \
+          --label=org.opencontainers.image.source="$CI_REPO_URL" \
+          --no-push --tar-path="$CI_WORKSPACE/arm64.tar" --destination=rampart:arm64
+
+  scan:
+    image: *trivy
+    commands:
+      # Fails the release on HIGH/CRITICAL findings that have a fix available.
+      # Accepted risks go in .trivyignore, each with a written reason.
+      - |
+        for arch in amd64 arm64; do
+          trivy image --input "$CI_WORKSPACE/$arch.tar" --severity HIGH,CRITICAL \
+            --ignore-unfixed --exit-code 1 --no-progress
+        done
+
+  push:
+    image: *crane
+    environment:
+      REGISTRY_USER:
+        from_secret: registry_user
+      REGISTRY_TOKEN:
+        from_secret: registry_token
+      IMAGE: nicostav/rampart
+    commands:
+      - 'echo "$REGISTRY_TOKEN" | crane auth login index.docker.io -u "$REGISTRY_USER" --password-stdin'
+      - 'V="$${CI_COMMIT_TAG#v}"'
+      - 'crane push "$CI_WORKSPACE/amd64.tar" "$IMAGE:$V-amd64"'
+      - 'crane push "$CI_WORKSPACE/arm64.tar" "$IMAGE:$V-arm64"'
+      # the image was assembled on amd64: stamp the real platform before indexing
+      - 'crane mutate "$IMAGE:$V-arm64" --set-platform linux/arm64 -t "$IMAGE:$V-arm64"'
+      # one multi-arch index per published tag, pointing at the two images above
+      - 'crane index append -t "$IMAGE:$V" -m "$IMAGE:$V-amd64" -m "$IMAGE:$V-arm64"'
+      # stable releases (no "-" suffix) also move the minor and latest tags
+      - |
+        case "$V" in
+          *-*) echo "pre-release: not touching latest / minor tag" ;;
+          *) crane tag "$IMAGE:$V" "$${V%.*}" && crane tag "$IMAGE:$V" latest ;;
+        esac

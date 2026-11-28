@@ -5,12 +5,16 @@
 
 # Base images are pinned by digest (the tag is kept for readability); bump both
 # together, e.g. `docker buildx imagetools inspect golang:1.27-alpine`.
-FROM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
 # VERSION is stamped into the binary (`fwreview version`); RUN_TESTS=1 runs the
 # Go tests inside the build. Tests are off by default so a deploy never depends
 # on test flakiness — CI (.woodpecker/lint.yaml) runs them on every push.
 ARG VERSION=dev
 ARG RUN_TESTS=0
+# Cross-compile natively (no emulation): the final stage is scratch, so the
+# build stage always runs on the build host and only GOOS/GOARCH change.
+ARG TARGETOS
+ARG TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -19,15 +23,17 @@ COPY . .
 # gets no sample data and no samples/ — real configs are uploaded by users
 RUN if [ "$RUN_TESTS" = "1" ]; then go test ./...; fi
 # timetzdata embeds the zone database so TZ works in the scratch image
-RUN CGO_ENABLED=0 go build -trimpath -tags timetzdata \
+RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} go build -trimpath -tags timetzdata \
       -ldflags="-s -w -X main.version=${VERSION}" -o /out/fwreview ./cmd/fwreview \
  && mkdir -p /data && chown 65534:65534 /data
 
 FROM scratch
 ARG VERSION=dev
+ARG REVISION=unknown
 LABEL org.opencontainers.image.title="Rampart" \
       org.opencontainers.image.description="Multi-vendor firewall config review" \
       org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.licenses="MIT"
 COPY --from=build /out/fwreview /fwreview
 COPY --from=build /src/web /app/web

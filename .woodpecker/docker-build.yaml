@@ -7,9 +7,9 @@
 # containers (the dind variant failed with "Insufficient trust level to use
 # privileged mode"). Build-only: --no-push, nothing is published.
 #
-# No image is published yet; users build it from a checkout (see README). To
-# publish images on tags later, add --destination with your registry + registry
-# secrets (requires the repo to be marked trusted).
+# Build-only here (--no-push): PRs and main prove the Dockerfile builds and the
+# image passes the vulnerability scan. Publishing happens in publish.yaml on
+# version tags; see RELEASING.md.
 name: docker-build   # <- this name is what Forgejo shows / requires as a status check
 # once per change: on pull requests, and on pushes to the default branch only
 # (a push to a PR branch would otherwise build the same commit twice)
@@ -28,4 +28,11 @@ steps:
       # an empty context made kaniko fail with "lstat go.mod: no such file".
       # Tests run in lint.yaml, so this build leaves RUN_TESTS at its default (off).
       - 'test -f "$CI_WORKSPACE/go.mod" || { echo "no go.mod in CI_WORKSPACE=$CI_WORKSPACE"; exit 1; }'
-      - '/kaniko/executor --dockerfile=Dockerfile --context=dir://"$CI_WORKSPACE" --build-arg=VERSION=ci-${CI_COMMIT_SHA} --destination=rampart:ci-${CI_COMMIT_SHA} --no-push'
+      - '/kaniko/executor --dockerfile=Dockerfile --context=dir://"$CI_WORKSPACE" --build-arg=VERSION=ci-${CI_COMMIT_SHA} --destination=rampart:ci-${CI_COMMIT_SHA} --no-push --tar-path="$CI_WORKSPACE/image.tar"'
+
+  scan:
+    image: aquasec/trivy:0.58.1@sha256:ab70a02200597efa04748f210f793936eb647cbcdb0ea69cc30b226d6f5a22c7
+    commands:
+      # HIGH/CRITICAL findings with an available fix fail the build; accepted
+      # risks go in .trivyignore with a written reason.
+      - trivy image --input "$CI_WORKSPACE/image.tar" --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress

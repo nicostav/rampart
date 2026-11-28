@@ -1,0 +1,23 @@
+# Scheduled vulnerability scan of the published image. A CVE can appear in a
+# dependency after a release; this tells you without waiting for the next tag.
+#
+# Create the schedule once in the Woodpecker UI: repo -> Settings -> Crons ->
+# add e.g. name "weekly-scan", schedule "0 6 * * 1". Needs `registry_user` and
+# `registry_token` as well (Trivy reads them to pull a private repo).
+name: scan
+when:
+  - event: cron
+    cron: weekly-scan
+
+platform: linux/amd64
+
+steps:
+  trivy:
+    image: aquasec/trivy:0.58.1@sha256:ab70a02200597efa04748f210f793936eb647cbcdb0ea69cc30b226d6f5a22c7
+    environment:
+      TRIVY_USERNAME:
+        from_secret: registry_user
+      TRIVY_PASSWORD:
+        from_secret: registry_token
+    commands:
+      - trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress docker.io/nicostav/rampart:latest
