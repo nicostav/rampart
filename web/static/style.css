@@ -195,7 +195,7 @@ th[data-sort] { cursor: pointer; }
 th[data-sort]::after { content: " ↕"; color: var(--muted); font-weight: 400; }
 th.sorted-asc::after { content: " ↑"; color: var(--brand); }
 th.sorted-desc::after { content: " ↓"; color: var(--brand); }
-td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 tr.implicit td { color: var(--text-light); font-style: italic; }
 tr.selected-row td { background: var(--brand-subtle); }
 .pname { font-weight: 600; }
