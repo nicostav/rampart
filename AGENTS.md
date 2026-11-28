@@ -31,7 +31,7 @@ Layout: `cmd/fwreview` (CLI: `parse`/`audit`/`serve`/`init-admin` + recovery `li
 
 ## Run / verify
 
-**The image is the product** (no registry yet — built from the checkout); compose files are examples.
+**The image is the product** (published to Docker Hub as `nicostav/rampart`, amd64+arm64, by `.woodpecker/publish.yaml` on `v*` tags — see `RELEASING.md`; locally still built from the checkout); compose files are examples.
 The image defaults to `FW_ADDR=0.0.0.0:8000`, has its own `HEALTHCHECK`, and takes `FW_ADMIN_PASSWORD`,
 `FW_ADMIN_NAME`, `FW_TRUSTED_PROXIES`, `FW_ADDR`, `TZ` from the environment. Hardening flags
 (`--read-only --cap-drop ALL …`) are passed by whoever runs it, not baked in.
@@ -58,7 +58,7 @@ go run ./cmd/fwreview parse -s HQ samples/mt_hq.rsc -s BR samples/mt_branch.rsc 
 ```
 
 CI: Woodpecker pipelines in `.woodpecker/` (lint.yaml = gofmt/vet/build/`go test -race`/staticcheck/govulncheck + `node --check`,
-docker-build.yaml = image build via kaniko, no privileged mode needed; the Dockerfile only runs `go test` with `--build-arg RUN_TESTS=1`, and base images are pinned by digest). Enable the repo once in
+docker-build.yaml = image build via kaniko + Trivy scan, no privileged mode needed; publish.yaml = tag-triggered scan-then-push of both archs (kaniko builds, crane pushes/merges; arm64 is cross-compiled via `TARGETARCH`, since kaniko can't run foreign-arch stages; the crane step overrides the entrypoint because that image has no /bin/sh); scan.yaml = weekly cron scan of `latest`; the Dockerfile only runs `go test` with `--build-arg RUN_TESTS=1`, and base images are pinned by digest). Enable the repo once in
 the Woodpecker app on git.disroot.org; in Forgejo protect branches by requiring the status
 checks `lint` and `docker-build`. Keep `gofmt -l .` empty — it is enforced in CI.
 

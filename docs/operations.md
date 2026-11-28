@@ -18,6 +18,24 @@ and what sits in front of it, is up to you.
 | `FW_TRUSTED_PROXIES` | none | comma-separated IPs/CIDRs of reverse proxies whose `X-Forwarded-*` is trusted |
 | `TZ` | `UTC` | time zone for logs and timestamps |
 
+### Image and tags
+
+Images are published on Docker Hub as `nicostav/rampart` for `linux/amd64` and
+`linux/arm64` (Raspberry Pi 4/5 with a 64-bit OS); Docker picks the right one.
+
+| Tag | Meaning |
+|---|---|
+| `1.2.3` | exact release, never changes: **pin this** |
+| `1.2` | newest patch of that minor release |
+| `latest` | newest stable release |
+| `1.2.3-rc1` | pre-release, never becomes `latest` |
+| `1.2.3-amd64`, `1.2.3-arm64` | single-architecture images behind `1.2.3` |
+
+To update: pull the new tag, `docker rm -f rampart`, and run it again with the
+same volume. State is in the volume, so nothing is lost. Releases are described in
+[RELEASING.md](../RELEASING.md). The image can also be built from a checkout
+(`docker build -t rampart:latest .`).
+
 ### docker run
 
 ```bash
@@ -26,7 +44,7 @@ docker run -d --name rampart --restart unless-stopped \
   -e FW_ADMIN_PASSWORD='choose-a-password' \
   --read-only --cap-drop ALL --security-opt no-new-privileges \
   --memory 1g --pids-limit 256 \
-  rampart:latest
+  nicostav/rampart:1.2.3   # a pinned version; or rampart:latest if built locally
 ```
 
 The hardening flags (read-only root, no capabilities, limits) are not part of
@@ -37,7 +55,8 @@ configs) lives in the named volume `rampart_data`.
 
 [`docker-compose.yml`](../docker-compose.yml) is an example of the same thing:
 loopback port, volume, hardening, `.env` for the variables. It uses
-`RAMPART_IMAGE` (default `rampart:latest`), so build or pull the image first.
+`RAMPART_IMAGE` (default `rampart:latest`, i.e. a local build); set it to
+`nicostav/rampart:1.2.3` to run the published image, or build locally first.
 For development, [`compose.dev.yaml`](../compose.dev.yaml) builds from the
 checkout and switches to host networking, which also works in sandboxes without
 Docker bridge networking:
@@ -187,7 +206,8 @@ kept for a year or 100,000 entries, whichever is reached first.
 
 ## CI (Forgejo + Woodpecker)
 
-Pipelines live in `.woodpecker/` and run on every push and pull request; all
+Pipelines live in `.woodpecker/`; `lint` and `docker-build` run on pushes and pull
+requests, `publish` on version tags, `scan` on a schedule. All
 steps execute in containers. Enable the repo once in the Woodpecker app
 (ci.disroot.org); it registers the Forgejo webhook automatically.
 
@@ -196,9 +216,18 @@ steps execute in containers. Enable the repo once in the Woodpecker app
   `node --check` on the vanilla JS in `node:22-alpine`.
 - `docker-build.yaml`: builds the image with kaniko (no privileged
   Docker-in-Docker needed) to prove the Dockerfile, which runs
-  `go test ./...`, still works. It only builds (`--no-push`); no image is
-  published yet. Publishing on tags needs a registry, its secrets and the repo
-  marked trusted in Woodpecker.
+  `go test ./...`, still works. It only builds (`--no-push`) and then scans the
+  image with Trivy: HIGH/CRITICAL findings that have a fix fail the build.
+- `publish.yaml`: on a `v*` tag, builds amd64 and arm64 (Go cross-compiles; no
+  emulation), scans both with Trivy, and only then pushes them to Docker Hub and
+  merges them into one multi-arch tag. Needs the secrets `registry_user` and
+  `registry_token` (access token, Read & Write) for the `tag` event.
+- `scan.yaml`: a weekly Trivy scan of `nicostav/rampart:latest`, run from a
+  Woodpecker cron named `weekly-scan` (created in the repo settings). A failure
+  means a new fixable CVE: bump the base image digests and release again.
+  Accepted findings go in `.trivyignore` with a comment saying why.
+
+See [RELEASING.md](../RELEASING.md) for how to cut a release.
 
 ## Testing the image locally
 

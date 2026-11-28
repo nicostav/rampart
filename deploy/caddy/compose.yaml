@@ -12,14 +12,16 @@ name: rampart-caddy
 # Variables (shell or .env next to this file):
 #   FW_ADMIN_PASSWORD  first-start admin password (min. 8 characters)
 #   FW_ADMIN_NAME      optional, default "admin"
-#   RAMPART_IMAGE      default rampart:latest
+#   RAMPART_IMAGE      default rampart:latest (a local build); for the published
+#                      image use e.g. nicostav/rampart:1.2.3
 #   RAMPART_HOST       name or IP clients use (default localhost)
 #   RAMPART_TLS        internal (Caddy's local CA; clients trust the root once),
 #                      acme (Let's Encrypt; public DNS name + ports 80/443 reachable)
 #                      or file (./certs/fullchain.pem + ./certs/privkey.pem)
 #   RAMPART_HTTP_PORT / RAMPART_HTTPS_PORT   default 80 / 443
 #
-# Requires Docker bridge networking and a rampart image (see ../../docker-compose.yml).
+# Requires Docker bridge networking and a rampart image: pull the published one
+# via RAMPART_IMAGE or build it (see ../../docker-compose.yml).
 services:
   rampart:
     image: ${RAMPART_IMAGE:-rampart:latest}
