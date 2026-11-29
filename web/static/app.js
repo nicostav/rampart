@@ -257,7 +257,11 @@ function goSection(sec) {
 
 function selectView(v) {
   VIEW = v;
-  $$("#view-tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
+  $$("#view-tabs button").forEach(b => {
+    const on = b.dataset.view === v;
+    b.setAttribute("aria-selected", String(on));
+    if (on) b.scrollIntoView({ inline: "nearest", block: "nearest" }); // the strip scrolls when many sites
+  });
   const overview = v === "overview";
   $("#overview").hidden = !overview;
   $$(".site-view").forEach(s => { s.hidden = overview || s.id !== state.section; });

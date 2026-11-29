@@ -60,7 +60,7 @@ a:hover { color: var(--brand-link-hover); }
    The top bar has a fixed height and constant slots (brand / tabs / right side), so switching
    context never moves entries; the sidebar exists only inside a site context and always shows
    the same four section links (only the active state changes). */
-.app-shell { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 100vh; }
+.app-shell { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); min-height: 100vh; }
 .topbar {
   position: sticky; top: 0; z-index: 10; height: 56px;
   display: flex; align-items: stretch; gap: var(--space-4);
@@ -69,14 +69,22 @@ a:hover { color: var(--brand-link-hover); }
 .topbar .brand { display: flex; align-items: center; gap: 10px; }
 .topbar .brand img { height: 26px; width: 26px; display: block; }
 .topbar .brand h1 { font-size: 17px; }
-.topbar .tabs { border-bottom: 0; }
+/* The bar is a fixed 56px, so nothing in it may wrap: labels stay on one line, the tab strip
+   scrolls sideways when many sites do not fit (selectView keeps the active tab in view), and the
+   subtitle is the first thing to give way (flex-shrink 100, ellipsis). */
+.topbar > * { flex: none; }
+.topbar .tabs { border-bottom: 0; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.topbar .tabs::-webkit-scrollbar { display: none; }
+.topbar .tabs button, .topbar .tabs a { white-space: nowrap; flex: none; }
 .topbar .tabs button { height: 100%; }
+.topbar .ghost { white-space: nowrap; }
 /* link inside a tab bar (e.g. the always-first "Firewalls" tab) shares the tab look */
 .tabs a { display: inline-flex; align-items: center; padding: 6px 12px; color: var(--text-light); font-size: 14px; border-bottom: 2px solid transparent; }
 .tabs a:hover { color: var(--text-strong); }
 .topbar .tabs a { height: 100%; }
-.topbar-side { margin-left: auto; display: flex; align-items: center; gap: var(--space-3); }
-.topbar-side .muted { font-size: 12px; max-width: 360px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar-side { margin-left: auto; display: flex; align-items: center; gap: var(--space-3); flex: 0 100 auto; min-width: 90px; /* = Log out button + gap: the subtitle collapses to nothing before anything else gives way */ }
+.topbar-side .muted { font-size: 12px; max-width: 360px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
+.topbar-side > :not(.muted) { white-space: nowrap; flex: none; }
 .topbar-side a { color: var(--text-light); font-size: 14px; padding: 7px 10px; border-radius: var(--radius-sm); text-decoration: none; }
 .topbar-side a:hover { background: var(--surface-2); color: var(--text-strong); }
 .topbar-side .ghost { text-align: left; }
