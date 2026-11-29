@@ -47,7 +47,7 @@ let DATA = null;         // current site
 let VIEW = null;
 let zoneColor = {};
 const state = { search: "", from: "", to: "", flag: "", zoneAny: "", zoneSide: null, sort: "seq", dir: 1, mapRouter: false, mapNoDeny: false, mapView: "sankey", section: "map" };
-const xstate = { search: "", dir: "", any: false, pair: "", mapView: "links" };
+const xstate = { search: "", dir: "", any: false, link: -1 }; // link = index into RAW.links, -1 = all
 const astate = { search: "", sev: "", cat: "" };
 
 // ---------- boot ----------
@@ -173,20 +173,6 @@ function init() {
     }
   });
   new ResizeObserver(() => { if (VIEW !== "overview") renderMap(); }).observe($("#network"));
-  new ResizeObserver(() => { if (VIEW === "overview" && xstate.mapView === "links") drawOverviewEdges(); }).observe($("#xnetwork"));
-  // overview graphic view toggle: links overlay vs zone×zone matrix
-  for (const [id, mode] of [["#xv-links", "links"], ["#xv-matrix", "matrix"]]) {
-    $(id).addEventListener("click", () => {
-      xstate.mapView = mode;
-      $$("#overview .map-toggle button").forEach(b => b.classList.toggle("on", b.id === id));
-      $$("#xnetwork .xlink").forEach(w => { w.hidden = mode !== "links"; });
-      $$("#xnetwork .xmatrix-block").forEach(w => { w.hidden = mode !== "matrix"; });
-      if (mode === "links" && VIEW === "overview") {
-        drawOverviewEdges();
-        requestAnimationFrame(drawOverviewEdges);
-      }
-    });
-  }
 
   // warnings
   const wbox = $("#warnings");
@@ -1190,50 +1176,26 @@ function renderAudit() {
 }
 
 // ---------- overview ----------
-function pairKey(p) { return `${p.from_site}|${p.from_zone}|${p.to_site}|${p.to_zone}`; }
+function sitePair(a, b) { return [a, b].sort().join("|"); }
+
+// paths that run through link l (either direction)
+function linkPaths(l) {
+  const k = sitePair(l.a.site, l.b.site);
+  return RAW.paths.filter(p => sitePair(p.from_site, p.to_site) === k);
+}
+
+function siteFindings(id) {
+  const c = { critical: 0, high: 0, medium: 0, low: 0, info: 0, total: 0 };
+  (AUDITS[id]?.findings || []).forEach(f => { if (f.severity in c) { c[f.severity]++; c.total++; } });
+  return c;
+}
 
 function renderOverview() {
-  const pairs = {};
-  RAW.paths.forEach(p => { (pairs[pairKey(p)] ||= []).push(p); });
-  const pairList = Object.values(pairs);
-  const anyPairs = pairList.filter(ps => ps.some(p => p.any)).length;
-  const unlogged = RAW.paths.filter(p => !p.logged).length;
-  const stats = $("#stats");
-  stats.replaceChildren();
-  const tile = (label, value, sub, alert) => {
-    const t = el("div", "stat" + (alert ? " alert" : ""));
-    t.append(el("div", "label", label), el("div", "value", String(value)), el("div", "sub", sub));
-    stats.append(t);
-  };
-  tile("Sites / tunnels", `${RAW.sites.length} / ${RAW.links.length}`,
-    RAW.links.map(l => `${l.a.tunnel} ⇄ ${l.b.tunnel}`).join(", ") || "no tunnel matched between the sites");
-  tile("Zone pairs reachable across sites", pairList.length, `${RAW.paths.length} policy combinations`);
-  tile("…of which with any service", anyPairs, "both firewalls allow ALL for these zone pairs", anyPairs > 0);
-  tile("Paths not fully logged", unlogged, "log ≠ all on at least one side", unlogged > 0);
-  tile("Tunnel policies without counterpart", RAW.one_sided.length, "allowed on one side only", RAW.one_sided.length > 0);
-  // audit summary across sites (per-site detail: site tab → Audit section)
-  const acounts = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
-  RAW.sites.forEach(s => (AUDITS[s.id]?.findings || []).forEach(f => { if (f.severity in acounts) acounts[f.severity]++; }));
-  const atotal = Object.values(acounts).reduce((a, b) => a + b, 0);
-  const asub = ["critical", "high", "medium", "low", "info"].filter(k => acounts[k]).map(k => `${acounts[k]} ${k}`).join(", ");
-  tile("Audit findings", atotal, asub || "none — see the Audit section per site", acounts.critical > 0);
-
-  const root = $("#xnetwork");
-  root.replaceChildren();
-  if (!RAW.links.length) root.append(el("p", "muted", "No IPsec tunnel between the loaded sites could be matched via the selectors."));
-  RAW.links.forEach((l, i) => {
-    const lb = linkBlock(l, i);
-    lb.hidden = xstate.mapView !== "links";
-    root.append(lb);
-    const mb = overviewMatrix(l, i);
-    mb.hidden = xstate.mapView !== "matrix";
-    root.append(mb);
-  });
-  $$("#overview .map-toggle button").forEach(b => b.classList.toggle("on", b.id === "#xv-" + xstate.mapView));
-  if (xstate.mapView === "links") {
-    drawOverviewEdges();                  // synchronous: rAF is paused in hidden tabs
-    requestAnimationFrame(drawOverviewEdges); // redraw once layout settles
-  }
+  if (xstate.link >= RAW.links.length) xstate.link = -1;
+  if (xstate.link < 0 && RAW.links.length === 1) xstate.link = 0; // nothing to choose between
+  renderTopoSummary();
+  renderTopology();
+  renderLinkDetail();
 
   const dirSel = $("#x-dir");
   dirSel.replaceChildren(new Option("both", ""));
@@ -1243,134 +1205,125 @@ function renderOverview() {
   renderOneSided();
 }
 
-function linkBlock(l, i) {
-  const wrap = el("div", "xlink");
-  wrap.dataset.link = i;
-  const mkCol = (side) => {
-    const col = el("div", "site-col");
-    const head = el("div", "site-head");
-    head.append(el("h3", null, side.site), el("span", "muted", SITES[side.site].meta.vendor));
-    col.append(head);
-    const site = SITES[side.site];
-    const tzone = site.zones.find(z => z.name === side.tunnel);
-    site.zones.forEach(z => {
-      const inactive = tzone && z.name !== tzone.name && z.kind !== "wan";
-      const b = zoneBox(z, { compact: true });
-      if (inactive) b.classList.add("inactive");
-      col.append(b);
-    });
-    return col;
-  };
-  const mid = el("div", "tunnel-box");
-  mid.append(
-    el("div", "t1", `${l.a.tunnel} ⇄ ${l.b.tunnel}`),
-    el("div", "t2", `local ${l.a.local.map(x => x.name).join(", ")} → remote ${l.a.remote.map(x => x.name).join(", ")}`),
-    el("div", l.selectors_match ? "ok" : "bad",
-       l.selectors_match ? "selectors mirror each other" : "selectors differ!"),
-  );
-  // the edge svg must be a direct child of the (position:relative) wrap so
-  // inset:0 spans the whole link block; nested in .tunnel-box it would span
-  // only the middle column and the wrap-relative line coords would overshoot
-  wrap.append(mkCol(l.a), mid, mkCol(l.b), svgEl("svg", { class: "xedges" }));
-  return wrap;
+function selectLink(i) {
+  xstate.link = i;
+  renderTopology();
+  renderLinkDetail();
+  renderPaths();
 }
 
-// overviewMatrix renders one link as a zone×zone matrix (rows = site A zones,
-// cols = site B zones); a cell holds the number of end-to-end paths between the
-// two zones. Clicking a cell filters the paths table to that zone pair.
-function overviewMatrix(l, i) {
-  const wrap = el("div", "xmatrix-block");
-  wrap.dataset.link = i;
-  const a = SITES[l.a.site], b = SITES[l.b.site];
-  const paths = RAW.paths.filter(p => (p.from_site === l.a.site && p.to_site === l.b.site) || (p.from_site === l.b.site && p.to_site === l.a.site));
-  const byCell = {};
-  paths.forEach(p => {
-    const from = p.from_site === l.a.site ? p.from_zone : p.to_zone; // direction A→B
-    const to = p.from_site === l.a.site ? p.to_zone : p.from_zone;
-    const k = `${from}→${to}`;
-    (byCell[k] ||= { n: 0, pair: pairKey(p) });
-    byCell[k].n++;
-  });
-  const anames = a.zones.map(z => z.name), bnames = b.zones.map(z => z.name);
-  const maxV = Math.max(1, ...Object.values(byCell).map(c => c.n));
-  const table = el("table", "matrix");
-  const thead = el("thead"), hr = el("tr");
-  hr.append(el("th", null, `${l.a.site} \\ ${l.b.site}`));
-  bnames.forEach(n => {
-    const th = el("th", "zone-h");
-    const sw = el("span", "mx-swatch"); sw.style.background = zoneColor[n] || "var(--muted)";
-    th.append(sw, document.createTextNode(n));
-    hr.append(th);
-  });
-  thead.append(hr); table.append(thead);
-  const tbody = el("tbody");
-  for (const from of anames) {
-    const tr = el("tr");
-    const rh = el("th", "row-h");
-    const sw = el("span", "mx-swatch"); sw.style.background = zoneColor[from] || "var(--muted)";
-    rh.append(sw, document.createTextNode(from));
-    tr.append(rh);
-    for (const to of bnames) {
-      const td = el("td", "mx");
-      td.dataset.f = from; td.dataset.t = to;
-      const c = byCell[`${from}→${to}`];
-      if (from === to) { td.classList.add("empty"); td.textContent = "–"; }
-      else if (c) {
-        const alpha = 0.10 + 0.55 * (c.n / maxV);
-        td.style.background = `color-mix(in srgb, var(--series-1) ${Math.round(alpha * 100)}%, transparent)`;
-        td.textContent = String(c.n);
-        td.dataset.pair = c.pair;
-        td.tabIndex = 0;
-        td.addEventListener("click", () => { xstate.pair = c.pair; renderPaths(); });
-      } else { td.classList.add("empty"); td.textContent = "·"; }
-      tr.append(td);
+// One line instead of six tiles: counts, and only the ones that need attention are coloured.
+function renderTopoSummary() {
+  const box = $("#topo-summary");
+  box.replaceChildren();
+  const chip = (text, level) => box.append(el("span", "chip" + (level ? " " + level : ""), text));
+  const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+  chip(n(RAW.sites.length, "site", "sites"));
+  chip(n(RAW.links.length, "tunnel", "tunnels"));
+  const bad = RAW.links.filter(l => !l.selectors_match).length;
+  if (bad) chip(n(bad, "tunnel with differing selectors", "tunnels with differing selectors"), "bad");
+  if (RAW.one_sided.length) chip(n(RAW.one_sided.length, "policy allowed on one side only", "policies allowed on one side only"), "warn");
+  const anyN = RAW.paths.filter(p => p.any).length;
+  if (anyN) chip(n(anyN, "path allows any service", "paths allow any service"), "warn");
+}
+
+// Sites are nodes, tunnels are edges. Fixed viewBox (no measuring), so it renders the
+// same in hidden tabs and scales with the card. Nodes sit on an ellipse; one or two
+// sites are placed side by side. Edges are drawn first so the opaque nodes clip them.
+function renderTopology() {
+  const root = $("#topo");
+  root.replaceChildren();
+  const sites = RAW.sites, N = sites.length;
+  const W = 900, NW = 210, NH = 76;
+  const H = N <= 2 ? 190 : 340 + Math.max(0, N - 8) * 30;
+  const pos = {};
+  sites.forEach((s, i) => {
+    if (N === 1) pos[s.id] = { x: W / 2, y: H / 2 };
+    else if (N === 2) pos[s.id] = { x: i ? W - NW / 2 - 20 : NW / 2 + 20, y: H / 2 };
+    else {
+      const a = -Math.PI / 2 + (2 * Math.PI * i) / N;
+      pos[s.id] = { x: W / 2 + ((W - NW) / 2 - 20) * Math.cos(a), y: H / 2 + (H / 2 - NH / 2 - 14) * Math.sin(a) };
     }
-    tbody.append(tr);
-  }
-  table.append(tbody);
-  const tw = el("div", "table-wrap");
-  tw.append(table);
-  wrap.append(tw);
-  return wrap;
+  });
+
+  const svg = svgEl("svg", { class: "topo-svg", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Sites and the tunnels between them" });
+  svg.addEventListener("click", e => { if (e.target === svg && RAW.links.length > 1) selectLink(-1); });
+  const edgeLayer = svgEl("g"), labelLayer = svgEl("g"), nodeLayer = svgEl("g");
+  svg.append(edgeLayer, nodeLayer, labelLayer);
+
+  // several tunnels between the same two sites fan out as curves
+  const groups = {};
+  RAW.links.forEach((l, i) => (groups[sitePair(l.a.site, l.b.site)] ||= []).push(i));
+  const linked = new Set();
+  RAW.links.forEach((l, i) => {
+    linked.add(l.a.site); linked.add(l.b.site);
+    const A = pos[l.a.site], B = pos[l.b.site];
+    if (!A || !B) return;
+    const grp = groups[sitePair(l.a.site, l.b.site)];
+    const off = (grp.indexOf(i) - (grp.length - 1) / 2) * 56;
+    const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy) || 1;
+    const C = { x: (A.x + B.x) / 2 - (dy / len) * off * 2, y: (A.y + B.y) / 2 + (dx / len) * off * 2 };
+    const d = `M${A.x},${A.y} Q${C.x},${C.y} ${B.x},${B.y}`;
+    const mid = { x: A.x / 4 + C.x / 2 + B.x / 4, y: A.y / 4 + C.y / 2 + B.y / 4 };
+    const cls = "topo-edge " + (l.selectors_match ? "ok" : "bad") + (xstate.link === i ? " sel" : "") +
+      (xstate.link >= 0 && xstate.link !== i ? " dim" : "");
+    const paths = linkPaths(l);
+    const tip = `${l.a.site} ${l.a.tunnel} ⇄ ${l.b.site} ${l.b.tunnel}`;
+    const line = svgEl("path", { d, class: cls });
+    const hit = svgEl("path", { d, class: "topo-hit" });
+    const pill = svgEl("g", { class: "topo-pill" + (xstate.link === i ? " sel" : "") });
+    const label = paths.length ? `${paths.length} ${paths.length === 1 ? "path" : "paths"}` : "no paths";
+    pill.append(svgEl("rect", { x: mid.x - 36, y: mid.y - 11, width: 72, height: 22, rx: 11 }),
+      svgEl("text", { x: mid.x, y: mid.y + 4, "text-anchor": "middle" }, label));
+    for (const t of [hit, pill]) {
+      t.append(svgEl("title", {}, tip));
+      t.addEventListener("click", () => selectLink(xstate.link === i && RAW.links.length > 1 ? -1 : i));
+    }
+    edgeLayer.append(line, hit);
+    labelLayer.append(pill);
+  });
+
+  const trunc = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
+  sites.forEach(s => {
+    const p = pos[s.id], f = siteFindings(s.id);
+    const g = svgEl("g", { class: "topo-node" + (linked.has(s.id) ? "" : " alone"), tabindex: 0, role: "link" });
+    g.append(svgEl("title", {}, `Open ${s.id}`),
+      svgEl("rect", { x: p.x - NW / 2, y: p.y - NH / 2, width: NW, height: NH, rx: 10 }),
+      svgEl("text", { x: p.x - NW / 2 + 14, y: p.y - 12, class: "n-name" }, trunc(s.id, 24)),
+      svgEl("text", { x: p.x - NW / 2 + 14, y: p.y + 6, class: "n-meta" },
+        `${s.meta.vendor} · ${s.zones.length} zones${linked.has(s.id) ? "" : " · no tunnel"}`),
+      svgEl("text", { x: p.x - NW / 2 + 14, y: p.y + 24, class: "n-meta" + (f.critical ? " crit" : "") },
+        f.total ? `${f.total} findings${f.critical ? ` · ${f.critical} critical` : ""}` : "no findings"));
+    const open = () => selectView(s.id);
+    g.addEventListener("click", open);
+    g.addEventListener("keydown", e => { if (e.key === "Enter") open(); });
+    nodeLayer.append(g);
+  });
+
+  if (!RAW.links.length) root.append(el("p", "muted", "No IPsec tunnel between the loaded sites could be matched via the selectors."));
+  root.append(svg);
 }
 
-function drawOverviewEdges() {
-  if (xstate.mapView !== "links") return;
-  $$("#xnetwork .xlink").forEach(wrap => {
-    const i = +wrap.dataset.link;
-    const l = RAW.links[i];
-    const svg = wrap.querySelector("svg.xedges");
-    svg.replaceChildren();
-    const wr = wrap.getBoundingClientRect();
-    if (!wr.width && !wr.height) return; // hidden: ResizeObserver redraws on show
-    const boxOf = (site, zone) => {
-      const col = [...wrap.querySelectorAll(".site-col")][site === l.a.site ? 0 : 1];
-      const b = col.querySelector(`.zone[data-zone="${CSS.escape(zone)}"]`);
-      if (!b) return null;
-      const r = b.getBoundingClientRect();
-      return { x: site === l.a.site ? r.right - wr.left : r.left - wr.left, y: r.top - wr.top + r.height / 2 };
-    };
-    RAW.paths.filter(p => (p.from_site === l.a.site && p.to_site === l.b.site) || (p.from_site === l.b.site && p.to_site === l.a.site))
-      .forEach(p => {
-        const a = boxOf(p.from_site, p.from_zone);
-        const b = boxOf(p.to_site, p.to_zone);
-        if (!a || !b) return;
-        const line = svgEl("line", {
-          x1: a.x, y1: a.y, x2: b.x, y2: b.y,
-          class: "edge",
-          "stroke-width": 2,
-        });
-        line.dataset.pair = pairKey(p);
-        line.addEventListener("click", () => { xstate.pair = pairKey(p); renderPaths(); });
-        const hit = svgEl("line", {
-          x1: a.x, y1: a.y, x2: b.x, y2: b.y,
-          class: "edge-hit", "stroke-width": 12,
-        });
-        hit.dataset.pair = pairKey(p);
-        hit.addEventListener("click", () => { xstate.pair = pairKey(p); renderPaths(); });
-        svg.append(line, hit);
-      });
-  });
+// Details of the selected tunnel: which networks each side sends through it.
+function renderLinkDetail() {
+  const box = $("#link-detail");
+  box.replaceChildren();
+  const l = RAW.links[xstate.link];
+  if (!l) {
+    if (RAW.links.length > 1) box.append(el("p", "muted", "Select a tunnel to see its selectors; the paths below are then limited to it."));
+    return;
+  }
+  const head = el("div", "ld-head");
+  head.append(el("h3", null, `${l.a.site} ⇄ ${l.b.site}`),
+    el("span", "chip " + (l.selectors_match ? "ok" : "bad"), l.selectors_match ? "selectors mirror each other" : "selectors differ"),
+    el("span", "muted", `${l.a.tunnel} ⇄ ${l.b.tunnel}`));
+  box.append(head);
+  const rows = el("div", "ld-rows");
+  const sel = side => `${side.local.map(x => x.name).join(", ") || "–"}  →  ${side.remote.map(x => x.name).join(", ") || "–"}`;
+  for (const side of [l.a, l.b]) {
+    rows.append(el("span", "muted", `${side.site} sends`), el("span", "mono", sel(side)));
+  }
+  box.append(rows);
 }
 
 function setupPathFilters() {
@@ -1378,9 +1331,9 @@ function setupPathFilters() {
   $("#x-dir").addEventListener("change", e => { xstate.dir = e.target.value; renderPaths(); });
   $("#x-any").addEventListener("change", e => { xstate.any = e.target.checked; renderPaths(); });
   $("#x-reset").addEventListener("click", () => {
-    Object.assign(xstate, { search: "", dir: "", any: false, pair: "" });
+    Object.assign(xstate, { search: "", dir: "", any: false, link: RAW.links.length === 1 ? 0 : -1 });
     $("#x-search").value = ""; $("#x-dir").value = ""; $("#x-any").checked = false;
-    renderPaths();
+    renderTopology(); renderLinkDetail(); renderPaths();
   });
 }
 
@@ -1406,11 +1359,13 @@ function polRefCell(ref) {
 function renderPaths() {
   const tb = $("#path-table tbody");
   tb.replaceChildren();
+  const sel = RAW.links[xstate.link];
+  const selKey = sel ? sitePair(sel.a.site, sel.b.site) : "";
   const rows = RAW.paths.filter(p => {
     if (xstate.dir && `${p.from_site} → ${p.to_site}` !== xstate.dir) return false;
     if (xstate.any && !p.any) return false;
     if (xstate.search && !pathHay(p).includes(xstate.search)) return false;
-    if (xstate.pair && pairKey(p) !== xstate.pair && `${p.to_site}|${p.to_zone}|${p.from_site}|${p.from_zone}` !== xstate.pair) return false;
+    if (selKey && sitePair(p.from_site, p.to_site) !== selKey) return false;
     return true;
   });
   $("#path-count").textContent = `${rows.length} of ${RAW.paths.length} paths`;
@@ -1604,16 +1559,6 @@ function buildTip(t) {
       if (srcs.length) out.push(el("div", "tt-note", `src: ${capList(srcs.map(addrLabel), 5)}`));
       if (dsts.length) out.push(el("div", "tt-note", `dst: ${capList(dsts.map(addrLabel), 5)}`));
       out.push(el("div", "tt-note", `policy IDs: ${f.policies.join(", ")} · traffic: ${fmtBytes(f.bytes_num)}`));
-      return out;
-    }
-  }
-  if (t.dataset.pair) { // overview: end-to-end path between two sites' zones
-    const ps = RAW.paths.filter(p => pairKey(p) === t.dataset.pair);
-    if (ps.length) {
-      const p = ps[0];
-      out.push(el("div", "tt-title", `${p.from_site} · ${p.from_zone} → ${p.to_site} · ${p.to_zone}`));
-      out.push(el("div", "tt-val", `${ps.length} policy combination(s) · services: ${p.services.join(", ") || "–"} ${p.ports}`));
-      out.push(el("div", "tt-note", `out: #${p.out.id} ${p.out.name} · in: #${p.in.id} ${p.in.name}${p.logged ? "" : " · not fully logged"}`));
       return out;
     }
   }

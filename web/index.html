@@ -46,17 +46,14 @@
       <div id="warnings"></div>
       <main>
         <section id="overview" class="overview-view" hidden>
-          <div id="stats" class="stats"></div>
+          <div id="topo-summary" class="topo-summary"></div>
           <div class="card">
             <div class="section-head">
-              <h2>Sites connected by IPsec – end-to-end paths through both firewalls</h2>
-              <div class="legend" aria-label="Legend">
-                <span><svg width="28" height="10"><line x1="0" y1="5" x2="28" y2="5" class="edge-sample"/></svg> end-to-end path (hover for details · click to filter)</span>
-                <span class="muted">A path exists only if <em>both</em> firewalls allow it and it matches the tunnel selectors · findings are listed in the tables, not in the graphic</span>
-                <span class="map-toggle"><button type="button" id="xv-links">Links</button><button type="button" id="xv-matrix">Zone matrix</button></span>
-              </div>
+              <h2>Sites and tunnels</h2>
+              <span class="muted">Click a tunnel for its details · click a site to open it</span>
             </div>
-            <div id="xnetwork"></div>
+            <div id="topo"></div>
+            <div id="link-detail" class="link-detail"></div>
           </div>
           <div class="card">
             <div class="section-head">
