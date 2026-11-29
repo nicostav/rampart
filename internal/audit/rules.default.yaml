@@ -272,3 +272,43 @@ rules:
     severity: high
     title: "DNS forwarder listening on all/WAN (open resolver)"
     cis: "CIS pfSense/OPNsense — do not expose DNS to WAN"
+
+  # ---- settings: Palo Alto PAN-OS (raw XML export, CIS Palo Alto style) ----
+  - key: panos-mgmt-profile-cleartext
+    check: panos_mgmt_profile_cleartext
+    vendor: panos
+    category: settings
+    severity: high
+    title: "Plaintext management access in an interface management profile"
+    cis: "CIS Palo Alto Firewall — disable HTTP/Telnet in management profiles"
+    params:
+      deny: [http, telnet]
+  - key: panos-mgmt-service-cleartext
+    check: panos_mgmt_service_cleartext
+    vendor: panos
+    category: settings
+    severity: high
+    title: "HTTP/Telnet not disabled on the management interface"
+    cis: "CIS Palo Alto Firewall — disable HTTP and Telnet on the management interface"
+  - key: panos-admin-default
+    check: panos_admin_default
+    vendor: panos
+    category: settings
+    severity: high
+    title: "Default 'admin' account present"
+    cis: "CIS Palo Alto Firewall — rename/remove the default admin account"
+  - key: panos-snmp-public
+    check: panos_snmp_public
+    vendor: panos
+    category: settings
+    severity: medium
+    title: "SNMPv2c with well-known community"
+    params:
+      public_community: public
+  - key: panos-wan-zone-no-protection
+    check: panos_wan_zone_no_protection
+    vendor: panos
+    category: settings
+    severity: medium
+    title: "Internet-facing zone without zone protection profile"
+    cis: "CIS Palo Alto Firewall — apply a zone protection profile to untrusted zones"
