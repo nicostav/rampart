@@ -7,7 +7,7 @@ let SELECTED = new Set();
 let UPLOAD_FW = null;  // firewall currently shown in the upload card
 let TENANT_FILTER = localStorage.getItem("rampart.tenant") || ""; // "" = all tenants
 
-const VENDOR_TYPES = ["fortigate", "mikrotik", "opnsense", "pfsense"]; // no "auto": the type is always fixed
+const VENDOR_TYPES = ["fortigate", "mikrotik", "opnsense", "panos", "pfsense"]; // no "auto": the type is always fixed
 
 
 async function refresh() {
