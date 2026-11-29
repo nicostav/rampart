@@ -118,6 +118,13 @@ func BsLookup(raw any, path ...string) BsEntry {
 	return BsEntry{t.at(path...)}
 }
 
+// PanLookup returns the element at path within a PAN-OS raw tree (Ctx.Raw).
+// PAN-OS reuses the XML tree of pfSense/OPNsense, so the result is a BsEntry:
+// list items are <entry name="…"> children (Kids("entry") + Attr("name")) and
+// lists of values are <member> children (Kids("member") + Text()). A nil or
+// foreign raw tree yields an empty entry — checks simply find nothing.
+func PanLookup(raw any, path ...string) BsEntry { return BsLookup(raw, path...) }
+
 // ParseBsXML parses a pfSense/OPNsense config.xml document into a raw tree
 // (for tests and for Ctx.Raw).
 func ParseBsXML(text string) (any, error) {
