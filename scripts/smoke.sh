@@ -100,6 +100,22 @@ if [ -n "$FW_ID" ]; then
   [ "$(code -b "$JAR" "$BASE/api/firewalls/$FW_ID/audit")" = 200 ] && ok "audit findings" || fail "audit findings"
 fi
 
+echo "== palo alto (panos) upload"
+PA_JSON="$(curl -s -b "$JAR" -H 'Content-Type: application/json' \
+  -d '{"name":"smoke-panos","vendor":"panos"}' "$BASE/api/firewalls" || true)"
+PA_ID="$(printf '%s' "$PA_JSON" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')"
+[ -n "$PA_ID" ] && ok "create panos firewall ($PA_ID)" || fail "create panos firewall: $PA_JSON"
+if [ -n "$PA_ID" ]; then
+  [ "$(code -b "$JAR" -F "file=@samples/panos_hq.xml" "$BASE/api/firewalls/$PA_ID/upload")" = 200 ] \
+    && ok "upload samples/panos_hq.xml" || fail "upload samples/panos_hq.xml"
+  curl -s -b "$JAR" "$BASE/api/firewalls/$PA_ID/data" | grep -q '"vendor":"panos"' \
+    && ok "parsed as panos" || fail "parsed as panos"
+  curl -s -b "$JAR" "$BASE/api/firewalls/$PA_ID/audit" | grep -q 'panos-admin-default' \
+    && ok "panos audit rules ran" || fail "panos audit rules ran"
+  curl -s -b "$JAR" "$BASE/api/firewalls/$PA_ID/data" | grep -q 'SYNTHETIC0PSK' \
+    && fail "panos secrets leaked into the data" || ok "panos secrets redacted"
+fi
+
 echo "== restart keeps data, ignores FW_ADMIN_PASSWORD"
 docker restart "$NAME" >/dev/null
 check "healthy again after restart" wait_healthy

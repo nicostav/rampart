@@ -19,6 +19,7 @@ from exported files only.
 | `mikrotik` | RouterOS `/export` text (`.rsc`) + optional counters JSON |
 | `pfsense` | pfSense `config.xml` backup + optional counters JSON |
 | `opnsense` | OPNsense `config.xml` backup + optional counters JSON |
+| `panos` | Palo Alto PAN-OS XML export of one firewall (Device → Setup → Operations → *Export named configuration snapshot*); no counters yet |
 
 ## Install
 

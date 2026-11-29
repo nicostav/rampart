@@ -13,10 +13,34 @@ render under the SSL-VPN card, OPNsense WireGuard under WireGuard.
 synthesized from `protocol`/`dst-port`. An optional counters JSON (list of
 `{"comment"|"action", "bytes"}` rows) is matched by comment, else by rule order.
 
+**PAN-OS** (`panos`): parse the XML configuration export of a single firewall
+(web UI *Export named configuration snapshot*, or
+`/api/?type=export&category=configuration`). One virtual system is shown
+(`vsys1`, else the first; the others are listed in a warning). Panorama exports
+(device groups/templates) are rejected: export the device configuration instead.
+Zones are the exported security zones. Zones made only of IPsec tunnel interfaces
+are replaced by one `ipsec:<tunnel>` zone per tunnel, and rules naming such a
+zone reference only the tunnels whose remote selectors cover the rule's
+addresses. Tunnel selectors are the proxy-IDs; route-based tunnels without
+proxy-IDs use the static routes via the tunnel interface as remote selector.
+Zone `kind` is `wan` for zones holding an interface with a default route or a
+DHCP/PPPoE client (else by name: untrust/wan/outside/…) and `sslvpn` for
+GlobalProtect tunnel interfaces (pool as zone subnet). Rules match applications,
+not ports: `application-default` and `any` service with named applications become
+synthesized `app-default:…` / `app:…` services with unknown ports (shown as
+"unknown" in cross-site paths); only service `any` + application `any` counts as
+ALL services. Security profiles / groups feed the "no security profiles" check.
+Destination-NAT rules appear as `nat:<rule>` objects; the rule's pre-NAT
+destination is not flagged as a zone mismatch. `intrazone-default` /
+`interzone-default` are listed as implicit rules.
+
 **FortiGate**: additional sections such as `firewall vip`, `firewall ippool`,
 `firewall service group` or `firewall address6` are used when present.
 
-Synthetic example exports are in `samples/` (repo only, not in the image).
+Synthetic example exports are in `samples/` (repo only, not in the image). The
+PAN-OS pair (`panos_hq.xml` ↔ `panos_branch.xml`) was written by hand from the
+documented schema, not exported from a real device: check new field layouts
+against a real export before relying on them.
 
 ## How the network is derived
 

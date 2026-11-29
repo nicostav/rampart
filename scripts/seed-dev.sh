@@ -70,6 +70,7 @@ FIREWALLS=(
   "Globex|globex-admin|globex-hq|pfsense|samples/pf_hq.xml"
   "Globex|globex-editor|globex-branch|opnsense|samples/opnsense_branch.xml"
   "Globex|globex-admin|globex-forti|fortigate|samples/fgt_hq.txt"
+  "Globex|globex-admin|globex-panos|panos|samples/panos_hq.xml"
 )
 
 echo "== waiting for $BASE"
