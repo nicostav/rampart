@@ -1390,9 +1390,9 @@ function buildFlows(paths) {
 }
 
 function polLink(ref) {
-  const a = el("a", "polref", `#${ref.id} ${ref.name}`);
+  const a = el("a", "polref", ref.name || `#${ref.id}`);
   a.href = "#";
-  a.title = `services: ${ref.services.join(", ")} · log: ${ref.log}`;
+  a.title = `#${ref.id} · services: ${ref.services.join(", ")} · log: ${ref.log}`;
   a.addEventListener("click", e => {
     e.preventDefault();
     selectView(ref.site);
@@ -1436,17 +1436,20 @@ function flowEnd(site, zones, nets) {
   return d;
 }
 
-// the policies behind one direction: the sending firewall's outbound policies, the receiving firewall's inbound ones
-function policyLines(r) {
-  const box = el("div", "pol-dir");
-  box.append(el("div", "muted", `${r.from_site} → ${r.to_site}`));
-  for (const [site, label, refs] of [[r.from_site, "sent by", r.outs], [r.to_site, "received by", r.ins]]) {
-    const line = el("div", "allowed");
-    line.append(el("span", "muted", `${label} ${site}: `));
-    [...refs.values()].forEach((ref, i) => { if (i) line.append(document.createTextNode(", ")); line.append(polLink(ref)); });
-    box.append(line);
-  }
-  return box;
+// The rules behind a connection are laid out like the connection itself: the left firewall's rules under
+// the left box, the right firewall's rules under the right box, and the arrow between them gives the
+// direction. Position says which firewall a rule belongs to, so no labels are needed.
+function polCell(refs) {
+  const c = el("div", "pol-cell");
+  [...refs.values()].forEach(ref => c.append(polLink(ref)));
+  return c;
+}
+
+function polRow(left, right, back) {
+  const row = el("div", "pol-row"), mid = el("div", "pol-mid" + (back ? " back" : ""));
+  mid.append(el("div", "arrow" + (back ? " back" : "")));
+  row.append(polCell(left), mid, polCell(right));
+  return row;
 }
 
 function flowRow(f) {
@@ -1461,11 +1464,13 @@ function flowRow(f) {
   if (!fwd.logged || (rev && !rev.logged)) mid.append(el("div", "muted", "not fully logged"));
   if (fwd.unknown || (rev && rev.unknown)) mid.append(el("div", "muted", "service unknown"));
   row.append(flowEnd(fwd.from_site, fwd.fromZones, fwd.src), mid, flowEnd(fwd.to_site, fwd.toZones, fwd.dst));
+  // left firewall = fwd.from_site: its outbound rules send, its inbound rules receive the reverse direction
+  const det = el("details", "flow-pol"), rows = el("div", "pol-rows");
+  rows.append(polRow(fwd.outs, fwd.ins, false));
+  if (rev) rows.append(polRow(rev.ins, rev.outs, true));
+  det.append(el("summary", null, "Allowed by"), rows);
+  row.append(det);
   item.append(row);
-  const det = el("details", "flow-pol");
-  det.append(el("summary", null, "Allowed by"), policyLines(fwd));
-  if (rev) det.append(policyLines(rev));
-  item.append(det);
   return item;
 }
 

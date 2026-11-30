@@ -339,12 +339,21 @@ button.used-toggle:hover { background: transparent; text-decoration: underline; 
 .arrow { position: relative; height: 2px; margin: 10px 6px; background: var(--ac); }
 .arrow::after { content: ""; position: absolute; right: -1px; top: -4px; border-left: 8px solid var(--ac); border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
 .arrow.both::before { content: ""; position: absolute; left: -1px; top: -4px; border-right: 8px solid var(--ac); border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
-.flow-pol { margin: 4px 0 0 var(--space-3); font-size: 13px; }
-.flow-pol summary { cursor: pointer; color: var(--text-light); }
-.pol-dir { margin-top: var(--space-2); }
-.allowed + .allowed { margin-top: 2px; }
-.allowed a.polref { white-space: normal; font-family: inherit; font-weight: 400; font-size: inherit; }
-@media (max-width: 720px) { .flow { grid-template-columns: minmax(0, 1fr); } .arrow { display: none; } }
+/* rules behind a connection: same three columns as the connection, so they sit under their firewall */
+.flow-pol { grid-column: 1 / -1; padding-top: var(--space-2); border-top: var(--border-w) solid var(--grid); }
+.flow-pol summary { cursor: pointer; font-size: 13px; }
+.pol-rows { display: grid; row-gap: var(--space-2); margin-top: var(--space-2); }
+.pol-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, 220px) minmax(0, 1fr); gap: var(--space-3); align-items: center; }
+.pol-mid .arrow { --ac: var(--text-muted); }
+.pol-cell a.polref { display: block; padding: 2px 0; font-family: inherit; font-size: 14px; font-weight: 400; white-space: normal; }
+.arrow.back::before { content: ""; position: absolute; left: -1px; top: -4px; border-right: 8px solid var(--ac); border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+.arrow.back::after { display: none; }
+@media (max-width: 720px) {
+  .flow, .pol-row { grid-template-columns: minmax(0, 1fr); }
+  .arrow { display: none; }
+  .pol-mid::after { content: "↓"; color: var(--text-muted); }
+  .pol-mid.back::after { content: "↑"; }
+}
 .polref { white-space: nowrap; }
 a.polref { font-weight: 600; font-family: var(--font-mono); font-size: 12px; }
 td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
