@@ -288,13 +288,8 @@ button.used-toggle:hover { background: transparent; text-decoration: underline; 
 /* ---------- overview ---------- */
 .overview-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-content: start; }
 
-/* ---------- overview: summary chips ---------- */
-.topo-summary { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.chip { display: inline-block; padding: 4px 12px; border-radius: var(--radius-pill); border: var(--border-w) solid var(--border);
-  background: var(--surface-2); font-size: 13px; color: var(--text-secondary); }
-.chip.ok { color: var(--success); border-color: var(--success); }
-.chip.warn { color: var(--warning); border-color: var(--warning); }
-.chip.bad { color: var(--error); border-color: var(--error); }
+/* "any service" is the one thing worth colouring; plain text, no pill */
+.warn-text { color: var(--warning); }
 
 /* ---------- overview: site / tunnel topology ---------- */
 #topo { overflow-x: auto; }
@@ -318,24 +313,43 @@ button.used-toggle:hover { background: transparent; text-decoration: underline; 
 .topo-node .n-meta { fill: var(--text-light); font-size: 12px; }
 .topo-node .n-meta.crit { fill: var(--error); }
 
+/* selected tunnel: both firewalls' view of each network, side by side */
 .link-detail:not(:empty) { margin-top: var(--space-3); padding-top: var(--space-3); border-top: var(--border-w) solid var(--grid); }
-/* reachability rules table */
-#path-table tr.group-head td { background: var(--surface-3); padding-top: 10px; padding-bottom: 10px; }
-#path-table td { vertical-align: top; }
+.ld-title { margin: 0 0 var(--space-2); font-size: 15px; }
+.sel-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sel-table th, .sel-table td { text-align: left; padding: 10px 16px 10px 0; border-top: var(--border-w) solid var(--grid); vertical-align: top; }
+.sel-table thead th { border-top: 0; color: var(--text-light); font-weight: 400; }
+.sel-table tbody th { font-weight: 400; }
+.sel-fw { font-weight: 600; }
+.sel-arrow { color: var(--text-muted); width: 1%; padding-right: 16px; }
+.ld-note { margin: var(--space-2) 0 0; font-size: 13px; color: var(--text); }
+
+/* reachability: one left-to-right row per connection */
 .overview-view .card > p.note { margin: 0 0 var(--space-3); }
-.zchips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
-.zchip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border: var(--border-w) solid var(--border); border-radius: var(--radius-pill); font-size: 12px; }
-.zchip .mx-swatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
+.flow-group { margin: var(--space-4) 0 var(--space-2); font-size: 14px; }
+.flow-group:first-child { margin-top: 0; }
+.flow-item { margin-bottom: var(--space-2); }
+.flow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, 220px) minmax(0, 1fr); gap: var(--space-3); align-items: center;
+  padding: var(--space-3); background: var(--surface-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-md); }
+.flow-end .fe-site { font-size: 12px; color: var(--text-light); }
+.zline { font-weight: 600; margin: 2px 0 4px; }
+.zl { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; }
+.zl .mx-swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
 .nets { font-size: 13px; }
-.allowed { font-size: 13px; }
-.allowed + .allowed { margin-top: 4px; }
-.allowed a.polref { white-space: normal; }
-.ld-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-.ld-head h3 { margin: 0; font-size: 15px; }
-.ld-rows { display: grid; grid-template-columns: max-content 1fr; gap: 4px var(--space-3); margin-top: var(--space-2); font-size: 13px; }
+.flow-mid { --ac: var(--text-muted); text-align: center; font-size: 13px; }
+.flow-mid.any { --ac: var(--warning); }
+.fm-svc { font-weight: 600; }
+.arrow { position: relative; height: 2px; margin: 10px 6px; background: var(--ac); }
+.arrow::after { content: ""; position: absolute; right: -1px; top: -4px; border-left: 8px solid var(--ac); border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+.arrow.both::before { content: ""; position: absolute; left: -1px; top: -4px; border-right: 8px solid var(--ac); border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+.flow-pol { margin: 4px 0 0 var(--space-3); font-size: 13px; }
+.flow-pol summary { cursor: pointer; color: var(--text-light); }
+.pol-dir { margin-top: var(--space-2); }
+.allowed + .allowed { margin-top: 2px; }
+.allowed a.polref { white-space: normal; font-family: inherit; font-weight: 400; font-size: inherit; }
+@media (max-width: 720px) { .flow { grid-template-columns: minmax(0, 1fr); } .arrow { display: none; } }
 .polref { white-space: nowrap; }
-.polref a { font-weight: 600; font-family: var(--font-mono); font-size: 12px; }
-.polref .muted { display: block; white-space: normal; font-size: 12px; }
+a.polref { font-weight: 600; font-family: var(--font-mono); font-size: 12px; }
 td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 
 /* ---------- sankey ---------- */

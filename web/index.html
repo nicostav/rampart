@@ -46,7 +46,6 @@
       <div id="warnings"></div>
       <main>
         <section id="overview" class="overview-view" hidden>
-          <div id="topo-summary" class="topo-summary"></div>
           <div class="card">
             <div class="section-head">
               <h2>Sites and tunnels</h2>
@@ -61,24 +60,18 @@
               <span id="path-count" class="muted"></span>
             </div>
             <p class="muted note">Traffic crosses a tunnel only when the sending firewall allows it out, the receiving firewall allows it in,
-            and it fits the tunnel's selectors. Each rule below is such a combination, merged where several policies cover the same networks.</p>
+            and it fits the tunnel's selectors. An arrow points the way the traffic flows; two arrowheads mean the same is allowed both ways.</p>
             <div class="filters">
               <input id="x-search" type="search" placeholder="Search zone, IP, object, service, policy…" aria-label="Search paths">
               <label>Direction <select id="x-dir"><option value="">both</option></select></label>
               <label><input id="x-any" type="checkbox"> only “any service”</label>
               <button id="x-reset" type="button">Reset</button>
             </div>
-            <div class="table-wrap">
-              <table id="path-table">
-                <thead><tr>
-                  <th>From</th><th>To</th><th>Services</th><th>Allowed by</th>
-                </tr></thead>
-                <tbody></tbody>
-              </table>
-            </div>
+            <div id="flow-list"></div>
           </div>
-          <div class="card">
-            <div class="section-head"><h2>Tunnel policies without counterpart on the other firewall</h2></div>
+          <div class="card" id="one-sided-card" hidden>
+            <div class="section-head"><h2>Policies without a counterpart</h2><span id="one-sided-count" class="muted"></span></div>
+            <p class="muted note">These tunnel policies are allowed on one firewall only, so they do not result in working traffic.</p>
             <div id="one-sided"></div>
           </div>
         </section>

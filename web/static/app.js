@@ -1205,7 +1205,6 @@ function siteFindings(id) {
 function renderOverview() {
   if (xstate.link >= RAW.links.length) xstate.link = -1;
   if (xstate.link < 0 && RAW.links.length === 1) xstate.link = 0; // nothing to choose between
-  renderTopoSummary();
   renderTopology();
   renderLinkDetail();
 
@@ -1221,22 +1220,7 @@ function selectLink(i) {
   xstate.link = i;
   renderTopology();
   renderLinkDetail();
-  renderPaths();
-}
-
-// One line instead of six tiles: counts, and only the ones that need attention are coloured.
-function renderTopoSummary() {
-  const box = $("#topo-summary");
-  box.replaceChildren();
-  const chip = (text, level) => box.append(el("span", "chip" + (level ? " " + level : ""), text));
-  const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
-  chip(n(RAW.sites.length, "site", "sites"));
-  chip(n(RAW.links.length, "tunnel", "tunnels"));
-  const bad = RAW.links.filter(l => !l.selectors_match).length;
-  if (bad) chip(n(bad, "tunnel with differing selectors", "tunnels with differing selectors"), "bad");
-  if (RAW.one_sided.length) chip(n(RAW.one_sided.length, "policy allowed on one side only", "policies allowed on one side only"), "warn");
-  const anyN = RAW.paths.filter(p => p.any).length;
-  if (anyN) chip(n(anyN, "path allows any service", "paths allow any service"), "warn");
+  renderPaths(); renderOneSided();
 }
 
 // Sites are nodes, tunnels are edges. Fixed viewBox (no measuring), so it renders the
@@ -1279,13 +1263,14 @@ function renderTopology() {
     const mid = { x: A.x / 4 + C.x / 2 + B.x / 4, y: A.y / 4 + C.y / 2 + B.y / 4 };
     const cls = "topo-edge " + (l.selectors_match ? "ok" : "bad") + (xstate.link === i ? " sel" : "") +
       (xstate.link >= 0 && xstate.link !== i ? " dim" : "");
-    const paths = linkPaths(l);
+    const nConn = buildFlows(linkPaths(l)).length;
     const tip = `${l.a.site} ${l.a.tunnel} ⇄ ${l.b.site} ${l.b.tunnel}`;
     const line = svgEl("path", { d, class: cls });
     const hit = svgEl("path", { d, class: "topo-hit" });
     const pill = svgEl("g", { class: "topo-pill" + (xstate.link === i ? " sel" : "") });
-    const label = paths.length ? `${paths.length} ${paths.length === 1 ? "path" : "paths"}` : "no paths";
-    pill.append(svgEl("rect", { x: mid.x - 36, y: mid.y - 11, width: 72, height: 22, rx: 11 }),
+    const label = nConn ? `${nConn} ${nConn === 1 ? "connection" : "connections"}` : "no connections";
+    const pw = Math.round(label.length * 7.4 + 22); // 12px monospace is ~7.2 units per character
+    pill.append(svgEl("rect", { x: mid.x - pw / 2, y: mid.y - 11, width: pw, height: 22, rx: 11 }),
       svgEl("text", { x: mid.x, y: mid.y + 4, "text-anchor": "middle" }, label));
     for (const t of [hit, pill]) {
       t.append(svgEl("title", {}, tip));
@@ -1316,26 +1301,62 @@ function renderTopology() {
   root.append(svg);
 }
 
-// Details of the selected tunnel: which networks each side sends through it.
+// ---- selected tunnel: what each firewall has configured for it ----
+// One row per firewall, always in the same orientation: the network behind site A on the left, the
+// network behind site B on the right. A firewall calls these "local" and "remote" depending on which
+// side it is, so the words are avoided; reading down a column shows whether the firewalls agree.
+const selValues = list => list.flatMap(s => (s.values.length ? s.values : [s.name]));
+const sameSel = (x, y) => selValues(x).slice().sort().join(",") === selValues(y).slice().sort().join(",");
+const selText = list => selValues(list).join(", ") || "nothing";
+
+function selNets(list) {
+  const td = el("td", "sel-net");
+  if (!list.length) td.append(el("span", "muted", "none"));
+  list.forEach(s => {
+    const vals = s.values.length ? s.values : [s.name];
+    const d = el("div");
+    d.append(el("span", "mono", vals.join(", ")));
+    if (s.name && !vals.includes(s.name)) d.append(el("span", "muted", ` ${s.name}`));
+    td.append(d);
+  });
+  return td;
+}
+
 function renderLinkDetail() {
   const box = $("#link-detail");
   box.replaceChildren();
   const l = RAW.links[xstate.link];
   if (!l) {
-    if (RAW.links.length > 1) box.append(el("p", "muted", "Select a tunnel to see its selectors; the rules below are then limited to it."));
+    if (RAW.links.length > 1) box.append(el("p", "muted", "Select a tunnel to see what each firewall has configured for it. The connections below are then limited to it."));
     return;
   }
-  const head = el("div", "ld-head");
-  head.append(el("h3", null, `${l.a.site} ⇄ ${l.b.site}`),
-    el("span", "chip " + (l.selectors_match ? "ok" : "bad"), l.selectors_match ? "selectors mirror each other" : "selectors differ"),
-    el("span", "muted", `${l.a.tunnel} ⇄ ${l.b.tunnel}`));
-  box.append(head);
-  const rows = el("div", "ld-rows");
-  const sel = side => `${side.local.map(x => x.name).join(", ") || "–"}  →  ${side.remote.map(x => x.name).join(", ") || "–"}`;
-  for (const side of [l.a, l.b]) {
-    rows.append(el("span", "muted", `${side.site} sends`), el("span", "mono", sel(side)));
-  }
-  box.append(rows);
+  const { a, b } = l;
+  box.append(el("h3", "ld-title", `${a.site} ⇄ ${b.site}`));
+  const tb = el("table", "sel-table"), thead = el("thead"), hr = el("tr");
+  hr.append(el("th"), el("th", null, `Network of ${a.site}`), el("th"), el("th", null, `Network of ${b.site}`));
+  thead.append(hr);
+  const body = el("tbody");
+  const row = (site, tunnel, netA, netB) => {
+    const tr = el("tr"), th = el("th");
+    th.append(el("div", "sel-fw", `Config on ${site}`), el("div", "muted", tunnel));
+    tr.append(th, selNets(netA), el("td", "sel-arrow", "⇄"), selNets(netB));
+    body.append(tr);
+  };
+  row(a.site, a.tunnel, a.local, a.remote);   // site A: its own network, then the peer's
+  row(b.site, b.tunnel, b.remote, b.local);   // site B: the peer's network (= A's), then its own
+  tb.append(thead, body);
+  const wrap = el("div", "table-wrap");
+  wrap.append(tb);
+  box.append(wrap);
+
+  // only when something differs: say who has what, in words
+  const notes = [];
+  if (!sameSel(a.local, b.remote))
+    notes.push(`${a.site} uses ${selText(a.local)} for its own network, but ${b.site} expects ${selText(b.remote)}.`);
+  if (!sameSel(b.local, a.remote))
+    notes.push(`${b.site} uses ${selText(b.local)} for its own network, but ${a.site} expects ${selText(a.remote)}.`);
+  if (!notes.length && !l.selectors_match) notes.push("The selectors of the two firewalls do not mirror each other.");
+  notes.forEach(n => box.append(el("p", "ld-note", n)));
 }
 
 function setupPathFilters() {
@@ -1345,7 +1366,7 @@ function setupPathFilters() {
   $("#x-reset").addEventListener("click", () => {
     Object.assign(xstate, { search: "", dir: "", any: false, link: RAW.links.length === 1 ? 0 : -1 });
     $("#x-search").value = ""; $("#x-dir").value = ""; $("#x-any").checked = false;
-    renderTopology(); renderLinkDetail(); renderPaths();
+    renderTopology(); renderLinkDetail(); renderPaths(); renderOneSided();
   });
 }
 
@@ -1354,43 +1375,47 @@ function pathHay(p) {
   return `${p.from_site} ${p.from_zone} ${p.to_site} ${p.to_zone} ${p.tunnel} ${p.services.join(" ")} ${p.ports} ${nets} ${p.out.name} ${p.in.name} ${p.out.id} ${p.in.id}`.toLowerCase();
 }
 
-function polRefCell(ref) {
-  const d = el("div", "polref");
-  const a = el("a", null, `#${ref.id} ${ref.name}`);
-  a.href = "#";
-  a.addEventListener("click", e => {
-    e.preventDefault();
-    selectView(ref.site);
-    goSection("policies");
-    renderPolicies(ref.id);
-  });
-  d.append(a, el("span", "muted", `services: ${ref.services.join(", ")} · log: ${ref.log}${ref.bytes ? ` · ${ref.bytes}` : ""}`));
-  return d;
-}
-
 // A "path" from the backend is one pair of policies (sending firewall, receiving firewall) that
 // together let some networks reach each other through a tunnel. Several pairs often cover exactly the
-// same networks and service, so for reading they are merged into one reachability rule that lists
-// every policy that allows it. Zone "(any)" only means a policy names no interface; it is not shown.
+// same networks and service, so for reading they are merged into one rule that lists every policy that
+// allows it; a rule and its exact mirror (same networks and service the other way round) are then shown
+// as one two-way connection. Zone "(any)" only means a policy names no interface; it is not shown.
 const ANY_ZONE = "(any)";
 
 function mergePaths(paths) {
   const rules = new Map();
   for (const p of paths) {
-    const key = [p.from_site, p.to_site, p.src.map(s => s.cidr).sort().join(","), p.dst.map(s => s.cidr).sort().join(","),
-      p.services.join(","), p.ports].join("|");
+    const srcK = p.src.map(s => s.cidr).sort().join(","), dstK = p.dst.map(s => s.cidr).sort().join(",");
+    const svcK = p.services.join(",") + "|" + p.ports;
+    const key = [p.from_site, p.to_site, srcK, dstK, svcK].join("|");
     let r = rules.get(key);
     if (!r) {
       r = { from_site: p.from_site, to_site: p.to_site, src: p.src, dst: p.dst, services: p.services, ports: p.ports,
-        any: false, unknown: false, logged: true, fromZones: new Set(), toZones: new Set(), outs: new Map(), ins: new Map(), paths: [] };
+        srcK, dstK, svcK, any: false, unknown: false, logged: true,
+        fromZones: new Set(), toZones: new Set(), outs: new Map(), ins: new Map() };
       rules.set(key, r);
     }
     r.any ||= p.any; r.unknown ||= p.unknown; r.logged &&= p.logged;
     r.fromZones.add(p.from_zone); r.toZones.add(p.to_zone);
     r.outs.set(p.out.id, p.out); r.ins.set(p.in.id, p.in);
-    r.paths.push(p);
   }
   return [...rules.values()];
+}
+
+// connections: { fwd, rev|null } where rev is the exact mirror of fwd
+function buildFlows(paths) {
+  const rules = mergePaths(paths);
+  const byKey = new Map(rules.map(r => [`${r.from_site}|${r.to_site}|${r.srcK}|${r.dstK}|${r.svcK}`, r]));
+  const used = new Set(), flows = [];
+  for (const r of rules) {
+    if (used.has(r)) continue;
+    used.add(r);
+    let rev = byKey.get(`${r.to_site}|${r.from_site}|${r.dstK}|${r.srcK}|${r.svcK}`) || null;
+    if (rev && used.has(rev)) rev = null;
+    if (rev) used.add(rev);
+    flows.push({ fwd: r, rev });
+  }
+  return flows;
 }
 
 function polLink(ref) {
@@ -1406,12 +1431,12 @@ function polLink(ref) {
   return a;
 }
 
-function zoneChips(site, zones) {
+function zoneLine(zones) {
   const real = [...zones].filter(z => z !== ANY_ZONE);
-  const box = el("div", "zchips");
+  const box = el("div", "zline");
   if (!real.length) { box.append(el("span", "muted", "any zone")); return box; }
   real.forEach(z => {
-    const c = el("span", "zchip");
+    const c = el("span", "zl");
     const sw = el("span", "mx-swatch"); sw.style.background = zoneColor[z] || "var(--muted)";
     c.append(sw, document.createTextNode(z));
     box.append(c);
@@ -1434,16 +1459,48 @@ function netList(nets) {
   return box;
 }
 
-function allowedBy(site, label, refs) {
-  const box = el("div", "allowed");
-  box.append(el("span", "muted", `${label} ${site}: `));
-  [...refs.values()].forEach((r, i) => { if (i) box.append(document.createTextNode(", ")); box.append(polLink(r)); });
+function flowEnd(site, zones, nets) {
+  const d = el("div", "flow-end");
+  d.append(el("div", "fe-site", site), zoneLine(zones), netList(nets));
+  return d;
+}
+
+// the policies behind one direction: the sending firewall's outbound policies, the receiving firewall's inbound ones
+function policyLines(r) {
+  const box = el("div", "pol-dir");
+  box.append(el("div", "muted", `${r.from_site} → ${r.to_site}`));
+  for (const [site, label, refs] of [[r.from_site, "sent by", r.outs], [r.to_site, "received by", r.ins]]) {
+    const line = el("div", "allowed");
+    line.append(el("span", "muted", `${label} ${site}: `));
+    [...refs.values()].forEach((ref, i) => { if (i) line.append(document.createTextNode(", ")); line.append(polLink(ref)); });
+    box.append(line);
+  }
   return box;
 }
 
+function flowRow(f) {
+  const { fwd, rev } = f;
+  const any = fwd.any || (rev && rev.any);
+  const item = el("div", "flow-item");
+  const row = el("div", "flow");
+  const mid = el("div", "flow-mid" + (any ? " any" : ""));
+  mid.append(el("div", "fm-svc" + (any ? " warn-text" : ""), any ? "any service" : fwd.services.join(", ") || "–"));
+  if (!any && fwd.ports) mid.append(el("div", "muted", fwd.ports));
+  mid.append(el("div", "arrow" + (rev ? " both" : "")));
+  if (!fwd.logged || (rev && !rev.logged)) mid.append(el("div", "muted", "not fully logged"));
+  if (fwd.unknown || (rev && rev.unknown)) mid.append(el("div", "muted", "service unknown"));
+  row.append(flowEnd(fwd.from_site, fwd.fromZones, fwd.src), mid, flowEnd(fwd.to_site, fwd.toZones, fwd.dst));
+  item.append(row);
+  const det = el("details", "flow-pol");
+  det.append(el("summary", null, "Allowed by"), policyLines(fwd));
+  if (rev) det.append(policyLines(rev));
+  item.append(det);
+  return item;
+}
+
 function renderPaths() {
-  const tb = $("#path-table tbody");
-  tb.replaceChildren();
+  const root = $("#flow-list");
+  root.replaceChildren();
   const sel = RAW.links[xstate.link];
   const selKey = sel ? sitePair(sel.a.site, sel.b.site) : "";
   const shown = RAW.paths.filter(p => {
@@ -1453,58 +1510,60 @@ function renderPaths() {
     if (selKey && sitePair(p.from_site, p.to_site) !== selKey) return false;
     return true;
   });
-  const rules = mergePaths(shown);
-  $("#path-count").textContent = `${rules.length} of ${mergePaths(RAW.paths).length} rules`;
-  if (!rules.length) {
-    const tr = el("tr"), td = el("td", "muted", "Nothing matches the current filters.");
-    td.colSpan = 4; tr.append(td); tb.append(tr);
-    return;
-  }
-  // grouped by direction; broad (any service) rules first, they are what a reviewer looks at first
+  const flows = buildFlows(shown);
+  $("#path-count").textContent = `${flows.length} of ${buildFlows(RAW.paths).length} connections`;
+  if (!flows.length) { root.append(el("p", "muted", "Nothing matches the current filters.")); return; }
+  // one block per pair of sites; broad (any service) connections first
   const groups = new Map();
-  rules.forEach(r => { const k = `${r.from_site} → ${r.to_site}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
-  for (const [dir, list] of groups) {
-    list.sort((a, b) => (b.any - a.any) || (a.src[0]?.cidr || "").localeCompare(b.src[0]?.cidr || ""));
-    const gh = el("tr", "group-head"), gtd = el("td");
-    gtd.colSpan = 4;
-    gtd.append(el("strong", null, dir), el("span", "muted", `  ${list.length} ${list.length === 1 ? "rule" : "rules"}`));
-    gh.append(gtd); tb.append(gh);
-    for (const r of list) {
-      const tr = el("tr");
-      const srcTd = el("td"), dstTd = el("td"), svcTd = el("td"), byTd = el("td");
-      srcTd.append(zoneChips(r.from_site, r.fromZones), netList(r.src));
-      dstTd.append(zoneChips(r.to_site, r.toZones), netList(r.dst));
-      svcTd.append(el("div", null, r.any ? "any service" : r.services.join(", ") || "–"));
-      if (!r.any && r.ports) svcTd.append(el("div", "muted", r.ports));
-      if (r.any) svcTd.append(flagChip({ key: "all-service", text: "ALL services" }));
-      if (!r.logged) svcTd.append(flagChip({ key: "log", text: "not fully logged" }));
-      if (r.unknown) svcTd.append(flagChip({ key: "unnamed", text: "service unknown" }));
-      byTd.append(allowedBy(r.from_site, "sent by", r.outs), allowedBy(r.to_site, "received by", r.ins));
-      tr.append(srcTd, dstTd, svcTd, byTd);
-      tb.append(tr);
-    }
+  flows.forEach(f => {
+    const k = sitePair(f.fwd.from_site, f.fwd.to_site);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(f);
+  });
+  for (const list of groups.values()) {
+    list.sort((x, y) => ((y.fwd.any || !!y.rev?.any) - (x.fwd.any || !!x.rev?.any)) ||
+      (x.fwd.src[0]?.cidr || "").localeCompare(y.fwd.src[0]?.cidr || ""));
+    if (groups.size > 1) root.append(el("h3", "flow-group", `${list[0].fwd.from_site} ⇄ ${list[0].fwd.to_site}`));
+    list.forEach(f => root.append(flowRow(f)));
   }
 }
 
+// Policies that only one side of a tunnel has: either the sending firewall lets traffic into the
+// tunnel and the receiving firewall drops it (policy site = first site of the direction), or an inbound
+// policy that nothing on the other side ever sends traffic to (policy site = second site).
+// The card only exists while there is something to show; it follows the selected tunnel.
 function renderOneSided() {
-  const root = $("#one-sided");
+  const card = $("#one-sided-card"), root = $("#one-sided");
   root.replaceChildren();
-  if (!RAW.one_sided.length) {
-    root.append(el("p", "muted", "Every tunnel policy has a counterpart on the other firewall."));
-    return;
-  }
+  const sel = RAW.links[xstate.link];
+  const selKey = sel ? sitePair(sel.a.site, sel.b.site) : "";
+  const rows = RAW.one_sided.filter(o => {
+    if (!selKey) return true;
+    const [x, y] = o.direction.split(" → ");
+    return sitePair(x, y) === selKey;
+  });
+  card.hidden = !rows.length;
+  if (!rows.length) return;
+  $("#one-sided-count").textContent = `${rows.length} of ${RAW.one_sided.length}`;
   const tb = el("table");
-  const head = el("thead"); head.append(...["Site", "Direction", "Policy", "Reason"].map(h => el("th", null, h)));
+  const head = el("thead");
+  head.append(...["Policy", "Direction", "Effect", "Why"].map(h => el("th", null, h)));
   const body = el("tbody");
-  RAW.one_sided.forEach(o => {
+  rows.forEach(o => {
+    const [x, y] = o.direction.split(" → ");
+    const dropped = o.site === x;
     const tr = el("tr");
-    tr.append(el("td", null, o.site), el("td", null, o.direction));
-    const pc = el("td"); pc.append(polRefCell(o.policy)); tr.append(pc);
-    tr.append(el("td", null, o.reason));
+    const pc = el("td");
+    pc.append(el("div", "muted", o.site), polLink(o.policy));
+    const eff = el("td");
+    eff.append(el("span", dropped ? "warn-text" : "muted", dropped ? `dropped at ${y}` : "never reached"));
+    tr.append(pc, el("td", null, o.direction), eff, el("td", "muted", o.reason));
     body.append(tr);
   });
   tb.append(head, body);
-  root.append(tb);
+  const wrap = el("div", "table-wrap");
+  wrap.append(tb);
+  root.append(wrap);
 }
 
 // ---------- tooltip ----------
