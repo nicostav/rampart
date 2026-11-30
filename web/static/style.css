@@ -318,6 +318,17 @@ button.used-toggle:hover { background: transparent; text-decoration: underline; 
 .topo-node .n-meta.crit { fill: var(--error); }
 
 .link-detail:not(:empty) { margin-top: var(--space-3); padding-top: var(--space-3); border-top: var(--border-w) solid var(--grid); }
+/* reachability rules table */
+#path-table tr.group-head td { background: var(--surface-3); padding-top: 10px; padding-bottom: 10px; }
+#path-table td { vertical-align: top; }
+.overview-view .card > p.note { margin: 0 0 var(--space-3); }
+.zchips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+.zchip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border: var(--border-w) solid var(--border); border-radius: var(--radius-pill); font-size: 12px; }
+.zchip .mx-swatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
+.nets { font-size: 13px; }
+.allowed { font-size: 13px; }
+.allowed + .allowed { margin-top: 4px; }
+.allowed a.polref { white-space: normal; }
 .ld-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .ld-head h3 { margin: 0; font-size: 15px; }
 .ld-rows { display: grid; grid-template-columns: max-content 1fr; gap: 4px var(--space-3); margin-top: var(--space-2); font-size: 13px; }

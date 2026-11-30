@@ -57,9 +57,11 @@
           </div>
           <div class="card">
             <div class="section-head">
-              <h2>End-to-end paths</h2>
+              <h2>What can reach what</h2>
               <span id="path-count" class="muted"></span>
             </div>
+            <p class="muted note">Traffic crosses a tunnel only when the sending firewall allows it out, the receiving firewall allows it in,
+            and it fits the tunnel's selectors. Each rule below is such a combination, merged where several policies cover the same networks.</p>
             <div class="filters">
               <input id="x-search" type="search" placeholder="Search zone, IP, object, service, policy…" aria-label="Search paths">
               <label>Direction <select id="x-dir"><option value="">both</option></select></label>
@@ -69,14 +71,11 @@
             <div class="table-wrap">
               <table id="path-table">
                 <thead><tr>
-                  <th>From</th><th>Source</th><th>To</th><th>Destination</th><th>Effective services</th>
-                  <th>Allowed on sending firewall</th><th>Allowed on receiving firewall</th><th>Findings</th>
+                  <th>From</th><th>To</th><th>Services</th><th>Allowed by</th>
                 </tr></thead>
                 <tbody></tbody>
               </table>
             </div>
-            <p class="muted note">Effective = intersection of both policies, the phase 2 selectors and the zone subnets. All combinations of matching
-            policies are listed; with first-match evaluation only the first matching policy on each firewall applies, which does not change reachability here because all tunnel policies are <em>accept</em>.</p>
           </div>
           <div class="card">
             <div class="section-head"><h2>Tunnel policies without counterpart on the other firewall</h2></div>

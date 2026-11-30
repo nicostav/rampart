@@ -1310,7 +1310,7 @@ function renderLinkDetail() {
   box.replaceChildren();
   const l = RAW.links[xstate.link];
   if (!l) {
-    if (RAW.links.length > 1) box.append(el("p", "muted", "Select a tunnel to see its selectors; the paths below are then limited to it."));
+    if (RAW.links.length > 1) box.append(el("p", "muted", "Select a tunnel to see its selectors; the rules below are then limited to it."));
     return;
   }
   const head = el("div", "ld-head");
@@ -1356,38 +1356,121 @@ function polRefCell(ref) {
   return d;
 }
 
+// A "path" from the backend is one pair of policies (sending firewall, receiving firewall) that
+// together let some networks reach each other through a tunnel. Several pairs often cover exactly the
+// same networks and service, so for reading they are merged into one reachability rule that lists
+// every policy that allows it. Zone "(any)" only means a policy names no interface; it is not shown.
+const ANY_ZONE = "(any)";
+
+function mergePaths(paths) {
+  const rules = new Map();
+  for (const p of paths) {
+    const key = [p.from_site, p.to_site, p.src.map(s => s.cidr).sort().join(","), p.dst.map(s => s.cidr).sort().join(","),
+      p.services.join(","), p.ports].join("|");
+    let r = rules.get(key);
+    if (!r) {
+      r = { from_site: p.from_site, to_site: p.to_site, src: p.src, dst: p.dst, services: p.services, ports: p.ports,
+        any: false, unknown: false, logged: true, fromZones: new Set(), toZones: new Set(), outs: new Map(), ins: new Map(), paths: [] };
+      rules.set(key, r);
+    }
+    r.any ||= p.any; r.unknown ||= p.unknown; r.logged &&= p.logged;
+    r.fromZones.add(p.from_zone); r.toZones.add(p.to_zone);
+    r.outs.set(p.out.id, p.out); r.ins.set(p.in.id, p.in);
+    r.paths.push(p);
+  }
+  return [...rules.values()];
+}
+
+function polLink(ref) {
+  const a = el("a", "polref", `#${ref.id} ${ref.name}`);
+  a.href = "#";
+  a.title = `services: ${ref.services.join(", ")} · log: ${ref.log}`;
+  a.addEventListener("click", e => {
+    e.preventDefault();
+    selectView(ref.site);
+    goSection("policies");
+    renderPolicies(ref.id);
+  });
+  return a;
+}
+
+function zoneChips(site, zones) {
+  const real = [...zones].filter(z => z !== ANY_ZONE);
+  const box = el("div", "zchips");
+  if (!real.length) { box.append(el("span", "muted", "any zone")); return box; }
+  real.forEach(z => {
+    const c = el("span", "zchip");
+    const sw = el("span", "mx-swatch"); sw.style.background = zoneColor[z] || "var(--muted)";
+    c.append(sw, document.createTextNode(z));
+    box.append(c);
+  });
+  return box;
+}
+
+// networks of one side: the CIDR, plus the address objects that name it (without repeating the CIDR)
+function netList(nets) {
+  const box = el("div", "nets");
+  nets.slice(0, 4).forEach(n => {
+    const row = el("div");
+    row.append(el("span", "mono", n.cidr));
+    const names = [...new Set(n.names.filter(x => x !== n.cidr))];
+    if (names.length) row.append(el("span", "muted", ` ${names.slice(0, 2).join(", ")}${names.length > 2 ? ` +${names.length - 2}` : ""}`));
+    row.title = names.join(", ");
+    box.append(row);
+  });
+  if (nets.length > 4) box.append(el("div", "muted", `+${nets.length - 4} more networks`));
+  return box;
+}
+
+function allowedBy(site, label, refs) {
+  const box = el("div", "allowed");
+  box.append(el("span", "muted", `${label} ${site}: `));
+  [...refs.values()].forEach((r, i) => { if (i) box.append(document.createTextNode(", ")); box.append(polLink(r)); });
+  return box;
+}
+
 function renderPaths() {
   const tb = $("#path-table tbody");
   tb.replaceChildren();
   const sel = RAW.links[xstate.link];
   const selKey = sel ? sitePair(sel.a.site, sel.b.site) : "";
-  const rows = RAW.paths.filter(p => {
+  const shown = RAW.paths.filter(p => {
     if (xstate.dir && `${p.from_site} → ${p.to_site}` !== xstate.dir) return false;
     if (xstate.any && !p.any) return false;
     if (xstate.search && !pathHay(p).includes(xstate.search)) return false;
     if (selKey && sitePair(p.from_site, p.to_site) !== selKey) return false;
     return true;
   });
-  $("#path-count").textContent = `${rows.length} of ${RAW.paths.length} paths`;
-  for (const p of rows) {
-    const tr = el("tr");
-    const fromTd = el("td");
-    fromTd.append(el("div", null, `${p.from_site} · ${p.from_zone}`));
-    const srcTd = el("td");
-    p.src.forEach(s => srcTd.append(el("div", null, s.cidr + (s.names.length ? `  (${s.names.join(", ")})` : ""))));
-    const toTd = el("td");
-    toTd.append(el("div", null, `${p.to_site} · ${p.to_zone}`));
-    const dstTd = el("td");
-    p.dst.forEach(s => dstTd.append(el("div", null, s.cidr + (s.names.length ? `  (${s.names.join(", ")})` : ""))));
-    const svcTd = el("td");
-    svcTd.append(el("div", null, p.services.join(", ") || "–"), el("div", "muted", p.ports));
-    const findTd = el("td");
-    if (p.any) findTd.append(flagChip({ key: "all-service", text: "any service end to end" }));
-    if (!p.logged) findTd.append(flagChip({ key: "log", text: "not fully logged" }));
-    if (p.unknown) findTd.append(flagChip({ key: "unnamed", text: "service unknown" }));
-    tr.append(fromTd, srcTd, toTd, dstTd, svcTd, (() => { const t = el("td"); t.append(polRefCell(p.out)); return t; })(),
-              (() => { const t = el("td"); t.append(polRefCell(p.in)); return t; })(), findTd);
-    tb.append(tr);
+  const rules = mergePaths(shown);
+  $("#path-count").textContent = `${rules.length} of ${mergePaths(RAW.paths).length} rules`;
+  if (!rules.length) {
+    const tr = el("tr"), td = el("td", "muted", "Nothing matches the current filters.");
+    td.colSpan = 4; tr.append(td); tb.append(tr);
+    return;
+  }
+  // grouped by direction; broad (any service) rules first, they are what a reviewer looks at first
+  const groups = new Map();
+  rules.forEach(r => { const k = `${r.from_site} → ${r.to_site}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
+  for (const [dir, list] of groups) {
+    list.sort((a, b) => (b.any - a.any) || (a.src[0]?.cidr || "").localeCompare(b.src[0]?.cidr || ""));
+    const gh = el("tr", "group-head"), gtd = el("td");
+    gtd.colSpan = 4;
+    gtd.append(el("strong", null, dir), el("span", "muted", `  ${list.length} ${list.length === 1 ? "rule" : "rules"}`));
+    gh.append(gtd); tb.append(gh);
+    for (const r of list) {
+      const tr = el("tr");
+      const srcTd = el("td"), dstTd = el("td"), svcTd = el("td"), byTd = el("td");
+      srcTd.append(zoneChips(r.from_site, r.fromZones), netList(r.src));
+      dstTd.append(zoneChips(r.to_site, r.toZones), netList(r.dst));
+      svcTd.append(el("div", null, r.any ? "any service" : r.services.join(", ") || "–"));
+      if (!r.any && r.ports) svcTd.append(el("div", "muted", r.ports));
+      if (r.any) svcTd.append(flagChip({ key: "all-service", text: "ALL services" }));
+      if (!r.logged) svcTd.append(flagChip({ key: "log", text: "not fully logged" }));
+      if (r.unknown) svcTd.append(flagChip({ key: "unnamed", text: "service unknown" }));
+      byTd.append(allowedBy(r.from_site, "sent by", r.outs), allowedBy(r.to_site, "received by", r.ins));
+      tr.append(srcTd, dstTd, svcTd, byTd);
+      tb.append(tr);
+    }
   }
 }
 
