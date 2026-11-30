@@ -174,6 +174,18 @@ function init() {
   });
   new ResizeObserver(() => { if (VIEW !== "overview") renderMap(); }).observe($("#network"));
 
+  // top bar: hide the subtitle once it is too narrow to read (a collapsed ellipsis paints a speck),
+  // and fade the tab strip's right edge while tabs are scrolled out of sight
+  const fitTopbar = () => {
+    const sub = $("#subtitle"), tabs = $("#view-tabs");
+    sub.style.visibility = sub.clientWidth < 48 ? "hidden" : "";
+    tabs.classList.toggle("overflow", tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 1);
+  };
+  const topbarRO = new ResizeObserver(fitTopbar);
+  topbarRO.observe($(".topbar")); topbarRO.observe($("#subtitle")); topbarRO.observe($("#view-tabs"));
+  $("#view-tabs").addEventListener("scroll", fitTopbar);
+  window.addEventListener("load", fitTopbar);
+
   // warnings
   const wbox = $("#warnings");
   RAW.sites.forEach(s => s.meta.warnings.forEach(w => {

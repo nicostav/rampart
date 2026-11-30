@@ -75,6 +75,7 @@ a:hover { color: var(--brand-link-hover); }
 .topbar > * { flex: none; }
 .topbar .tabs { border-bottom: 0; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .topbar .tabs::-webkit-scrollbar { display: none; }
+.topbar .tabs.overflow { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
 .topbar .tabs button, .topbar .tabs a { white-space: nowrap; flex: none; }
 .topbar .tabs button { height: 100%; }
 .topbar .ghost { white-space: nowrap; }
