@@ -185,6 +185,53 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		vpn.IPsecModeCfg = modeCfg
 	}
 
+	// ---- FortiGate zones that wrap IPsec tunnel interfaces ----
+	// A policy names the zone (config system zone), never its member interface, so a zone such as
+	// Z_VPN_BR1 = {VPN_BR1} must be tied to its tunnel, or the tunnel is never matched to its policies
+	// and every rule behind it looks like it has no counterpart on the peer.
+	//   - one tunnel in the zone: the tunnel is analysed under the zone's name (policies stay unchanged)
+	//   - several tunnels in the zone: a policy on the zone applies to each member, so the zone is
+	//     replaced by its tunnels in the policies' interface lists
+	//   - tunnel mixed with other interfaces: cannot be linked cleanly, reported as a warning
+	tunnelZone := map[string]string{} // phase-1 name -> zone that names it in policies
+	ipsecZone := map[string]bool{}    // zones made only of tunnel interfaces
+	expandZone := map[string][]string{}
+	for _, e := range tree.section("system zone").entriesInOrder() {
+		var tun, other []string
+		for _, m := range e.Node.Settings["interface"] {
+			if p1names[m] {
+				tun = append(tun, m)
+			} else {
+				other = append(other, m)
+			}
+		}
+		switch {
+		case len(tun) == 0:
+		case len(other) > 0:
+			warnings = append(warnings, fmt.Sprintf("zone %s mixes IPsec tunnel interfaces (%s) with other interfaces; its tunnels are not linked to the policies that use the zone",
+				e.Name, strings.Join(tun, ", ")))
+		case len(tun) == 1:
+			ipsecZone[e.Name] = true
+			tunnelZone[tun[0]] = e.Name
+		default:
+			ipsecZone[e.Name] = true
+			expandZone[e.Name] = tun
+		}
+	}
+	if len(expandZone) > 0 {
+		for i := range policies {
+			policies[i].Srcintf = fgExpandZones(policies[i].Srcintf, expandZone)
+			policies[i].Dstintf = fgExpandZones(policies[i].Dstintf, expandZone)
+		}
+	}
+	// the name a tunnel goes by in policies and zones (its zone when it has one)
+	tunnelName := func(phase1 string) string {
+		if z, ok := tunnelZone[phase1]; ok {
+			return z
+		}
+		return phase1
+	}
+
 	// ---- zones ----
 	var zoneOrder []string
 	zoneIdx := map[string]*zoneB{}
@@ -196,7 +243,7 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		switch {
 		case strings.HasPrefix(name, "ssl."):
 			kind = "sslvpn"
-		case p1names[name]:
+		case p1names[name], ipsecZone[name]:
 			kind = "ipsec"
 		case strings.Contains(strings.ToLower(name), "wan"):
 			kind = "wan"
@@ -238,7 +285,7 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	// ---- tunnels (phase 2 selectors) ----
 	var tunnels []fwanalysis.Tunnel
 	for ti, t := range ipsec {
-		sel := &fwanalysis.Tunnel{Name: t.Name, LocalNames: []model.Selector{}, RemoteNames: []model.Selector{}}
+		sel := &fwanalysis.Tunnel{Name: tunnelName(t.Name), LocalNames: []model.Selector{}, RemoteNames: []model.Selector{}}
 		for _, ph := range t.Phase2 {
 			for _, side := range []struct {
 				key string
@@ -266,7 +313,7 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 
 	// zone info + phase-2 remote selector subnets
 	for _, t := range ipsec {
-		zb, ok := zoneIdx[t.Name]
+		zb, ok := zoneIdx[tunnelName(t.Name)]
 		if !ok {
 			continue
 		}
@@ -660,6 +707,27 @@ func nzS(s []string) []string {
 
 // fgFirstAny reads a key from a map[string]any produced by fgSettings
 // (values are []string there).
+// fgExpandZones replaces the names that are keys of zones by their member interfaces, keeping
+// the order and dropping duplicates.
+func fgExpandZones(names []string, zones map[string][]string) []string {
+	out := make([]string, 0, len(names))
+	add := func(n string) {
+		if !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	for _, n := range names {
+		if members, ok := zones[n]; ok {
+			for _, m := range members {
+				add(m)
+			}
+			continue
+		}
+		add(n)
+	}
+	return out
+}
+
 func fgFirstAny(m map[string]any, key string) string {
 	if _, ok := m[key]; !ok {
 		return ""
