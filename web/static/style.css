@@ -304,6 +304,7 @@ button.used-toggle:hover { background: transparent; text-decoration: underline; 
 .topo-pill { cursor: pointer; }
 .topo-pill rect { fill: var(--surface-3); stroke: var(--text-muted); }
 .topo-pill.sel rect, .topo-pill:hover rect { stroke: var(--brand); }
+.topo-pill.sel.bad rect, .topo-pill.bad:hover rect { stroke: var(--error); }
 .topo-pill text { fill: var(--text-primary); font-size: 12px; font-family: var(--font-mono); }
 .topo-node { cursor: pointer; outline: none; }
 .topo-node rect { fill: var(--surface-3); stroke: var(--text-muted); stroke-width: 1.5; }
@@ -312,17 +313,13 @@ button.used-toggle:hover { background: transparent; text-decoration: underline; 
 .topo-node .n-name { fill: var(--text-strong); font-size: 15px; font-weight: 600; }
 .topo-node .n-meta { fill: var(--text-light); font-size: 12px; }
 .topo-node .n-meta.crit { fill: var(--error); }
-
-/* selected tunnel: both firewalls' view of each network, side by side */
-.link-detail:not(:empty) { margin-top: var(--space-3); padding-top: var(--space-3); border-top: var(--border-w) solid var(--grid); }
-.ld-title { margin: 0 0 var(--space-2); font-size: 15px; }
-.sel-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.sel-table th, .sel-table td { text-align: left; padding: 10px 16px 10px 0; border-top: var(--border-w) solid var(--grid); vertical-align: top; }
-.sel-table thead th { border-top: 0; color: var(--text-light); font-weight: 400; }
-.sel-table tbody th { font-weight: 400; }
-.sel-fw { font-weight: 600; }
-.sel-arrow { color: var(--text-muted); width: 1%; padding-right: 16px; }
-.ld-note { margin: var(--space-2) 0 0; font-size: 13px; color: var(--text); }
+.topo-node .n-strong { fill: var(--text-strong); }
+.topo-node .n-mono { font-family: var(--font-mono); }
+.topo-node .n-sep { stroke: var(--text-muted); stroke-opacity: .5; }
+.topo-node.sel rect { stroke: var(--brand); }
+.topo-node.sel.bad rect { stroke: var(--error); }
+.topo-node.dim text { opacity: .45; } /* the card stays opaque so edges do not show through it */
+.topo-node.dim rect { stroke-opacity: .45; }
 
 /* reachability: one left-to-right row per connection */
 .overview-view .card > p.note { margin: 0 0 var(--space-3); }

@@ -1204,9 +1204,7 @@ function siteFindings(id) {
 
 function renderOverview() {
   if (xstate.link >= RAW.links.length) xstate.link = -1;
-  if (xstate.link < 0 && RAW.links.length === 1) xstate.link = 0; // nothing to choose between
   renderTopology();
-  renderLinkDetail();
 
   const dirSel = $("#x-dir");
   dirSel.replaceChildren(new Option("both", ""));
@@ -1219,31 +1217,42 @@ function renderOverview() {
 function selectLink(i) {
   xstate.link = i;
   renderTopology();
-  renderLinkDetail();
   renderPaths(); renderOneSided();
+}
+
+// What a firewall has configured for a tunnel, as shown inside its own card in the graph:
+// its own network, and what the other firewall expects that network to be.
+const selValues = list => list.flatMap(s => (s.values.length ? s.values : [s.name]));
+const sameSel = (x, y) => selValues(x).slice().sort().join(",") === selValues(y).slice().sort().join(",");
+
+function tunnelView(l, siteId) {
+  const mine = siteId === l.a.site ? l.a : l.b, peer = siteId === l.a.site ? l.b : l.a;
+  return { peer: peer.site, own: selValues(mine.local), expected: selValues(peer.remote), differs: !sameSel(mine.local, peer.remote) };
 }
 
 // Sites are nodes, tunnels are edges. Fixed viewBox (no measuring), so it renders the
 // same in hidden tabs and scales with the card. Nodes sit on an ellipse; one or two
 // sites are placed side by side. Edges are drawn first so the opaque nodes clip them.
+// Selecting a tunnel grows its two cards to show each firewall's network (see tunnelView).
 function renderTopology() {
   const root = $("#topo");
   root.replaceChildren();
   const sites = RAW.sites, N = sites.length;
-  const W = 900, NW = 210, NH = 76;
-  const H = N <= 2 ? 190 : 340 + Math.max(0, N - 8) * 30;
+  const W = 900, NW = 210, NH = 76, GROW = 46; // GROW = most a selected card gets taller
+  const H = N <= 2 ? 200 : 372 + Math.max(0, N - 8) * 30;
+  const sel = RAW.links[xstate.link];
   const pos = {};
   sites.forEach((s, i) => {
-    if (N === 1) pos[s.id] = { x: W / 2, y: H / 2 };
-    else if (N === 2) pos[s.id] = { x: i ? W - NW / 2 - 20 : NW / 2 + 20, y: H / 2 };
+    if (N === 1) pos[s.id] = { x: W / 2, y: 70 };
+    else if (N === 2) pos[s.id] = { x: i ? W - NW / 2 - 20 : NW / 2 + 20, y: 70 };
     else {
-      const a = -Math.PI / 2 + (2 * Math.PI * i) / N;
-      pos[s.id] = { x: W / 2 + ((W - NW) / 2 - 20) * Math.cos(a), y: H / 2 + (H / 2 - NH / 2 - 14) * Math.sin(a) };
+      const ry = (H - NH - GROW - 20) / 2, a = -Math.PI / 2 + (2 * Math.PI * i) / N;
+      pos[s.id] = { x: W / 2 + ((W - NW) / 2 - 20) * Math.cos(a), y: 10 + NH / 2 + ry + ry * Math.sin(a) };
     }
   });
 
   const svg = svgEl("svg", { class: "topo-svg", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Sites and the tunnels between them" });
-  svg.addEventListener("click", e => { if (e.target === svg && RAW.links.length > 1) selectLink(-1); });
+  svg.addEventListener("click", e => { if (e.target === svg && xstate.link >= 0) selectLink(-1); });
   const edgeLayer = svgEl("g"), labelLayer = svgEl("g"), nodeLayer = svgEl("g");
   svg.append(edgeLayer, nodeLayer, labelLayer);
 
@@ -1267,14 +1276,14 @@ function renderTopology() {
     const tip = `${l.a.site} ${l.a.tunnel} ⇄ ${l.b.site} ${l.b.tunnel}`;
     const line = svgEl("path", { d, class: cls });
     const hit = svgEl("path", { d, class: "topo-hit" });
-    const pill = svgEl("g", { class: "topo-pill" + (xstate.link === i ? " sel" : "") });
+    const pill = svgEl("g", { class: "topo-pill" + (xstate.link === i ? " sel" : "") + (l.selectors_match ? "" : " bad") });
     const label = nConn ? `${nConn} ${nConn === 1 ? "connection" : "connections"}` : "no connections";
     const pw = Math.round(label.length * 7.4 + 22); // 12px monospace is ~7.2 units per character
     pill.append(svgEl("rect", { x: mid.x - pw / 2, y: mid.y - 11, width: pw, height: 22, rx: 11 }),
       svgEl("text", { x: mid.x, y: mid.y + 4, "text-anchor": "middle" }, label));
     for (const t of [hit, pill]) {
       t.append(svgEl("title", {}, tip));
-      t.addEventListener("click", () => selectLink(xstate.link === i && RAW.links.length > 1 ? -1 : i));
+      t.addEventListener("click", () => selectLink(xstate.link === i ? -1 : i));
     }
     edgeLayer.append(line, hit);
     labelLayer.append(pill);
@@ -1283,14 +1292,34 @@ function renderTopology() {
   const trunc = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
   sites.forEach(s => {
     const p = pos[s.id], f = siteFindings(s.id);
-    const g = svgEl("g", { class: "topo-node" + (linked.has(s.id) ? "" : " alone"), tabindex: 0, role: "link" });
+    const inSel = sel && (s.id === sel.a.site || s.id === sel.b.site);
+    const tv = inSel ? tunnelView(sel, s.id) : null;
+    const grow = tv ? (tv.differs ? GROW : 28) : 0;
+    const off = tv && (tv.differs || !sel.selectors_match); // something is wrong with this tunnel: red border instead of green
+    const g = svgEl("g", { class: "topo-node" + (linked.has(s.id) ? "" : " alone") + (inSel ? " sel" : "") + (off ? " bad" : "") + (sel && !inSel ? " dim" : ""),
+      tabindex: 0, role: "link" });
+    const x0 = p.x - NW / 2 + 14;
     g.append(svgEl("title", {}, `Open ${s.id}`),
-      svgEl("rect", { x: p.x - NW / 2, y: p.y - NH / 2, width: NW, height: NH, rx: 10 }),
-      svgEl("text", { x: p.x - NW / 2 + 14, y: p.y - 12, class: "n-name" }, trunc(s.id, 24)),
-      svgEl("text", { x: p.x - NW / 2 + 14, y: p.y + 6, class: "n-meta" },
+      svgEl("rect", { x: p.x - NW / 2, y: p.y - NH / 2, width: NW, height: NH + grow, rx: 10 }),
+      svgEl("text", { x: x0, y: p.y - 12, class: "n-name" }, trunc(s.id, 24)),
+      svgEl("text", { x: x0, y: p.y + 6, class: "n-meta" },
         `${s.meta.vendor} · ${s.zones.length} zones${linked.has(s.id) ? "" : " · no tunnel"}`),
-      svgEl("text", { x: p.x - NW / 2 + 14, y: p.y + 24, class: "n-meta" + (f.critical ? " crit" : "") },
+      svgEl("text", { x: x0, y: p.y + 24, class: "n-meta" + (f.critical ? " crit" : "") },
         f.total ? `${f.total} findings${f.critical ? ` · ${f.critical} critical` : ""}` : "no findings"));
+    if (tv) {
+      const line = (y, cls, label, value) => {
+        const t = svgEl("text", { x: x0, y, class: cls }, label);
+        t.append(svgEl("tspan", { class: "n-mono" }, trunc(value, 18)));
+        return t;
+      };
+      g.append(svgEl("line", { x1: x0, x2: p.x + NW / 2 - 14, y1: p.y + 36, y2: p.y + 36, class: "n-sep" }),
+        line(p.y + 55, "n-meta", "Network ", tv.own.join(", ") || "none"));
+      if (tv.differs) {
+        const exp = line(p.y + 73, "n-meta n-strong", "peer expects ", tv.expected.join(", ") || "nothing");
+        exp.append(svgEl("title", {}, `${tv.peer} expects ${tv.expected.join(", ") || "nothing"} for this network`));
+        g.append(exp);
+      }
+    }
     const open = () => selectView(s.id);
     g.addEventListener("click", open);
     g.addEventListener("keydown", e => { if (e.key === "Enter") open(); });
@@ -1301,72 +1330,14 @@ function renderTopology() {
   root.append(svg);
 }
 
-// ---- selected tunnel: what each firewall has configured for it ----
-// One row per firewall, always in the same orientation: the network behind site A on the left, the
-// network behind site B on the right. A firewall calls these "local" and "remote" depending on which
-// side it is, so the words are avoided; reading down a column shows whether the firewalls agree.
-const selValues = list => list.flatMap(s => (s.values.length ? s.values : [s.name]));
-const sameSel = (x, y) => selValues(x).slice().sort().join(",") === selValues(y).slice().sort().join(",");
-const selText = list => selValues(list).join(", ") || "nothing";
-
-function selNets(list) {
-  const td = el("td", "sel-net");
-  if (!list.length) td.append(el("span", "muted", "none"));
-  list.forEach(s => {
-    const vals = s.values.length ? s.values : [s.name];
-    const d = el("div");
-    d.append(el("span", "mono", vals.join(", ")));
-    if (s.name && !vals.includes(s.name)) d.append(el("span", "muted", ` ${s.name}`));
-    td.append(d);
-  });
-  return td;
-}
-
-function renderLinkDetail() {
-  const box = $("#link-detail");
-  box.replaceChildren();
-  const l = RAW.links[xstate.link];
-  if (!l) {
-    if (RAW.links.length > 1) box.append(el("p", "muted", "Select a tunnel to see what each firewall has configured for it. The connections below are then limited to it."));
-    return;
-  }
-  const { a, b } = l;
-  box.append(el("h3", "ld-title", `${a.site} ⇄ ${b.site}`));
-  const tb = el("table", "sel-table"), thead = el("thead"), hr = el("tr");
-  hr.append(el("th"), el("th", null, `Network of ${a.site}`), el("th"), el("th", null, `Network of ${b.site}`));
-  thead.append(hr);
-  const body = el("tbody");
-  const row = (site, tunnel, netA, netB) => {
-    const tr = el("tr"), th = el("th");
-    th.append(el("div", "sel-fw", `Config on ${site}`), el("div", "muted", tunnel));
-    tr.append(th, selNets(netA), el("td", "sel-arrow", "⇄"), selNets(netB));
-    body.append(tr);
-  };
-  row(a.site, a.tunnel, a.local, a.remote);   // site A: its own network, then the peer's
-  row(b.site, b.tunnel, b.remote, b.local);   // site B: the peer's network (= A's), then its own
-  tb.append(thead, body);
-  const wrap = el("div", "table-wrap");
-  wrap.append(tb);
-  box.append(wrap);
-
-  // only when something differs: say who has what, in words
-  const notes = [];
-  if (!sameSel(a.local, b.remote))
-    notes.push(`${a.site} uses ${selText(a.local)} for its own network, but ${b.site} expects ${selText(b.remote)}.`);
-  if (!sameSel(b.local, a.remote))
-    notes.push(`${b.site} uses ${selText(b.local)} for its own network, but ${a.site} expects ${selText(a.remote)}.`);
-  if (!notes.length && !l.selectors_match) notes.push("The selectors of the two firewalls do not mirror each other.");
-  notes.forEach(n => box.append(el("p", "ld-note", n)));
-}
-
 function setupPathFilters() {
   $("#x-search").addEventListener("input", e => { xstate.search = e.target.value.trim().toLowerCase(); renderPaths(); });
   $("#x-dir").addEventListener("change", e => { xstate.dir = e.target.value; renderPaths(); });
   $("#x-any").addEventListener("change", e => { xstate.any = e.target.checked; renderPaths(); });
   $("#x-reset").addEventListener("click", () => {
-    Object.assign(xstate, { search: "", dir: "", any: false, link: RAW.links.length === 1 ? 0 : -1 });
+    Object.assign(xstate, { search: "", dir: "", any: false, link: -1 });
     $("#x-search").value = ""; $("#x-dir").value = ""; $("#x-any").checked = false;
-    renderTopology(); renderLinkDetail(); renderPaths(); renderOneSided();
+    renderTopology(); renderPaths(); renderOneSided();
   });
 }
 
@@ -1511,7 +1482,8 @@ function renderPaths() {
     return true;
   });
   const flows = buildFlows(shown);
-  $("#path-count").textContent = `${flows.length} of ${buildFlows(RAW.paths).length} connections`;
+  const total = buildFlows(RAW.paths).length;
+  $("#path-count").textContent = `${flows.length} of ${total} ${total === 1 ? "connection" : "connections"}`;
   if (!flows.length) { root.append(el("p", "muted", "Nothing matches the current filters.")); return; }
   // one block per pair of sites; broad (any service) connections first
   const groups = new Map();
