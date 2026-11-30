@@ -926,7 +926,15 @@ func bsSelector(sel *bsNode, o *bsObjects) (nets []netip.Prefix, name string, va
 		return nil, "", nil
 	}
 	typ := strings.ToLower(sel.val("type"))
-	addr := sel.val("address")
+	addr := strings.TrimSpace(sel.val("address"))
+	// Real pfSense/OPNsense exports store a network as <address>10.20.0.0</address><netbits>16</netbits>
+	// (the prefix is only inside <address> in hand-written configs). Dropping the netbits turned every
+	// such network into a /32 host, so the tunnel never matched its peer's selectors.
+	if bits := strings.TrimSpace(sel.val("netbits")); bits != "" && addr != "" && !strings.Contains(addr, "/") {
+		if _, err := netip.ParsePrefix(addr + "/" + bits); err == nil {
+			addr += "/" + bits
+		}
+	}
 	name = addr
 	if name == "" {
 		name = typ
