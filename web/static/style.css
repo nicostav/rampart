@@ -208,6 +208,9 @@ marker path { fill: context-stroke; }
 .filterbox:focus-within { outline: 2px solid var(--brand-glow); outline-offset: 1px; border-color: var(--brand); }
 .filterbox input { flex: 1 1 160px; min-width: 160px; border: 0; outline: 0; box-shadow: none; background: transparent; padding: 4px 2px; font-size: 14px; }
 .filter-tokens { display: contents; }
+.ftoken-copy { margin-left: auto; padding: 2px 10px; font-size: 12px; color: var(--text-light); background: var(--surface-2); border: var(--border-w) solid var(--border-strong); border-radius: var(--radius-sm); cursor: pointer; }
+.ftoken-copy:hover { color: var(--text); }
+.ftoken-copy[hidden] { display: none; }
 .ftoken { display: inline-flex; align-items: stretch; border: var(--border-w) solid var(--border-strong); border-radius: var(--radius-sm); overflow: hidden; font-size: 13px; background: var(--surface-1); }
 .ftoken-k { display: flex; align-items: center; padding: 2px 8px; background: var(--surface-2); color: var(--text-light); font-family: var(--font-mono); font-size: 12px; border-right: var(--border-w) solid var(--border-strong); }
 .ftoken-v { display: flex; align-items: center; gap: 6px; padding: 2px 8px; font-weight: 600; color: var(--text); white-space: nowrap; }

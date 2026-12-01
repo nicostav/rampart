@@ -858,7 +858,10 @@ function renderMatrix() {
 function setupPolicyFilters() {
   const box = $("#f-search");
   // searching (and turning tokens into chips) happens only on Enter / picking a suggestion
-  box.addEventListener("input", updateSuggest);
+  box.addEventListener("input", () => { updateSuggest(); updateCopyButton(); });
+  // pasting a filter string (e.g. from Copy) applies it right away
+  box.addEventListener("paste", () => setTimeout(() => { if (new RegExp(`(^|\\s)[-!]?(${FILTER_KEY_RE}):`).test(box.value)) { commitSearch(); updateSuggest(); } }, 0));
+  $("#f-copy").addEventListener("click", copyFilter);
   box.addEventListener("focus", updateSuggest);
   box.addEventListener("blur", () => { $("#f-menu").hidden = true; });
   box.addEventListener("keydown", e => {
@@ -868,6 +871,7 @@ function setupPolicyFilters() {
     else if ((e.key === "Enter" || e.key === "Tab") && open && suggest.active >= 0) { e.preventDefault(); pickSuggestion(suggest.active); }
     else if (e.key === "Escape" && open) { e.preventDefault(); $("#f-menu").hidden = true; }
     else if (e.key === "Enter") { commitSearch(); updateSuggest(); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c" && box.selectionStart === box.selectionEnd) { e.preventDefault(); copyFilter(); }
     else if (e.key === "Backspace" && !box.value) { removeLastToken(); updateSuggest(); }
   });
   $("#f-box").addEventListener("click", e => { if (e.target.id === "f-box") box.focus(); });
@@ -988,12 +992,48 @@ function addFilter(key, val, mode) {
   renderPolicies();
 }
 
+// the whole filter as text, pasteable back into the box
+function filterText() {
+  const parts = filterTokens().map(t => `${t.neg ? "-" : ""}${t.key}:${t.vals.map(quoteIfNeeded).join("|")}`);
+  const free = $("#f-search").value.trim();
+  if (free) parts.push(free);
+  return parts.join(" ");
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* insecure context etc. */ }
+  const ta = el("textarea");
+  ta.value = text;
+  ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.append(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch { /* ignore */ }
+  ta.remove();
+  return ok;
+}
+
+async function copyFilter() {
+  const text = filterText();
+  if (!text) return;
+  const btn = $("#f-copy");
+  const ok = await copyText(text);
+  btn.textContent = ok ? "Copied" : "Failed";
+  setTimeout(() => { btn.textContent = "Copy"; }, 1200);
+  $("#f-search").focus();
+}
+
+function updateCopyButton() {
+  $("#f-copy").hidden = !filterText();
+}
+
 function removeLastToken() {
   const t = filterTokens();
   if (t.length) t[t.length - 1].remove();
 }
 
 function renderFilterTokens() {
+  updateCopyButton();
   $("#f-tokens").replaceChildren(...filterTokens().map(t => {
     const c = el("span", `ftoken k-${t.key}${t.neg ? " neg" : ""}`);
     c.append(el("span", "ftoken-k", t.neg ? `not ${t.key}` : t.key));
