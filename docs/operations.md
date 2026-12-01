@@ -211,9 +211,12 @@ requests, `publish` on version tags, `scan` on a schedule. All
 steps execute in containers. Enable the repo once in the Woodpecker app
 (ci.disroot.org); it registers the Forgejo webhook automatically.
 
-- `lint.yaml`: `gofmt -l .` (must be empty), `go vet ./...`, `go build ./...`,
-  `go test ./...` (golden tests included) in `golang:1.27-alpine`, plus
-  `node --check` on the vanilla JS in `node:22-alpine`.
+- `lint.yaml`: four independent steps that run in parallel: `fmt-vet`
+  (`gofmt -l .` must be empty, `go vet ./...`) and `test` (`go test -race ./...`,
+  golden tests included) in the Debian-based `golang:1.27` (ships gcc for the race
+  detector), `static-analysis` (staticcheck + govulncheck), and `node --check` on
+  the vanilla JS in `node:22-alpine`. The server tests lower the scrypt cost in
+  `internal/server/main_test.go`; a test pins the production value (2^15).
 - `docker-build.yaml`: builds the image with kaniko (no privileged
   Docker-in-Docker needed) to prove the Dockerfile, which runs
   `go test ./...`, still works. It only builds (`--no-push`) and then scans the
