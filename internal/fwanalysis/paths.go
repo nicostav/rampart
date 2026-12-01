@@ -51,6 +51,15 @@ func equalPrefixes(a, b []netip.Prefix) bool { return slices.Equal(a, b) }
 
 // LinkSites is base.py link_sites().
 func LinkSites(sites []SiteCtx) (links []model.Link, paths []model.Path, oneSided []model.OneSided, err error) {
+	links, paths, oneSided, _, err = LinkSitesCross(sites)
+	return
+}
+
+// LinkSitesCross is LinkSites plus the cross-site facts the audit needs
+// (per policy pair services, rules that are only partly usable).
+func LinkSitesCross(sites []SiteCtx) (links []model.Link, paths []model.Path, oneSided []model.OneSided, cross *CrossInfo, err error) {
+	cross = &CrossInfo{}
+	col := newCrossCollector(cross)
 	links, paths, oneSided = []model.Link{}, []model.Path{}, []model.OneSided{}
 	for i, xa := range sites {
 		for _, xb := range sites[i+1:] {
@@ -87,7 +96,7 @@ func LinkSites(sites []SiteCtx) (links []model.Link, paths []model.Path, oneSide
 						tx, ty string
 					}{{xa.ID, xb.ID, xa.Ctx, xb.Ctx, sa.Name, sb.Name},
 						{xb.ID, xa.ID, xb.Ctx, xa.Ctx, sb.Name, sa.Name}} {
-						pNew, oNew := ComputePaths(dir.x, dir.cx, dir.tx, dir.y, dir.cy, dir.ty)
+						pNew, oNew := computePaths(dir.x, dir.cx, dir.tx, dir.y, dir.cy, dir.ty, col)
 						paths = append(paths, pNew...)
 						oneSided = append(oneSided, oNew...)
 					}
@@ -95,7 +104,8 @@ func LinkSites(sites []SiteCtx) (links []model.Link, paths []model.Path, oneSide
 			}
 		}
 	}
-	return links, paths, oneSided, nil
+	col.finish()
+	return links, paths, oneSided, cross, nil
 }
 
 // MaxPaths caps the paths one ComputePaths call emits: paths are the product
@@ -105,6 +115,10 @@ var MaxPaths = 50000
 
 // ComputePaths is base.py compute_paths().
 func ComputePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string) (paths []model.Path, lonely []model.OneSided) {
+	return computePaths(x, cx, tx, y, cy, ty, nil)
+}
+
+func computePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string, col *crossCollector) (paths []model.Path, lonely []model.OneSided) {
 	paths, lonely = []model.Path{}, []model.OneSided{}
 	ta := cx.TunnelByName(tx)
 	tb := cy.TunnelByName(ty)
@@ -155,8 +169,16 @@ func ComputePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string) (p
 		}
 	}
 	usedIn := map[string]bool{}
+	// inbound side of the cross-site analysis: services each inbound policy
+	// accepts vs. what the (explicit, non-synthesized) outbound policies send
+	inAtoms := map[string][]Atom{}
+	inUnknown := map[string]bool{}
+	inOuts := map[string][]model.Policy{}
 	for _, po := range outs {
 		found := false
+		var matched []model.Policy // inbound policies this one pairs with
+		var matchedAtoms []Atom    // union of the services that pass
+		atomsUnknown := false
 		poSrc := PolicyNets(cx, po.Srcaddr)
 		poDst := PolicyNets(cx, po.Dstaddr)
 		poSvc := PolicyAtoms(cx, po)
@@ -201,6 +223,24 @@ func ComputePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string) (p
 					}
 					found = true
 					usedIn[pi.ID] = true
+					// synthesized tunnel policies (selectors, ALL) say nothing
+					// about what a rule's author intended: leave them out
+					if !po.Tunnel && !pi.Tunnel {
+						if !slices.ContainsFunc(matched, func(m model.Policy) bool { return m.ID == pi.ID }) {
+							matched = append(matched, pi)
+						}
+						if svc == nil {
+							atomsUnknown = true
+							inUnknown[pi.ID] = true
+						} else {
+							matchedAtoms = append(matchedAtoms, svc...)
+							inAtoms[pi.ID] = append(inAtoms[pi.ID], svc...)
+						}
+						if !slices.ContainsFunc(inOuts[pi.ID], func(m model.Policy) bool { return m.ID == po.ID }) {
+							inOuts[pi.ID] = append(inOuts[pi.ID], po)
+						}
+						col.addPair(x, y, PolRef(x, po), PolRef(y, pi), svc)
+					}
 					paths = append(paths, model.Path{
 						FromSite: x, FromZone: zx, ToSite: y, ToZone: zy,
 						Tunnel:   tx + " ⇄ " + ty,
@@ -222,6 +262,15 @@ func ComputePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string) (p
 				}
 			}
 		}
+		if found && col != nil && len(matched) > 0 && !atomsUnknown && poSvc != nil && !hasAnyAtom(poSvc) && !po.Tunnel {
+			if left := SubtractAtoms(poSvc, matchedAtoms); len(left) > 0 {
+				via := make([]model.PolRef, 0, len(matched))
+				for _, m := range matched {
+					via = append(via, PolRef(y, m))
+				}
+				col.info.Partial = append(col.info.Partial, PartialRule{Site: x, PeerSite: y, Policy: PolRef(x, po), Left: left, Via: via})
+			}
+		}
 		if !found {
 			lonely = append(lonely, model.OneSided{
 				Site:      x,
@@ -230,6 +279,22 @@ func ComputePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string) (p
 				Reason: fmt.Sprintf("No policy on %s accepts this traffic from tunnel %s "+
 					"(or it cannot match the phase 2 selectors) – it is dropped there.", y, ty),
 			})
+		}
+	}
+	if col != nil {
+		for k := range inRes {
+			ip := &inRes[k]
+			pi := ip.p
+			if pi.Tunnel || inUnknown[pi.ID] || len(inOuts[pi.ID]) == 0 || ip.svc == nil || hasAnyAtom(ip.svc) {
+				continue
+			}
+			if left := SubtractAtoms(ip.svc, inAtoms[pi.ID]); len(left) > 0 {
+				via := make([]model.PolRef, 0, len(inOuts[pi.ID]))
+				for _, o := range inOuts[pi.ID] {
+					via = append(via, PolRef(x, o))
+				}
+				col.info.Partial = append(col.info.Partial, PartialRule{Site: y, PeerSite: x, Policy: PolRef(y, pi), Left: left, Via: via, Inbound: true})
+			}
 		}
 	}
 	for _, pi := range ins {
