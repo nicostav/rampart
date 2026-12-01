@@ -131,6 +131,7 @@ rules:
       weak_hash: [md5, sha1]
       min_dh_group: 14
       require_pfs: true
+      flag_aggressive: true
   - key: vpn-wg-no-psk
     check: vpn_wg_no_psk
     vendor: any

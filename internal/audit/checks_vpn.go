@@ -19,6 +19,8 @@ func init() {
 				WeakHash:   []string{"md5", "sha1"},
 				MinDHGroup: 14,
 				RequirePFS: true,
+
+				FlagAggressive: true,
 			}
 		},
 		Run: checkVPNWeakCrypto})
@@ -32,6 +34,9 @@ type weakCryptoParams struct {
 	WeakHash   []string `yaml:"weak_hash"`    // weak hash/auth algorithm tokens
 	MinDHGroup int      `yaml:"min_dh_group"` // minimum acceptable DH group
 	RequirePFS bool     `yaml:"require_pfs"`  // flag PFS disabled
+	// FlagAggressive flags IKEv1 aggressive mode (phase-1 "mode" /
+	// "exchange-mode" = aggressive)
+	FlagAggressive bool `yaml:"flag_aggressive"`
 }
 
 type wgPSKParams struct {
@@ -92,12 +97,18 @@ func checkVPNWeakCrypto(site *model.Site, _ *fwanalysis.Ctx, p any) []model.Find
 			}
 		}
 		for _, key := range sortedKeys(e.settings) {
-			val, ok := e.settings[key].(string)
-			if !ok {
+			// FortiGate stores every setting as a list (["3des-sha1"]),
+			// pfSense/OPNsense nest some as maps ({"name": "3des"}); the
+			// others use plain strings.
+			names := settingStrings(e.settings[key])
+			if len(names) == 0 {
 				continue
 			}
-			lv := strings.ToLower(val)
+			lv := strings.ToLower(strings.Join(names, " "))
 			lk := strings.ToLower(key)
+			if params.FlagAggressive && (lk == "mode" || lk == "exchange-mode") && strings.Contains(lv, "aggressive") {
+				emit("IKE aggressive mode in " + key + " (PSK hash can be captured and cracked offline)")
+			}
 			// weak algorithm tokens (handles "aes256-sha1", "sha256,md5", …)
 			for _, tok := range tokenRe.Split(lv, -1) {
 				if weakEnc[tok] {
@@ -138,6 +149,19 @@ func checkVPNWeakCrypto(site *model.Site, _ *fwanalysis.Ctx, p any) []model.Find
 		}
 	}
 	return out
+}
+
+// settingStrings is settingNames that also descends into nested maps (values
+// in key order), so {"name": "3des"} yields "3des".
+func settingStrings(v any) []string {
+	if m, ok := v.(map[string]any); ok {
+		var out []string
+		for _, k := range sortedKeys(m) {
+			out = append(out, settingStrings(m[k])...)
+		}
+		return out
+	}
+	return settingNames(v)
 }
 
 // modpGroup extracts the DH group number from "modp2048" (RFC 3526 groups:
