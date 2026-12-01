@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-27T22:24:00",
+ "generated": "2026-12-01T12:23:04",
  "sites": [
   {
    "meta": {
@@ -8,7 +8,7 @@
     "sources": [
      "mikrotik-anon.rsc"
     ],
-    "generated": "2026-11-27T22:24:00",
+    "generated": "2026-12-01T12:23:04",
     "config_date": "2026-11-23",
     "counters": false,
     "warnings": []
@@ -215,7 +215,10 @@
        "text": "Rule does not log all sessions"
       }
      ],
-     "summary": "Allow any address in (any) to reach any address in router on any service."
+     "summary": "Allow any address in (any) to reach any address in router on any service.",
+     "conditions": [
+      "connection-state=established,related,untracked"
+     ]
     },
     {
      "seq": 2,
@@ -297,7 +300,10 @@
        "text": "Rule does not log all sessions"
       }
      ],
-     "summary": "Allow any address in (any) to reach any address in (any) on any service."
+     "summary": "Allow any address in (any) to reach any address in (any) on any service.",
+     "conditions": [
+      "connection-state=established,related"
+     ]
     },
     {
      "seq": 4,
@@ -329,7 +335,10 @@
      "logtraffic": "disable",
      "comments": "DROP Invalid Traffic",
      "flags": [],
-     "summary": "Deny any address in (any) to reach any address in (any) on any service."
+     "summary": "Deny any address in (any) to reach any address in (any) on any service.",
+     "conditions": [
+      "connection-state=invalid"
+     ]
     },
     {
      "seq": 5,
@@ -1922,7 +1931,10 @@
        "text": "Rule does not log all sessions"
       }
      ],
-     "summary": "Allow any address in (any) to reach any address in (any) on any service."
+     "summary": "Allow any address in (any) to reach any address in (any) on any service.",
+     "conditions": [
+      "connection-state=established,related,untracked"
+     ]
     },
     {
      "seq": 47,
@@ -1954,7 +1966,10 @@
      "logtraffic": "all",
      "comments": "defconf: drop invalid",
      "flags": [],
-     "summary": "Deny any address in (any) to reach any address in router on any service."
+     "summary": "Deny any address in (any) to reach any address in router on any service.",
+     "conditions": [
+      "connection-state=invalid"
+     ]
     },
     {
      "seq": 48,
@@ -1986,7 +2001,10 @@
      "logtraffic": "disable",
      "comments": "defconf: drop invalid",
      "flags": [],
-     "summary": "Deny any address in (any) to reach any address in (any) on any service."
+     "summary": "Deny any address in (any) to reach any address in (any) on any service.",
+     "conditions": [
+      "connection-state=invalid"
+     ]
     }
    ],
    "flows": [

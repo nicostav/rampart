@@ -116,3 +116,16 @@ func TestAnyInterfacePolicyReachesTunnel(t *testing.T) {
 		t.Errorf("one-sided = %v, want none (internet rule is not a tunnel rule)", oneSidedIDs(one))
 	}
 }
+
+// A reply-only rule (connection-state without new) opens no new connections,
+// so it must not create paths or be reported one-sided.
+func TestReplyOnlyRulesAreIgnoredForPaths(t *testing.T) {
+	est := accept("est", "all", "all", []string{"(any)"}, []string{"(any)"})
+	est.Conditions = []string{"connection-state=established,related"}
+	hq := netCtx([]Tunnel{tun("ipsec:br", "10.10.0.0/16", "10.20.0.0/16")}, []model.Policy{est}, "10.10.0.0/16", "10.20.0.0/16")
+	br := netCtx([]Tunnel{tun("ipsec:hq", "10.20.0.0/16", "10.10.0.0/16")}, []model.Policy{est}, "10.10.0.0/16", "10.20.0.0/16")
+	paths, one := ComputePaths("HQ", hq, "ipsec:br", "BR", br, "ipsec:hq")
+	if len(paths) != 0 || len(one) != 0 {
+		t.Errorf("paths = %d, one-sided = %v", len(paths), oneSidedIDs(one))
+	}
+}

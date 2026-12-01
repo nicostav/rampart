@@ -115,13 +115,13 @@ func ComputePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string) (p
 	selDst := Intersect(ta.Remote, tb.Local)
 	var outs, ins []model.Policy
 	for _, p := range cx.Policies {
-		if p.Action == "accept" && p.Status != "disable" && reachesTunnel(p.Dstintf, p.Srcintf, tx) &&
+		if p.Action == "accept" && p.Status != "disable" && p.NewConnections() && reachesTunnel(p.Dstintf, p.Srcintf, tx) &&
 			!belongsToOtherTunnel(cx, p, p.Dstintf, tx, true) {
 			outs = append(outs, p)
 		}
 	}
 	for _, p := range cy.Policies {
-		if p.Action == "accept" && p.Status != "disable" && reachesTunnel(p.Srcintf, p.Dstintf, ty) &&
+		if p.Action == "accept" && p.Status != "disable" && p.NewConnections() && reachesTunnel(p.Srcintf, p.Dstintf, ty) &&
 			!belongsToOtherTunnel(cy, p, p.Srcintf, ty, false) {
 			ins = append(ins, p)
 		}

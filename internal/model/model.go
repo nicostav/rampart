@@ -5,7 +5,11 @@
 // byte-compatible (modulo formatting and the "generated" timestamps).
 package model
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+)
 
 // TopLevel is the root of data.json.
 type TopLevel struct {
@@ -78,6 +82,9 @@ type Finding struct {
 	Text     string `json:"text"`          // concrete detail (which rule/object/value)
 	Ref      string `json:"ref,omitempty"` // policy:<id> | object:<name> | zone:<name> | vpn:<name> | setting:<path>
 	CIS      string `json:"cis,omitempty"` // benchmark reference from rules.yaml
+	// Related is a second object this finding points at, same format as Ref
+	// (policy-shadowed: the earlier policy that covers Ref).
+	Related string `json:"related,omitempty"`
 }
 
 // Maybe is a tri-state JSON value used where Python emits a key only sometimes
@@ -134,6 +141,34 @@ type Policy struct {
 	Tunnel     bool     `json:"tunnel,omitempty"`      // mikrotik synthesized tunnel policies
 	SrcintfRaw []string `json:"srcintf_raw,omitempty"` // mikrotik negated-list raw value
 	DstintfRaw []string `json:"dstintf_raw,omitempty"`
+	// Match conditions the model does not understand (mikrotik: connection-state,
+	// packet-mark, …), as "key=value". Such a rule matches a subset of what its
+	// normalized fields say, so it must not be treated as covering other rules.
+	Conditions []string `json:"conditions,omitempty"`
+}
+
+// Narrowed reports whether the rule has match conditions beyond the
+// normalized fields (it matches less than interface/address/service say).
+func (p Policy) Narrowed() bool { return len(p.Conditions) > 0 }
+
+// NewConnections reports whether the rule can match the first packet of a
+// connection. A rule restricted to connection-state values without "new"
+// (the classic "accept established,related,untracked") only passes replies
+// and follow-ups of connections another rule already allowed.
+func (p Policy) NewConnections() bool {
+	for _, c := range p.Conditions {
+		v, ok := strings.CutPrefix(c, "connection-state=")
+		if !ok {
+			continue
+		}
+		negated := strings.HasPrefix(v, "!")
+		hasNew := slices.Contains(strings.Split(strings.TrimPrefix(v, "!"), ","), "new")
+		// "!x,y" matches every state except x,y, so it includes new unless listed
+		if negated == hasNew {
+			return false
+		}
+	}
+	return true
 }
 
 type Flow struct {

@@ -445,6 +445,7 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			Service: []string{svc}, Action: action, Status: status, Schedule: "",
 			Groups: []string{}, Users: users, Nat: nat, Poolname: nzS(poolname),
 			Logtraffic: logtraffic, Comments: e["comment"],
+			Conditions: mtUnmodelledConditions(e),
 		})
 	}
 
@@ -951,4 +952,27 @@ func mtSettings(e map[string]string) map[string]any {
 		out[k] = v
 	}
 	return redactSecrets(out)
+}
+
+// mtUnmodelledKeys are filter match keys that narrow a rule but are not part
+// of the normalized policy (interfaces, addresses, protocol/dst-port).
+// mtUnmodelledConditions keeps them as "key=value" so audit and path analysis
+// know the rule matches less than its normalized fields say.
+var mtUnmodelledKeys = []string{
+	"connection-state", "connection-nat-state", "connection-mark", "connection-type",
+	"connection-bytes", "connection-limit", "connection-rate", "packet-mark", "routing-mark",
+	"layer7-protocol", "content", "tcp-flags", "icmp-options", "dscp", "time", "limit",
+	"random", "nth", "hotspot", "src-mac-address", "tls-host", "port", "src-port",
+	"in-bridge-port", "out-bridge-port", "in-bridge-port-list", "out-bridge-port-list",
+	"ipsec-policy", "packet-size", "ttl", "psd", "ingress-priority", "ipv4-options", "dst-address-type", "src-address-type",
+}
+
+func mtUnmodelledConditions(e map[string]string) []string {
+	var out []string
+	for _, k := range mtUnmodelledKeys {
+		if v := e[k]; v != "" {
+			out = append(out, k+"="+v)
+		}
+	}
+	return out
 }

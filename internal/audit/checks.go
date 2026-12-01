@@ -3,6 +3,7 @@ package audit
 import (
 	"fmt"
 	"net/netip"
+	"slices"
 	"strings"
 
 	"fwreview/internal/fwanalysis"
@@ -176,6 +177,14 @@ func newPolicyInfo(ctx *fwanalysis.Ctx, p model.Policy) *policyInfo {
 // matches (first-match semantics): then s is shadowed/redundant. Unknown
 // objects/services on either side disable the verdict (conservative).
 func (c *policyInfo) covers(s *policyInfo) bool {
+	// a rule with match conditions the model does not understand (e.g.
+	// connection-state) matches less than its fields say: it only covers
+	// rules that carry all of those conditions too
+	for _, cond := range c.pol.Conditions {
+		if !slices.Contains(s.pol.Conditions, cond) {
+			return false
+		}
+	}
 	if !c.srcIntf.covers(s.pol.Srcintf) || !c.dstIntf.covers(s.pol.Dstintf) {
 		return false
 	}
