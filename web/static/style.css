@@ -124,6 +124,8 @@ button.ghost:hover, .btn-ghost:hover { background: var(--surface-2); color: var(
 button.danger { color: var(--error); }
 button.danger:hover { background: var(--bg-elev-3); }
 button:disabled { opacity: 0.45; cursor: default; }
+#fw-table tr.row-disabled td:first-child, #fw-table tr.row-disabled .pname { opacity: 0.45; }
+#fw-table tr.row-disabled input[type=checkbox] { cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--brand-glow); outline-offset: 1px; border-color: var(--brand); }
 input:focus, select:focus { border-color: var(--brand); outline: 2px solid var(--brand-glow); }
 /* checkboxes keep the brand fill when checked, but no green ring when focused/hovered */

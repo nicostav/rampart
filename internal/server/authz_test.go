@@ -234,6 +234,23 @@ func TestReviewRejectsAnyForeignFirewall(t *testing.T) {
 	}
 }
 
+func TestReviewRejectsMixedTenants(t *testing.T) {
+	f := newAuthzFixture(t)
+	fw1 := f.firewall(t, f.t1)
+	fw2 := f.firewall(t, f.t2)
+	// "multi" may read both, but a review never spans tenants
+	code, _, _ := f.clients["multi"].do("POST", "/api/review", map[string]any{"ids": []string{fw1, fw2}}, "")
+	if code != http.StatusBadRequest {
+		t.Fatalf("mixed-tenant review = %d, want 400", code)
+	}
+	// enumeration: a caller who cannot read one id still gets the plain 404,
+	// never the tenant-mismatch answer (which would confirm the id exists)
+	code, _, _ = f.clients["t1viewer"].do("POST", "/api/review", map[string]any{"ids": []string{fw1, fw2}}, "")
+	if code != http.StatusNotFound {
+		t.Fatalf("foreign id in review = %d, want 404", code)
+	}
+}
+
 func TestCreateFirewallTenantSelection(t *testing.T) {
 	f := newAuthzFixture(t)
 	create := func(user string, body map[string]any) (int, firewallJSON) {

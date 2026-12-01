@@ -758,6 +758,15 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 		}
 		fws = append(fws, fw)
 	}
+	// a review compares firewalls of one tenant only. This runs after the
+	// authorization loop on purpose: every id is already known to be readable by
+	// the caller, so the answer reveals nothing about foreign or missing ids
+	for _, fw := range fws[1:] {
+		if fw.TenantID != fws[0].TenantID {
+			writeErr(w, http.StatusBadRequest, "a review can only combine firewalls of the same tenant")
+			return
+		}
+	}
 	seenSite := map[string]bool{}
 	for _, fw := range fws {
 		pr := s.cache.parseFirewall(s.Store, fw)

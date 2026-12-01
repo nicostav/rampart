@@ -75,8 +75,17 @@ function renderTable() {
     const cb = el("input");
     cb.type = "checkbox";
     cb.checked = SELECTED.has(fw.id);
+    // a review compares firewalls of one tenant: once one is picked, the others
+    // from different tenants are greyed out (the server enforces the same)
+    const locked = lockedTenant();
+    if (locked !== null && String(fw.tenant_id) !== locked) {
+      cb.disabled = true;
+      tr.classList.add("row-disabled");
+      tr.title = "Reviews can only combine firewalls of one tenant";
+    }
     cb.addEventListener("change", () => {
       if (cb.checked) SELECTED.add(fw.id); else SELECTED.delete(fw.id);
+      renderTable(); // re-evaluate which rows are selectable
       updateReviewBtn();
     });
     cbTd.append(cb);
@@ -174,8 +183,23 @@ function renderTable() {
     tr.append(act);
     tb.append(tr);
   }
+  const sel = selectableFWS();
+  $("#select-all").checked = sel.length > 0 && sel.every(f => SELECTED.has(f.id));
+}
+
+// tenant of the current selection, or null while nothing is selected
+function lockedTenant() {
+  const first = FWS.find(f => SELECTED.has(f.id));
+  return first ? String(first.tenant_id) : null;
+}
+
+// visible firewalls that may be (de)selected together with the current selection
+function selectableFWS() {
+  const locked = lockedTenant();
   const vis = visibleFWS();
-  $("#select-all").checked = vis.length > 0 && vis.every(f => SELECTED.has(f.id));
+  if (locked !== null) return vis.filter(f => String(f.tenant_id) === locked);
+  // nothing selected yet: "select all" takes the first visible firewall's tenant
+  return vis.length ? vis.filter(f => f.tenant_id === vis[0].tenant_id) : [];
 }
 
 function updateReviewBtn() {
@@ -434,7 +458,7 @@ async function uploadFiles(files) {
   $("#delete-confirm").addEventListener("click", confirmDelete);
 
   $("#select-all").addEventListener("change", e => {
-    if (e.target.checked) visibleFWS().forEach(f => SELECTED.add(f.id));
+    if (e.target.checked) selectableFWS().forEach(f => SELECTED.add(f.id));
     else visibleFWS().forEach(f => SELECTED.delete(f.id)); // only what is on screen
     renderTable();
     updateReviewBtn();
