@@ -132,6 +132,64 @@ rules:
       min_dh_group: 14
       require_pfs: true
       flag_aggressive: true
+  - key: object-unresolved
+    check: object_unresolved
+    vendor: any
+    category: object
+    severity: medium
+    title: "Group or alias references an undefined object"
+  - key: service-broad-range
+    check: service_broad_range
+    vendor: any
+    category: object
+    severity: medium
+    title: "Service or port alias covers a very wide port range"
+    params:
+      min_ports: 20000
+  - key: policy-cleartext-service
+    check: policy_cleartext_service
+    vendor: any
+    category: policy
+    severity: medium
+    title: "Allow rule carries a cleartext protocol"
+    cis: "CIS: avoid telnet/ftp/tftp/cleartext LDAP/NetBIOS/SNMPv1-2c; use encrypted variants"
+    params:
+      ports: [ftp:tcp/21, telnet:tcp/23, tftp:udp/69, pop3:tcp/110, imap:tcp/143, netbios-ssn:tcp/139, "rexec/rlogin:tcp/512-513"]
+      low_ports: [ldap:tcp/389, ldap:udp/389, snmp:udp/161]
+      max_span: 16
+  - key: nat-all-ports
+    check: nat_all_ports
+    vendor: fortigate,mikrotik,pfsense,opnsense
+    category: policy
+    severity: high
+    title: "NAT entry maps every port to the internal host"
+  - key: nat-cleartext-forward
+    check: nat_cleartext_forward
+    vendor: fortigate,mikrotik,pfsense,opnsense
+    category: policy
+    severity: high
+    title: "Port forward publishes a cleartext protocol"
+    params:
+      ports: [ftp:tcp/21, telnet:tcp/23, tftp:udp/69, pop3:tcp/110, imap:tcp/143, ldap:tcp/389, netbios-ssn:tcp/139, smb:tcp/445]
+  - key: mt-fasttrack-ipsec
+    check: mt_fasttrack_ipsec
+    vendor: mikrotik
+    category: settings
+    severity: medium
+    title: "Fasttrack without an IPsec exception"
+    cis: "MikroTik docs — fasttrack bypasses IPsec policies; exempt IPsec traffic"
+  - key: mt-srcnat-ipsec-exemption
+    check: mt_srcnat_ipsec_exemption
+    vendor: mikrotik
+    category: settings
+    severity: medium
+    title: "Source NAT without a no-NAT exemption for IPsec"
+  - key: bsd-floating-no-quick
+    check: bsd_floating_no_quick
+    vendor: pfsense,opnsense
+    category: policy
+    severity: medium
+    title: "Floating rule is not quick"
   - key: vpn-wg-no-psk
     check: vpn_wg_no_psk
     vendor: any
