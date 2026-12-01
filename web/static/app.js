@@ -46,7 +46,7 @@ let AUDITS = {};         // site id -> {findings, rules_version, rules_warnings}
 let DATA = null;         // current site
 let VIEW = null;
 let zoneColor = {};
-const state = { search: "", from: "", to: "", flag: "", zoneAny: "", zoneSide: null, terms: [], sort: "seq", dir: 1, mapRouter: false, mapNoDeny: false, mapView: "sankey", section: "map" };
+const state = { search: "", zoneAny: "", zoneSide: null, terms: [], sort: "seq", dir: 1, mapRouter: false, mapNoDeny: false, mapView: "sankey", section: "map" };
 const xstate = { search: "", dir: "", any: false, link: -1 }; // link = index into RAW.links, -1 = all
 const astate = { search: "", sev: "", cat: "" };
 
@@ -639,7 +639,7 @@ function bindFlowHandlers(container) {
   $$("[data-flow]", container).forEach(t => {
     t.addEventListener("click", () => {
       const [from, to] = t.dataset.flow.split("→");
-      state.from = from; state.to = to; state.zoneAny = ""; state.zoneSide = null;
+      setTerm("from", from); setTerm("to", to); state.zoneAny = ""; state.zoneSide = null;
       updateZoneSelection();
       renderMap();
       goSection("policies");
@@ -873,13 +873,12 @@ function setupPolicyFilters() {
   $("#f-box").addEventListener("click", e => { if (e.target.id === "f-box") box.focus(); });
   $("#policy-table tbody").addEventListener("click", e => {
     const n = e.target.closest("[data-fk]");
-    if (n && !String(getSelection()).trim()) addFilter(n.dataset.fk, n.dataset.fv);
+    if (n && !String(getSelection()).trim()) addFilter(n.dataset.fk, n.dataset.fv, e.shiftKey ? "or" : e.altKey ? "not" : "");
   });
-  $("#f-flag").addEventListener("change", e => { state.flag = e.target.value; renderPolicies(); });
   $("#f-nodeny").addEventListener("change", e => setNoDeny(e.target.checked));
   $("#f-reset").addEventListener("click", () => {
-    Object.assign(state, { search: "", from: "", to: "", flag: "", zoneAny: "", zoneSide: null, terms: [] });
-    $("#f-search").value = ""; $("#f-flag").value = "";
+    Object.assign(state, { search: "", zoneAny: "", zoneSide: null, terms: [] });
+    $("#f-search").value = "";
     updateZoneSelection(); renderMap();
     setNoDeny(false);
   });
@@ -891,9 +890,9 @@ function setupPolicyFilters() {
   }));
 }
 
-// Policy filters live as removable chips inside the search box (like PAN-OS).
-// Typing `key:value` + space/Enter turns the token into a chip; a custom
-// suggestion menu offers keys and values.
+// Policy filters live as removable tokens inside the search box (like PAN-OS).
+// Syntax: `key:value`  ·  `-key:value` (NOT)  ·  `key:a|b` (OR)  ·  values with spaces in "quotes".
+// Tokens are created on Enter; a custom suggestion menu offers keys and values.
 const FILTER_KEYS = {
   from:    { hint: "source zone" },
   to:      { hint: "destination zone" },
@@ -902,11 +901,17 @@ const FILTER_KEYS = {
   src:     { hint: "source address (name, IP, subnet)" },
   dst:     { hint: "destination address (name, IP, subnet)" },
   service: { hint: "service name or port" },
+  flag:    { hint: "finding on the rule (zero, all-service, …)" },
 };
 const FILTER_KEY_RE = Object.keys(FILTER_KEYS).join("|");
+const VALUE_RE = '(?:"[^"]*"|[^\\s"|]+)(?:\\|(?:"[^"]*"|[^\\s"|]+))*';
 const suggest = { items: [], active: -1 };
 
 function quoteIfNeeded(v) { return /\s/.test(v) ? `"${v}"` : v; }
+
+function flagCandidates() {
+  return [{ val: "any", hint: "any finding" }, ...Object.entries(FLAG_META).map(([k, m]) => ({ val: k, hint: m[1] }))];
+}
 
 // canonical value for a typed token, or "" when it is not valid
 function resolveTokenValue(key, raw) {
@@ -916,49 +921,56 @@ function resolveTokenValue(key, raw) {
     return z ? z.name : "";
   }
   if (key === "action") return n === "accept" || n === "deny" ? n : "";
+  if (key === "flag") return flagCandidates().some(c => c.val === n) ? n : "";
   return raw.trim();
 }
 
-function applyToken(key, val) {
-  if (key === "from") state.from = val;
-  else if (key === "to") state.to = val;
-  else if (key === "zone") { state.zoneAny = val; state.zoneSide = null; }
-  else if (!state.terms.some(t => t.key === key && t.val === val)) state.terms.push({ key, val });
+function splitValues(s) {
+  return [...s.matchAll(/"([^"]*)"|([^|"]+)/g)].map(m => m[1] ?? m[2]).filter(Boolean);
 }
 
-function extractTokens(force) {
+function applyToken(key, vals, neg = false) {
+  // a single positive zone also drives the network map
+  if (key === "zone" && !neg && vals.length === 1) { state.zoneAny = vals[0]; state.zoneSide = null; return; }
+  const sig = [...vals].sort().join("\n");
+  if (!state.terms.some(t => t.key === key && t.neg === neg && [...t.vals].sort().join("\n") === sig)) state.terms.push({ key, vals, neg });
+}
+
+// replace the positive from/to term (flow clicks)
+function setTerm(key, val) {
+  state.terms = state.terms.filter(t => !(t.key === key && !t.neg));
+  state.terms.push({ key, vals: [val], neg: false });
+}
+
+function extractTokens() {
   const box = $("#f-search");
-  const re = new RegExp(`(^|\\s)(${FILTER_KEY_RE}):(?:"([^"]+)"|(\\S+))(\\s|$)`, "g");
-  let changed = false, zone = false;
-  box.value = box.value.replace(re, (m, pre, key, quoted, bare, post) => {
-    if (!post && !force) return m; // still typing the value
-    const val = resolveTokenValue(key, quoted || bare);
-    if (!val) return m;
-    applyToken(key, val);
-    changed = true;
+  const re = new RegExp(`(^|\\s)([-!]?)(${FILTER_KEY_RE}):(${VALUE_RE})(?=\\s|$)`, "g");
+  let zone = false;
+  box.value = box.value.replace(re, (m, pre, neg, key, raw) => {
+    const vals = splitValues(raw).map(v => resolveTokenValue(key, v));
+    if (!vals.length || vals.some(v => !v)) return m;
+    applyToken(key, vals, !!neg);
     if (key === "zone") zone = true;
     return pre;
   }).replace(/^\s+/, "");
   if (zone) { updateZoneSelection(); renderMap(); }
-  return changed;
 }
 
 function commitSearch() {
-  extractTokens(true);
+  extractTokens();
   state.search = $("#f-search").value.trim().toLowerCase();
   renderPolicies();
 }
 
 function filterTokens() {
   const t = [];
-  if (state.zoneAny) t.push({ key: state.zoneSide === "L" ? "from" : state.zoneSide === "R" ? "to" : "zone", val: state.zoneAny, remove: clearZoneFilter });
-  if (state.from) t.push({ key: "from", val: state.from, remove: () => { state.from = ""; renderPolicies(); } });
-  if (state.to) t.push({ key: "to", val: state.to, remove: () => { state.to = ""; renderPolicies(); } });
-  for (const term of state.terms) t.push({ key: term.key, val: term.val, remove: () => { state.terms = state.terms.filter(x => x !== term); renderPolicies(); } });
+  if (state.zoneAny) t.push({ key: state.zoneSide === "L" ? "from" : state.zoneSide === "R" ? "to" : "zone", vals: [state.zoneAny], neg: false, remove: clearZoneFilter });
+  for (const term of state.terms) t.push({ ...term, remove: () => { state.terms = state.terms.filter(x => x !== term); renderPolicies(); } });
   return t;
 }
 
-// make a value in the policies table clickable: click adds it to the filter
+// make a value in the policies table clickable: click adds it to the filter,
+// shift+click adds it as an alternative (OR) to the existing token of that key
 function fclick(node, key, val) {
   node.dataset.fk = key;
   node.dataset.fv = val;
@@ -966,8 +978,12 @@ function fclick(node, key, val) {
   return node;
 }
 
-function addFilter(key, val) {
-  applyToken(key, val);
+function addFilter(key, val, mode) {
+  if (mode === "or") {
+    const t = state.terms.find(t => t.key === key && !t.neg);
+    if (t) { if (!t.vals.includes(val)) t.vals = [...t.vals, val]; renderPolicies(); return; }
+  }
+  applyToken(key, [val], mode === "not");
   if (key === "zone") { updateZoneSelection(); renderMap(); }
   renderPolicies();
 }
@@ -979,20 +995,23 @@ function removeLastToken() {
 
 function renderFilterTokens() {
   $("#f-tokens").replaceChildren(...filterTokens().map(t => {
-    const c = el("span", `ftoken k-${t.key}`);
-    c.append(el("span", "ftoken-k", t.key));
+    const c = el("span", `ftoken k-${t.key}${t.neg ? " neg" : ""}`);
+    c.append(el("span", "ftoken-k", t.neg ? `not ${t.key}` : t.key));
     const v = el("span", "ftoken-v");
-    if (zoneColor[t.val] && (t.key === "from" || t.key === "to" || t.key === "zone")) {
-      const sw = el("span", "zone-swatch");
-      sw.style.background = zoneColor[t.val];
-      v.append(sw);
-    }
-    v.append(el("span", t.key === "action" ? `act-${t.val === "accept" ? "accept" : "deny"}` : null, t.val));
+    t.vals.forEach((val, i) => {
+      if (i) v.append(el("span", "ftoken-or", "or"));
+      if (zoneColor[val] && (t.key === "from" || t.key === "to" || t.key === "zone")) {
+        const sw = el("span", "zone-swatch");
+        sw.style.background = zoneColor[val];
+        v.append(sw);
+      }
+      v.append(el("span", t.key === "action" ? `act-${val === "accept" ? "accept" : "deny"}` : null, val));
+    });
     c.append(v);
     const x = el("button", "ftoken-x", "×");
     x.type = "button";
     x.title = "Remove filter";
-    x.setAttribute("aria-label", `Remove ${t.key} filter ${t.val}`);
+    x.setAttribute("aria-label", `Remove ${t.key} filter`);
     x.addEventListener("click", () => { t.remove(); $("#f-search").focus(); });
     c.append(x);
     return c;
@@ -1000,16 +1019,22 @@ function renderFilterTokens() {
 }
 
 // ----- suggestion menu -----
+// the token being typed: optional -/! prefix, optional key:, then the last |-separated value
 function currentToken() {
   const v = $("#f-search").value;
-  const m = new RegExp(`(?:^|\\s)(?:(${FILTER_KEY_RE}):)?("[^"]*|\\S*)$`).exec(v);
+  const m = new RegExp(`(?:^|\\s)([-!]?)(?:(${FILTER_KEY_RE}):)?("[^"]*|\\S*)$`).exec(v);
   const start = m.index + (m[0].length - m[0].trimStart().length);
-  return { start, key: m[1] || "", text: (m[2] || "").replace(/^"/, "") };
+  const body = m[3] || "";
+  const bar = body.lastIndexOf("|");
+  const seg = bar >= 0 && !/^"[^"]*$/.test(body) ? body.slice(bar + 1) : body;
+  const segStart = v.length - seg.length;
+  return { start, neg: m[1], key: m[2] || "", text: seg.replace(/^"/, ""), segStart };
 }
 
 function valueCandidates(key) {
   if (key === "from" || key === "to" || key === "zone") return DATA.zones.map(z => ({ val: z.name, hint: KIND_LABEL[z.kind] || z.kind || "" }));
   if (key === "action") return [{ val: "accept", hint: "" }, { val: "deny", hint: "" }];
+  if (key === "flag") return flagCandidates();
   if (key === "src" || key === "dst") return Object.keys(DATA.addresses).map(n => ({ val: n, hint: (DATA.addresses[n].values || []).slice(0, 2).join(", ") }));
   if (key === "service") return Object.keys(DATA.services).map(n => ({ val: n, hint: (DATA.services[n].values || []).slice(0, 2).join(", ") }));
   return [];
@@ -1025,13 +1050,13 @@ function updateSuggest() {
       .filter(c => c.val.toLowerCase().includes(q))
       .sort((a, b) => (b.val.toLowerCase().startsWith(q) ? 1 : 0) - (a.val.toLowerCase().startsWith(q) ? 1 : 0))
       .slice(0, 50)
-      .map(c => ({ label: c.val, hint: c.hint, insert: `${tok.key}:${quoteIfNeeded(c.val)} `, key: tok.key }));
+      .map(c => ({ label: c.val, hint: c.hint, cut: tok.segStart, insert: `${quoteIfNeeded(c.val)} ` }));
   } else if (tok.text.includes(":")) {
     items = [];
   } else {
     items = Object.entries(FILTER_KEYS)
       .filter(([k]) => k.startsWith(q))
-      .map(([k, d]) => ({ label: `${k}:`, hint: d.hint, insert: `${k}:`, keyOnly: true }));
+      .map(([k, d]) => ({ label: `${tok.neg}${k}:`, hint: d.hint, cut: tok.start, insert: `${tok.neg}${k}:`, keyOnly: true }));
   }
   suggest.items = items;
   suggest.active = -1;
@@ -1058,8 +1083,7 @@ function pickSuggestion(i) {
   const it = suggest.items[i];
   if (!it) return;
   const box = $("#f-search");
-  const tok = currentToken();
-  box.value = box.value.slice(0, tok.start) + it.insert;
+  box.value = box.value.slice(0, it.cut) + it.insert;
   box.focus();
   if (it.keyOnly) { updateSuggest(); return; }
   commitSearch();
@@ -1102,12 +1126,16 @@ function wordMatches(word, q, qn, qip) {
   return Math.floor(base / size) === Math.floor(qip / size); // q inside addr/bits
 }
 
-function termMatches(p, t) {
-  if (t.key === "action") return p.action === t.val;
-  const names = t.key === "src" ? p.srcaddr : t.key === "dst" ? p.dstaddr : p.service;
-  const dict = t.key === "service" ? DATA.services : DATA.addresses;
-  const q = t.val.toLowerCase();
-  const qn = t.key === "service" && /^\d+$/.test(q) ? +q : null;
+function matchOne(p, key, val) {
+  if (key === "action") return p.action === val;
+  if (key === "from") return p.srcintf.includes(val);
+  if (key === "to") return p.dstintf.includes(val);
+  if (key === "zone") return p.srcintf.includes(val) || p.dstintf.includes(val);
+  if (key === "flag") return val === "any" ? p.flags.length > 0 : p.flags.some(f => f.key === val);
+  const names = key === "src" ? p.srcaddr : key === "dst" ? p.dstaddr : p.service;
+  const dict = key === "service" ? DATA.services : DATA.addresses;
+  const q = val.toLowerCase();
+  const qn = key === "service" && /^\d+$/.test(q) ? +q : null;
   const qip = ip4(q);
   return names.some(n => {
     if (n.toLowerCase() === q) return true;
@@ -1118,6 +1146,10 @@ function termMatches(p, t) {
   });
 }
 
+function termMatches(p, t) {
+  return t.neg !== t.vals.some(v => matchOne(p, t.key, v));
+}
+
 function policyVisible(p, hay) {
   // "hide deny flows" also filters the policies table: deny rules are hidden
   if (state.mapNoDeny && p.action === "deny") return false;
@@ -1126,11 +1158,7 @@ function policyVisible(p, hay) {
     else if (state.zoneSide === "R" && !p.dstintf.includes(state.zoneAny)) return false;
     else if (!state.zoneSide && !p.srcintf.includes(state.zoneAny) && !p.dstintf.includes(state.zoneAny)) return false;
   }
-  if (state.from && !p.srcintf.includes(state.from)) return false;
-  if (state.to && !p.dstintf.includes(state.to)) return false;
   for (const t of state.terms) if (!termMatches(p, t)) return false;
-  if (state.flag === "__any" && !p.flags.length) return false;
-  if (state.flag && state.flag !== "__any" && !p.flags.some(f => f.key === state.flag)) return false;
   if (state.search && !hay.includes(state.search)) return false;
   return true;
 }

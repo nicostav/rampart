@@ -100,25 +100,14 @@
           <div class="section-head">
             <h2>Firewall policies</h2>
             <span id="policy-count" class="muted"></span>
-            <span class="muted">· click a zone, address, service or action to filter</span>
+            <span class="muted">· click a value to filter (Shift = or, Alt = exclude)</span>
           </div>
           <div class="filters">
-            <div class="filterbox" id="f-box" title="Free text, or from: to: zone: action: src: dst: service: (press Enter to search)">
+            <div class="filterbox" id="f-box" title="Free text, or from: to: zone: action: src: dst: service: flag: · -key: excludes · a|b = or (press Enter to search)">
               <span id="f-tokens" class="filter-tokens"></span>
               <input id="f-search" type="text" autocomplete="off" placeholder="Filter rules…  e.g. from:wan service:443" aria-label="Search policies">
               <div id="f-menu" class="suggest" role="listbox" hidden></div>
             </div>
-            <label>Flag <select id="f-flag">
-              <option value="">any</option>
-              <option value="__any">any finding</option>
-              <option value="all-service">ALL services</option>
-              <option value="zero">0 B traffic</option>
-              <option value="zone-mismatch">zone mismatch</option>
-              <option value="any-source">any source from internet</option>
-              <option value="log">not fully logged</option>
-              <option value="no-inspection">no security profiles</option>
-              <option value="unnamed">no name</option>
-            </select></label>
             <label><input type="checkbox" id="f-nodeny" title="Hide deny rules in this table (same as 'hide deny flows' in the network tab)"> hide deny rules</label>
             <button id="f-reset" type="button">Reset</button>
           </div>
