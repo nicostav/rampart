@@ -46,7 +46,7 @@ let AUDITS = {};         // site id -> {findings, rules_version, rules_warnings}
 let DATA = null;         // current site
 let VIEW = null;
 let zoneColor = {};
-const state = { search: "", from: "", to: "", flag: "", zoneAny: "", zoneSide: null, sort: "seq", dir: 1, mapRouter: false, mapNoDeny: false, mapView: "sankey", section: "map" };
+const state = { search: "", from: "", to: "", flag: "", zoneAny: "", zoneSide: null, terms: [], sort: "seq", dir: 1, mapRouter: false, mapNoDeny: false, mapView: "sankey", section: "map" };
 const xstate = { search: "", dir: "", any: false, link: -1 }; // link = index into RAW.links, -1 = all
 const astate = { search: "", sev: "", cat: "" };
 
@@ -640,7 +640,6 @@ function bindFlowHandlers(container) {
     t.addEventListener("click", () => {
       const [from, to] = t.dataset.flow.split("→");
       state.from = from; state.to = to; state.zoneAny = ""; state.zoneSide = null;
-      $("#f-from").value = from; $("#f-to").value = to;
       updateZoneSelection();
       renderMap();
       goSection("policies");
@@ -857,14 +856,31 @@ function renderMatrix() {
 
 // ---------- policies ----------
 function setupPolicyFilters() {
-  $("#f-search").addEventListener("input", e => { state.search = e.target.value.trim().toLowerCase(); renderPolicies(); });
-  $("#f-from").addEventListener("change", e => { state.from = e.target.value; renderPolicies(); });
-  $("#f-to").addEventListener("change", e => { state.to = e.target.value; renderPolicies(); });
+  const box = $("#f-search");
+  // searching (and turning tokens into chips) happens only on Enter / picking a suggestion
+  box.addEventListener("input", updateSuggest);
+  box.addEventListener("focus", updateSuggest);
+  box.addEventListener("blur", () => { $("#f-menu").hidden = true; });
+  box.addEventListener("keydown", e => {
+    const open = !$("#f-menu").hidden;
+    if (e.key === "ArrowDown" && open) { e.preventDefault(); moveSuggest(1); }
+    else if (e.key === "ArrowUp" && open) { e.preventDefault(); moveSuggest(-1); }
+    else if ((e.key === "Enter" || e.key === "Tab") && open && suggest.active >= 0) { e.preventDefault(); pickSuggestion(suggest.active); }
+    else if (e.key === "Escape" && open) { e.preventDefault(); $("#f-menu").hidden = true; }
+    else if (e.key === "Enter") { commitSearch(); updateSuggest(); }
+    else if (e.key === "Backspace" && !box.value) { removeLastToken(); updateSuggest(); }
+  });
+  $("#f-box").addEventListener("click", e => { if (e.target.id === "f-box") box.focus(); });
+  $("#policy-table tbody").addEventListener("click", e => {
+    const n = e.target.closest("[data-fk]");
+    if (n && !String(getSelection()).trim()) addFilter(n.dataset.fk, n.dataset.fv);
+  });
   $("#f-flag").addEventListener("change", e => { state.flag = e.target.value; renderPolicies(); });
   $("#f-nodeny").addEventListener("change", e => setNoDeny(e.target.checked));
   $("#f-reset").addEventListener("click", () => {
-    Object.assign(state, { search: "", from: "", to: "", flag: "", zoneAny: "", zoneSide: null });
-    $("#f-search").value = ""; $("#f-from").value = ""; $("#f-to").value = ""; $("#f-flag").value = "";
+    Object.assign(state, { search: "", from: "", to: "", flag: "", zoneAny: "", zoneSide: null, terms: [] });
+    $("#f-search").value = ""; $("#f-flag").value = "";
+    updateZoneSelection(); renderMap();
     setNoDeny(false);
   });
   $$("#policy-table th[data-sort]").forEach(th => th.addEventListener("click", () => {
@@ -875,11 +891,179 @@ function setupPolicyFilters() {
   }));
 }
 
-function fillZoneSelect(sel) {
-  const cur = sel.value;
-  sel.replaceChildren(new Option("any zone", ""));
-  DATA.zones.forEach(z => sel.append(new Option(z.name, z.name)));
-  sel.value = cur;
+// Policy filters live as removable chips inside the search box (like PAN-OS).
+// Typing `key:value` + space/Enter turns the token into a chip; a custom
+// suggestion menu offers keys and values.
+const FILTER_KEYS = {
+  from:    { hint: "source zone" },
+  to:      { hint: "destination zone" },
+  zone:    { hint: "source or destination zone" },
+  action:  { hint: "accept | deny" },
+  src:     { hint: "source address (name, IP, subnet)" },
+  dst:     { hint: "destination address (name, IP, subnet)" },
+  service: { hint: "service name or port" },
+};
+const FILTER_KEY_RE = Object.keys(FILTER_KEYS).join("|");
+const suggest = { items: [], active: -1 };
+
+function quoteIfNeeded(v) { return /\s/.test(v) ? `"${v}"` : v; }
+
+// canonical value for a typed token, or "" when it is not valid
+function resolveTokenValue(key, raw) {
+  const n = raw.toLowerCase();
+  if (key === "from" || key === "to" || key === "zone") {
+    const z = DATA.zones.find(z => z.name.toLowerCase() === n);
+    return z ? z.name : "";
+  }
+  if (key === "action") return n === "accept" || n === "deny" ? n : "";
+  return raw.trim();
+}
+
+function applyToken(key, val) {
+  if (key === "from") state.from = val;
+  else if (key === "to") state.to = val;
+  else if (key === "zone") { state.zoneAny = val; state.zoneSide = null; }
+  else if (!state.terms.some(t => t.key === key && t.val === val)) state.terms.push({ key, val });
+}
+
+function extractTokens(force) {
+  const box = $("#f-search");
+  const re = new RegExp(`(^|\\s)(${FILTER_KEY_RE}):(?:"([^"]+)"|(\\S+))(\\s|$)`, "g");
+  let changed = false, zone = false;
+  box.value = box.value.replace(re, (m, pre, key, quoted, bare, post) => {
+    if (!post && !force) return m; // still typing the value
+    const val = resolveTokenValue(key, quoted || bare);
+    if (!val) return m;
+    applyToken(key, val);
+    changed = true;
+    if (key === "zone") zone = true;
+    return pre;
+  }).replace(/^\s+/, "");
+  if (zone) { updateZoneSelection(); renderMap(); }
+  return changed;
+}
+
+function commitSearch() {
+  extractTokens(true);
+  state.search = $("#f-search").value.trim().toLowerCase();
+  renderPolicies();
+}
+
+function filterTokens() {
+  const t = [];
+  if (state.zoneAny) t.push({ key: state.zoneSide === "L" ? "from" : state.zoneSide === "R" ? "to" : "zone", val: state.zoneAny, remove: clearZoneFilter });
+  if (state.from) t.push({ key: "from", val: state.from, remove: () => { state.from = ""; renderPolicies(); } });
+  if (state.to) t.push({ key: "to", val: state.to, remove: () => { state.to = ""; renderPolicies(); } });
+  for (const term of state.terms) t.push({ key: term.key, val: term.val, remove: () => { state.terms = state.terms.filter(x => x !== term); renderPolicies(); } });
+  return t;
+}
+
+// make a value in the policies table clickable: click adds it to the filter
+function fclick(node, key, val) {
+  node.dataset.fk = key;
+  node.dataset.fv = val;
+  node.classList.add("fclick");
+  return node;
+}
+
+function addFilter(key, val) {
+  applyToken(key, val);
+  if (key === "zone") { updateZoneSelection(); renderMap(); }
+  renderPolicies();
+}
+
+function removeLastToken() {
+  const t = filterTokens();
+  if (t.length) t[t.length - 1].remove();
+}
+
+function renderFilterTokens() {
+  $("#f-tokens").replaceChildren(...filterTokens().map(t => {
+    const c = el("span", `ftoken k-${t.key}`);
+    c.append(el("span", "ftoken-k", t.key));
+    const v = el("span", "ftoken-v");
+    if (zoneColor[t.val] && (t.key === "from" || t.key === "to" || t.key === "zone")) {
+      const sw = el("span", "zone-swatch");
+      sw.style.background = zoneColor[t.val];
+      v.append(sw);
+    }
+    v.append(el("span", t.key === "action" ? `act-${t.val === "accept" ? "accept" : "deny"}` : null, t.val));
+    c.append(v);
+    const x = el("button", "ftoken-x", "×");
+    x.type = "button";
+    x.title = "Remove filter";
+    x.setAttribute("aria-label", `Remove ${t.key} filter ${t.val}`);
+    x.addEventListener("click", () => { t.remove(); $("#f-search").focus(); });
+    c.append(x);
+    return c;
+  }));
+}
+
+// ----- suggestion menu -----
+function currentToken() {
+  const v = $("#f-search").value;
+  const m = new RegExp(`(?:^|\\s)(?:(${FILTER_KEY_RE}):)?("[^"]*|\\S*)$`).exec(v);
+  const start = m.index + (m[0].length - m[0].trimStart().length);
+  return { start, key: m[1] || "", text: (m[2] || "").replace(/^"/, "") };
+}
+
+function valueCandidates(key) {
+  if (key === "from" || key === "to" || key === "zone") return DATA.zones.map(z => ({ val: z.name, hint: KIND_LABEL[z.kind] || z.kind || "" }));
+  if (key === "action") return [{ val: "accept", hint: "" }, { val: "deny", hint: "" }];
+  if (key === "src" || key === "dst") return Object.keys(DATA.addresses).map(n => ({ val: n, hint: (DATA.addresses[n].values || []).slice(0, 2).join(", ") }));
+  if (key === "service") return Object.keys(DATA.services).map(n => ({ val: n, hint: (DATA.services[n].values || []).slice(0, 2).join(", ") }));
+  return [];
+}
+
+function updateSuggest() {
+  const menu = $("#f-menu");
+  const tok = currentToken();
+  const q = tok.text.toLowerCase();
+  let items;
+  if (tok.key) {
+    items = valueCandidates(tok.key)
+      .filter(c => c.val.toLowerCase().includes(q))
+      .sort((a, b) => (b.val.toLowerCase().startsWith(q) ? 1 : 0) - (a.val.toLowerCase().startsWith(q) ? 1 : 0))
+      .slice(0, 50)
+      .map(c => ({ label: c.val, hint: c.hint, insert: `${tok.key}:${quoteIfNeeded(c.val)} `, key: tok.key }));
+  } else if (tok.text.includes(":")) {
+    items = [];
+  } else {
+    items = Object.entries(FILTER_KEYS)
+      .filter(([k]) => k.startsWith(q))
+      .map(([k, d]) => ({ label: `${k}:`, hint: d.hint, insert: `${k}:`, keyOnly: true }));
+  }
+  suggest.items = items;
+  suggest.active = -1;
+  menu.replaceChildren(...items.map((it, i) => {
+    const row = el("div", "suggest-item");
+    row.setAttribute("role", "option");
+    row.append(el("span", "suggest-label", it.label));
+    if (it.hint) row.append(el("span", "suggest-hint", it.hint));
+    row.addEventListener("mousedown", e => { e.preventDefault(); pickSuggestion(i); });
+    return row;
+  }));
+  menu.hidden = !items.length || document.activeElement !== $("#f-search");
+}
+
+function moveSuggest(d) {
+  const rows = $$("#f-menu .suggest-item");
+  if (!rows.length) return;
+  suggest.active = (suggest.active + d + rows.length) % rows.length;
+  rows.forEach((r, i) => r.classList.toggle("active", i === suggest.active));
+  rows[suggest.active].scrollIntoView({ block: "nearest" });
+}
+
+function pickSuggestion(i) {
+  const it = suggest.items[i];
+  if (!it) return;
+  const box = $("#f-search");
+  const tok = currentToken();
+  box.value = box.value.slice(0, tok.start) + it.insert;
+  box.focus();
+  if (it.keyOnly) { updateSuggest(); return; }
+  commitSearch();
+  updateSuggest();
 }
 
 function buildHaystack(p) {
@@ -896,6 +1080,44 @@ function buildHaystack(p) {
   return parts.join(" ").toLowerCase();
 }
 
+// src:/dst:/service: match whole tokens, never substrings (service:443 must not hit 8443).
+function ip4(s) {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(s);
+  return m && m.slice(1).every(x => +x < 256) ? (((+m[1] * 256 + +m[2]) * 256 + +m[3]) * 256 + +m[4]) : null;
+}
+
+function wordMatches(word, q, qn, qip) {
+  if (word === q) return true;
+  if (qn !== null) { // numeric port: exact, or inside a range "a-b"
+    const r = /^(\d+)-(\d+)$/.exec(word);
+    return !!r && +r[1] <= qn && qn <= +r[2];
+  }
+  const [addr, bits] = word.split("/");
+  if (bits === undefined) return false;
+  if (addr === q) return true;
+  if (qip === null || !/^\d+$/.test(bits) || +bits > 32) return false;
+  const base = ip4(addr);
+  if (base === null) return false;
+  const size = 2 ** (32 - +bits);
+  return Math.floor(base / size) === Math.floor(qip / size); // q inside addr/bits
+}
+
+function termMatches(p, t) {
+  if (t.key === "action") return p.action === t.val;
+  const names = t.key === "src" ? p.srcaddr : t.key === "dst" ? p.dstaddr : p.service;
+  const dict = t.key === "service" ? DATA.services : DATA.addresses;
+  const q = t.val.toLowerCase();
+  const qn = t.key === "service" && /^\d+$/.test(q) ? +q : null;
+  const qip = ip4(q);
+  return names.some(n => {
+    if (n.toLowerCase() === q) return true;
+    const o = dict[n] || {};
+    const words = [n, ...(o.values || []), ...(o.resolved || []), ...(o.members || [])]
+      .join(" ").toLowerCase().split(/[\s,()]+/).filter(Boolean);
+    return words.some(w => wordMatches(w, q, qn, qip));
+  });
+}
+
 function policyVisible(p, hay) {
   // "hide deny flows" also filters the policies table: deny rules are hidden
   if (state.mapNoDeny && p.action === "deny") return false;
@@ -906,6 +1128,7 @@ function policyVisible(p, hay) {
   }
   if (state.from && !p.srcintf.includes(state.from)) return false;
   if (state.to && !p.dstintf.includes(state.to)) return false;
+  for (const t of state.terms) if (!termMatches(p, t)) return false;
   if (state.flag === "__any" && !p.flags.length) return false;
   if (state.flag && state.flag !== "__any" && !p.flags.some(f => f.key === state.flag)) return false;
   if (state.search && !hay.includes(state.search)) return false;
@@ -914,8 +1137,7 @@ function policyVisible(p, hay) {
 
 function renderPolicies(highlightId) {
   if (!DATA) return;
-  fillZoneSelect($("#f-from"));
-  fillZoneSelect($("#f-to"));
+  renderFilterTokens();
   const tb = $("#policy-table tbody");
   tb.replaceChildren();
   const rows = DATA.policies
@@ -954,30 +1176,32 @@ function renderPolicies(highlightId) {
     }
     tr.append(nameTd);
 
-    const zt = el("td");
-    const fl = el("span", "cell-list");
-    (p.srcintf_raw || p.srcintf).forEach(z => fl.append(zoneBadge(z)));
-    zt.append(fl, el("span", "arrow", "→"));
-    const f2 = el("span", "cell-list");
-    (p.dstintf_raw || p.dstintf).forEach(z => f2.append(zoneBadge(z)));
-    zt.append(f2);
-    tr.append(zt);
+    const zoneCell = (raw, key) => {
+      const td = el("td"), list = el("span", "cell-list");
+      raw.forEach(z => {
+        const b = zoneBadge(z);
+        list.append(DATA.zones.some(x => x.name === z) ? fclick(b, key, z) : b);
+      });
+      td.append(list);
+      return td;
+    };
+    tr.append(zoneCell(p.srcintf_raw || p.srcintf, "from"), zoneCell(p.dstintf_raw || p.dstintf, "to"));
 
     const srcTd = el("td"), dstTd = el("td");
-    const s1 = el("span", "cell-list"); p.srcaddr.forEach(a => s1.append(addrChip(a, p.srcintf[0])));
-    const s2 = el("span", "cell-list"); p.dstaddr.forEach(a => s2.append(addrChip(a, p.dstintf[0])));
+    const s1 = el("span", "cell-list"); p.srcaddr.forEach(a => s1.append(fclick(addrChip(a, p.srcintf[0]), "src", a)));
+    const s2 = el("span", "cell-list"); p.dstaddr.forEach(a => s2.append(fclick(addrChip(a, p.dstintf[0]), "dst", a)));
     srcTd.append(s1); dstTd.append(s2);
     tr.append(srcTd, dstTd);
 
     const svcTd = el("td");
-    const sc = el("span", "cell-list"); p.service.forEach(s => sc.append(svcChip(s)));
+    const sc = el("span", "cell-list"); p.service.forEach(s => sc.append(fclick(svcChip(s), "service", s)));
     svcTd.append(sc);
     tr.append(svcTd);
 
     tr.append(el("td", null, [...p.groups, ...p.users].join(", ") || "–"));
 
     const act = el("td");
-    act.append(el("span", p.action === "accept" ? "act-accept" : "act-deny", p.action));
+    act.append(fclick(el("span", p.action === "accept" ? "act-accept" : "act-deny", p.action), "action", p.action));
     if (p.nat === "enable") act.append(el("div", "pcomment", `NAT: ${p.poolname.join(", ") || "yes"}`));
     if (p.status === "disable") act.append(el("div", "pcomment", "disabled"));
     if (p.logtraffic && p.logtraffic !== "all") act.append(el("div", "pcomment", `log: ${p.logtraffic}`));

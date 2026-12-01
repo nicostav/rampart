@@ -100,11 +100,14 @@
           <div class="section-head">
             <h2>Firewall policies</h2>
             <span id="policy-count" class="muted"></span>
+            <span class="muted">· click a zone, address, service or action to filter</span>
           </div>
           <div class="filters">
-            <input id="f-search" type="search" placeholder="Search name, object, service, group…" aria-label="Search policies">
-            <label>From <select id="f-from"><option value="">any zone</option></select></label>
-            <label>To <select id="f-to"><option value="">any zone</option></select></label>
+            <div class="filterbox" id="f-box" title="Free text, or from: to: zone: action: src: dst: service: (press Enter to search)">
+              <span id="f-tokens" class="filter-tokens"></span>
+              <input id="f-search" type="text" autocomplete="off" placeholder="Filter rules…  e.g. from:wan service:443" aria-label="Search policies">
+              <div id="f-menu" class="suggest" role="listbox" hidden></div>
+            </div>
             <label>Flag <select id="f-flag">
               <option value="">any</option>
               <option value="__any">any finding</option>
@@ -125,7 +128,8 @@
                 <th data-sort="seq" class="num" title="Evaluation order (top to bottom)">#</th>
                 <th data-sort="id">ID</th>
                 <th data-sort="name">Policy</th>
-                <th>From → To</th>
+                <th>From</th>
+                <th>To</th>
                 <th>Source</th>
                 <th>Destination</th>
                 <th>Services</th>
