@@ -93,6 +93,21 @@ func newBsObjects(tree *bsNode) *bsObjects {
 	var aliasNodes []*bsNode
 	aliasNodes = append(aliasNodes, tree.at("aliases").kids("alias")...)
 	aliasNodes = append(aliasNodes, tree.at("OPNsense", "Firewall", "Alias", "aliases").kids("alias")...)
+	// Address aliases can list other aliases by name (nested aliases, in any
+	// order): such entries become group members that resolve lazily.
+	nestable := map[string]bool{}
+	for _, a := range aliasNodes {
+		if v := a.val("enabled"); v == "0" || strings.EqualFold(v, "no") {
+			continue
+		}
+		switch strings.ToLower(a.val("type")) {
+		case "port", "ports", "urltable", "urltable_ports", "url":
+			continue
+		}
+		if n := a.val("name"); n != "" {
+			nestable[n] = true
+		}
+	}
 	for _, a := range aliasNodes {
 		name := a.val("name")
 		if name == "" {
@@ -118,11 +133,21 @@ func newBsObjects(tree *bsNode) *bsObjects {
 			o.setAddr(name, &addrDesc{Name: name, Kind: "address", Type: "dynamic",
 				Values: []string{"Dynamic (" + typ + ")"}, Comment: ptrStr(descr)})
 		default: // host | network | anything else: address entries
-			if len(entries) == 1 {
+			isRef := func(e string) bool {
+				_, isNet := toNet(e)
+				return !isNet && e != name && nestable[e]
+			}
+			if len(entries) == 1 && !isRef(entries[0]) {
 				o.setAddr(name, bsAddrEntry(name, entries[0], descr))
 			} else {
 				g := &addrDesc{Name: name, Kind: "group", Type: "group", Members: []string{}, Comment: ptrStr(descr)}
 				for _, e := range entries {
+					if isRef(e) {
+						if !slices.Contains(g.Members, e) {
+							g.Members = append(g.Members, e)
+						}
+						continue
+					}
 					member := name + "/" + e
 					o.setAddr(member, bsAddrEntry(member, e, ""))
 					if !slices.Contains(g.Members, member) {
