@@ -54,10 +54,59 @@ func usedWithMembers(names []string, direct func(string) bool, members func(stri
 	return used
 }
 
+// settingNames flattens a settings value (string, []string or []any) to the
+// strings in it.
+func settingNames(v any) []string {
+	switch x := v.(type) {
+	case string:
+		return []string{x}
+	case []string:
+		return x
+	case []any:
+		var out []string
+		for _, e := range x {
+			if s, ok := e.(string); ok {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+// vpnAddressRefs are the address objects referenced from VPN settings rather
+// than from policies (FortiGate phase-2 selector names, SSL-VPN source
+// addresses and tunnel pools, phase-1 mode-cfg address names).
+func vpnAddressRefs(site *model.Site) map[string]bool {
+	refs := map[string]bool{}
+	add := func(settings map[string]any, keys ...string) {
+		for _, k := range keys {
+			for _, n := range settingNames(settings[k]) {
+				refs[n] = true
+			}
+		}
+	}
+	for _, p1 := range append(append([]model.IPsec{}, site.VPN.IPsec...), site.VPN.Dialup...) {
+		add(p1.Settings, "ipv4-name", "ipv6-name", "ipv4-split-include", "ipv6-split-include")
+		for _, p2 := range p1.Phase2 {
+			add(p2.Settings, "src-name", "dst-name", "src-name6", "dst-name6")
+		}
+	}
+	add(site.VPN.SSL.Settings, "tunnel-ip-pools", "tunnel-ipv6-pools", "source-address", "source-address6")
+	return refs
+}
+
+// isPredefinedService: FortiGate ships its predefined services with a
+// category; services created by the admin are in category "Custom".
+func isPredefinedService(s model.Service) bool {
+	return s.Category != nil && *s.Category != "" && *s.Category != "Custom"
+}
+
 func checkObjectUnused(site *model.Site, _ *fwanalysis.Ctx, _ any) []model.Finding {
 	var out []model.Finding
+	vpnRefs := vpnAddressRefs(site)
 	addrUsed := usedWithMembers(sortedKeys(site.Addresses),
-		func(n string) bool { return len(site.Addresses[n].UsedIn) > 0 },
+		func(n string) bool { return len(site.Addresses[n].UsedIn) > 0 || vpnRefs[n] },
 		func(n string) []string { return site.Addresses[n].Members })
 	for _, name := range sortedKeys(site.Addresses) {
 		a := site.Addresses[name]
@@ -75,7 +124,7 @@ func checkObjectUnused(site *model.Site, _ *fwanalysis.Ctx, _ any) []model.Findi
 		func(n string) []string { return site.Services[n].Members })
 	for _, name := range sortedKeys(site.Services) {
 		s := site.Services[name]
-		if s.Kind == "builtin" || isAllSvc(name) {
+		if s.Kind == "builtin" || isAllSvc(name) || isPredefinedService(s) {
 			continue
 		}
 		if !svcUsed[name] {

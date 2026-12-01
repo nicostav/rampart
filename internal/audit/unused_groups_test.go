@@ -41,3 +41,37 @@ func TestObjectUnusedCountsGroupMembers(t *testing.T) {
 		}
 	}
 }
+
+// Objects referenced from VPN settings (not policies) are in use, and the
+// predefined (categorised) services are not the admin's to clean up.
+func TestObjectUnusedVPNRefsAndPredefinedServices(t *testing.T) {
+	rs := defaultRules(t)
+	site := testSite("fortigate", nil)
+	site.Addresses = map[string]model.Address{
+		"G_P2_LOCAL": {Name: "G_P2_LOCAL", Kind: "group", Type: "group", Members: []string{"N_P2_A"}},
+		"N_P2_A":     {Name: "N_P2_A", Kind: "address", Type: "ipmask"},
+		"N_P2_DST":   {Name: "N_P2_DST", Kind: "address", Type: "ipmask"},
+		"R_POOL":     {Name: "R_POOL", Kind: "address", Type: "iprange"},
+		"N_FREE":     {Name: "N_FREE", Kind: "address", Type: "ipmask"},
+	}
+	site.VPN.IPsec = []model.IPsec{{Name: "P1", Phase2: []model.NamedSettings{{Name: "P2", Settings: map[string]any{
+		"src-name": []any{"G_P2_LOCAL"}, "dst-name": []string{"N_P2_DST"}}}}}}
+	site.VPN.SSL.Settings = map[string]any{"tunnel-ip-pools": []any{"R_POOL"}}
+	pre, custom := "Network Services", "Custom"
+	site.Services = map[string]model.Service{
+		"TFTP":     {Name: "TFTP", Kind: "service", Category: &pre},
+		"TCP_9999": {Name: "TCP_9999", Kind: "service", Category: &custom},
+		"NOCAT":    {Name: "NOCAT", Kind: "service"},
+	}
+	got := strings.Join(keysOf(runRule(t, rs, "object-unused", site)), ";")
+	for _, want := range []string{"object:N_FREE", "object:TCP_9999", "object:NOCAT"} {
+		if !strings.Contains(got, want+"|") {
+			t.Errorf("%s should be reported unused: %s", want, got)
+		}
+	}
+	for _, bad := range []string{"G_P2_LOCAL", "N_P2_A", "N_P2_DST", "R_POOL", "TFTP"} {
+		if strings.Contains(got, "object:"+bad+"|") {
+			t.Errorf("%s must not be reported: %s", bad, got)
+		}
+	}
+}
