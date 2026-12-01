@@ -29,8 +29,36 @@ type noZoneParams struct {
 	OnlyUsed *bool `yaml:"only_used"`
 }
 
+// usedWithMembers returns the objects that count as used: those a policy uses
+// directly plus, at any nesting depth, every member of a used group (a host
+// that only sits in a group the rulebase uses is in use).
+func usedWithMembers(names []string, direct func(string) bool, members func(string) []string) map[string]bool {
+	used := map[string]bool{}
+	var queue []string
+	for _, n := range names {
+		if direct(n) {
+			used[n] = true
+			queue = append(queue, n)
+		}
+	}
+	for len(queue) > 0 {
+		n := queue[0]
+		queue = queue[1:]
+		for _, m := range members(n) {
+			if !used[m] {
+				used[m] = true
+				queue = append(queue, m)
+			}
+		}
+	}
+	return used
+}
+
 func checkObjectUnused(site *model.Site, _ *fwanalysis.Ctx, _ any) []model.Finding {
 	var out []model.Finding
+	addrUsed := usedWithMembers(sortedKeys(site.Addresses),
+		func(n string) bool { return len(site.Addresses[n].UsedIn) > 0 },
+		func(n string) []string { return site.Addresses[n].Members })
 	for _, name := range sortedKeys(site.Addresses) {
 		a := site.Addresses[name]
 		// builtins and address-list members ("LIST/member" — represented via
@@ -38,16 +66,19 @@ func checkObjectUnused(site *model.Site, _ *fwanalysis.Ctx, _ any) []model.Findi
 		if a.Kind == "builtin" || isAllAddr(name) || strings.Contains(name, "/") {
 			continue
 		}
-		if len(a.UsedIn) == 0 {
+		if !addrUsed[name] {
 			out = append(out, fmtFinding("object:"+name, "%s object not used in any policy", a.Kind))
 		}
 	}
+	svcUsed := usedWithMembers(sortedKeys(site.Services),
+		func(n string) bool { return len(site.Services[n].UsedIn) > 0 },
+		func(n string) []string { return site.Services[n].Members })
 	for _, name := range sortedKeys(site.Services) {
 		s := site.Services[name]
 		if s.Kind == "builtin" || isAllSvc(name) {
 			continue
 		}
-		if len(s.UsedIn) == 0 {
+		if !svcUsed[name] {
 			out = append(out, fmtFinding("object:"+name, "%s not used in any policy", s.Kind))
 		}
 	}
