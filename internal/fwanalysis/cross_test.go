@@ -116,3 +116,27 @@ func TestLinkSitesCrossPairs(t *testing.T) {
 		t.Fatalf("telnet pair = %+v (all pairs: %d)", telnet, len(cross.Pairs))
 	}
 }
+
+func TestLinkSitesCrossLinksAndVPN(t *testing.T) {
+	sites := crossSites()
+	sites[0].Ctx.Tunnels[0].Phase1 = "VPN_BR"
+	sites[1].Ctx.Tunnels[0].Phase1 = "peer-hq"
+	sites[0].Ctx.Data = &model.Site{VPN: model.VPN{IPsec: []model.IPsec{{Name: "VPN_BR"}}}}
+	_, _, _, cross, err := LinkSitesCross(sites)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cross.Links) != 1 {
+		t.Fatalf("links = %+v", cross.Links)
+	}
+	l := cross.Links[0]
+	if l.SiteA != "HQ" || l.SiteB != "BR" || l.Phase1A != "VPN_BR" || l.Phase1B != "peer-hq" || !l.SelectorsMatchExact {
+		t.Errorf("link = %+v", l)
+	}
+	if v := cross.VPN["HQ"]; v == nil || len(v.IPsec) != 1 {
+		t.Errorf("vpn data of HQ = %+v", v)
+	}
+	if _, ok := cross.VPN["BR"]; ok {
+		t.Error("a site without data must not appear in VPN")
+	}
+}

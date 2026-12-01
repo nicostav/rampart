@@ -32,10 +32,22 @@ type PartialRule struct {
 	Inbound bool
 }
 
+// CrossLink is one linked tunnel pair (both ends carry the other's networks).
+type CrossLink struct {
+	SiteA, SiteB        string
+	TunnelA, TunnelB    string
+	Phase1A, Phase1B    string // vpn.ipsec entry names ("" when unknown)
+	SelectorsMatchExact bool
+}
+
 // CrossInfo is everything cross-site checks need.
 type CrossInfo struct {
 	Pairs   []PairAtoms
 	Partial []PartialRule
+	Links   []CrossLink
+	// VPN is each site's vpn section (site id -> data), to read phase 1/2
+	// settings of a link's tunnels
+	VPN map[string]*model.VPN
 }
 
 // SubtractAtoms returns what is left of a after removing b (same protocol,

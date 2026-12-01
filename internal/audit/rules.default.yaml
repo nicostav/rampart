@@ -205,6 +205,12 @@ rules:
     params:
       ports: [ftp:tcp/21, telnet:tcp/23, tftp:udp/69, pop3:tcp/110, imap:tcp/143, netbios-ssn:tcp/139, "rexec/rlogin:tcp/512-513"]
       max_span: 16
+  - key: cross-vpn-lifetime
+    check: cross_vpn_lifetime
+    vendor: any
+    category: vpn
+    severity: low
+    title: "VPN lifetime differs between the two ends"
   - key: vpn-wg-no-psk
     check: vpn_wg_no_psk
     vendor: any

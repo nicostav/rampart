@@ -58,7 +58,12 @@ func LinkSites(sites []SiteCtx) (links []model.Link, paths []model.Path, oneSide
 // LinkSitesCross is LinkSites plus the cross-site facts the audit needs
 // (per policy pair services, rules that are only partly usable).
 func LinkSitesCross(sites []SiteCtx) (links []model.Link, paths []model.Path, oneSided []model.OneSided, cross *CrossInfo, err error) {
-	cross = &CrossInfo{}
+	cross = &CrossInfo{VPN: map[string]*model.VPN{}}
+	for _, st := range sites {
+		if st.Ctx != nil && st.Ctx.Data != nil {
+			cross.VPN[st.ID] = &st.Ctx.Data.VPN
+		}
+	}
 	col := newCrossCollector(cross)
 	links, paths, oneSided = []model.Link{}, []model.Path{}, []model.OneSided{}
 	for i, xa := range sites {
@@ -76,6 +81,8 @@ func LinkSitesCross(sites []SiteCtx) (links []model.Link, paths []model.Path, on
 						B:              model.LinkEnd{Site: xb.ID, Tunnel: sb.Name, Local: nz(sb.LocalNames), Remote: nz(sb.RemoteNames)},
 						SelectorsMatch: exact,
 					})
+					cross.Links = append(cross.Links, CrossLink{SiteA: xa.ID, SiteB: xb.ID, TunnelA: sa.Name, TunnelB: sb.Name,
+						Phase1A: sa.Phase1, Phase1B: sb.Phase1, SelectorsMatchExact: exact})
 					for _, side := range []struct {
 						c           *Ctx
 						t, peer, pt string
