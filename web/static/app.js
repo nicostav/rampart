@@ -819,7 +819,7 @@ function fillZoneSelect(sel) {
 
 function buildHaystack(p) {
   const parts = [p.name, p.comments, p.id, ...p.srcintf, ...p.dstintf, ...p.srcaddr, ...p.dstaddr,
-    ...p.service, ...p.groups, ...p.users, p.summary];
+    ...p.service, ...p.groups, ...p.users, p.summary, ...(p.conditions || [])];
   for (const a of [...p.srcaddr, ...p.dstaddr]) {
     const o = DATA.addresses[a];
     if (o) parts.push(...(o.values || []), ...(o.resolved || []));
@@ -882,6 +882,11 @@ function renderPolicies(highlightId) {
     nameTd.append(el("div", "pname", p.name || (p.chain ? `${p.chain} rule` : "(no name)")));
     if (p.summary) nameTd.append(el("div", "psum", p.summary));
     if (p.comments && p.comments !== p.name) nameTd.append(el("div", "pcomment", p.comments));
+    if (p.conditions && p.conditions.length) {
+      const c = el("div", "pcomment pcond", `Also matches: ${p.conditions.join(", ")}`);
+      c.title = "Match conditions the tool does not evaluate; this rule matches less than its zones, addresses and services say.";
+      nameTd.append(c);
+    }
     tr.append(nameTd);
 
     const zt = el("td");
@@ -924,6 +929,9 @@ function renderPolicies(highlightId) {
 
     const fTd = el("td");
     const fc = el("span", "cell-list"); p.flags.forEach(f => fc.append(flagChip(f)));
+    const sh = shadowIndex();
+    const shadowedBy = sh.by.get(p.id);
+    if (shadowedBy) fc.append(shadowChip(shadowedBy));
     fTd.append(fc);
     tr.append(fTd);
 
@@ -933,6 +941,39 @@ function renderPolicies(highlightId) {
     const row = $(`#policy-table tr[data-pid="${CSS.escape(highlightId)}"]`);
     if (row) row.scrollIntoView({ block: "center" });
   }
+}
+
+// Shadowing comes from the audit (server mode only): for the current site,
+// by = policy id -> finding (which earlier rule covers it). Cached per
+// findings array.
+let SHADOW_CACHE = { src: null, val: null };
+function shadowIndex() {
+  const findings = (AUDITS[DATA && DATA.id] || {}).findings || null;
+  if (SHADOW_CACHE.src === findings && SHADOW_CACHE.val) return SHADOW_CACHE.val;
+  const val = { by: new Map() };
+  for (const f of findings || []) {
+    if (f.key !== "policy-shadowed" || !f.ref || !f.related) continue;
+    const id = f.ref.replace(/^policy:/, ""), by = f.related.replace(/^policy:/, "");
+    val.by.set(id, { ...f, id, by });
+  }
+  SHADOW_CACHE = { src: findings, val };
+  return val;
+}
+function shadowChip(f) {
+  const redundant = f.text.startsWith("redundant");
+  const label = `${redundant ? "redundant, covered by" : "shadowed by"} #${f.by} · ${ruleLabel(f.by)}`;
+  const s = el("span", `flag link sev-${f.severity}`, label);
+  s.dataset.flag = "policy-shadowed";
+  s.tabIndex = 0;
+  s.title = `${f.text} — click to show rule #${f.by}`;
+  const go = () => {
+    state.search = String(f.by).toLowerCase();
+    $("#f-search").value = f.by;
+    renderPolicies(f.by);
+  };
+  s.addEventListener("click", go);
+  s.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+  return s;
 }
 
 // ---------- objects ----------

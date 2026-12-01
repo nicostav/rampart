@@ -244,6 +244,9 @@ button.used-toggle:hover { background: transparent; text-decoration: underline; 
   padding: 0 6px; border-radius: var(--radius-sm); margin: 1px 2px 1px 0;
   border: var(--border-w) solid var(--border-strong); color: var(--text-light); white-space: nowrap; cursor: help;
 }
+.flag.link { cursor: pointer; }
+.flag.link:hover { text-decoration: underline; }
+.pcond { font-family: var(--font-mono, ui-monospace, monospace); }
 .flag.sev-critical { border-color: var(--error); color: var(--error); }
 .flag.sev-high { border-color: var(--warning); color: var(--warning); }
 .flag.sev-medium { border-color: var(--warning); color: color-mix(in srgb, var(--warning) 65%, var(--text-light)); }
