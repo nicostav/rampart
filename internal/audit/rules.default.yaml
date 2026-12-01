@@ -227,6 +227,33 @@ rules:
     cis: "CIS FortiGate Benchmark — allowaccess: no http/telnet"
     params:
       deny: [http, telnet, ftp]
+  - key: fg-intf-mgmt-exposed
+    check: fg_intf_mgmt_exposed
+    vendor: fortigate
+    category: settings
+    severity: high
+    title: "Administrative access open on an Internet-facing or guest interface"
+    cis: "CIS FortiGate Benchmark — no management access (https/ssh/snmp) on WAN or guest interfaces"
+    params:
+      protocols: [https, ssh, snmp, fgfm]
+      wan_pattern: '(?i)wan|internet|untrust'
+      guest_pattern: '(?i)guest|visitor'
+  - key: fg-sslvpn-settings
+    check: fg_sslvpn_settings
+    vendor: fortigate
+    category: settings
+    severity: medium
+    title: "Weak SSL-VPN settings"
+    cis: "CIS FortiGate Benchmark — SSL-VPN: own certificate, TLS 1.2+, restrict sources, separate port"
+  - key: fg-admin-timeout
+    check: fg_admin_timeout
+    vendor: fortigate
+    category: settings
+    severity: low
+    title: "Long admin session timeout"
+    cis: "CIS FortiGate Benchmark — admintimeout 15 minutes or less"
+    params:
+      max_minutes: 15
 
   # ---- settings: pfSense / OPNsense (raw config.xml, CIS pfSense style) ----
   - key: bsd-webgui-http
