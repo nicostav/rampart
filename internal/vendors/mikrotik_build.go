@@ -123,7 +123,27 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	tunnelIdx := map[string]int{}
 	var tunnelPolicies []model.Policy
 	var vpnIPsec []model.IPsec
+	// the IKE (phase 1) crypto and lifetime live in the peer's profile: expose
+	// them on the peer entry as "profile-<key>" so the audit sees them
+	ikeProfiles := map[string]map[string]string{}
+	for _, pr := range mtSec(tree, "ip", "ipsec", "profile").Entries {
+		if n := pr["name"]; n != "" {
+			ikeProfiles[n] = pr
+		}
+	}
 	for _, peer := range ipsecPeers {
+		if pr, ok := ikeProfiles[peer["profile"]]; ok {
+			merged := map[string]string{}
+			for k, v := range peer {
+				merged[k] = v
+			}
+			for k, v := range pr {
+				if k != "name" {
+					merged["profile-"+k] = v
+				}
+			}
+			peer = merged
+		}
 		pname := peer["name"]
 		if pname == "" {
 			pname = peer["address"]
@@ -268,6 +288,7 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		dstNet, dstOK := toNet(dst)
 		t := fwanalysis.Tunnel{
 			Name:        zone,
+			Phase1:      e["peer"],
 			LocalNames:  []model.Selector{{Name: src, Values: []string{src}}},
 			RemoteNames: []model.Selector{{Name: dst, Values: []string{dst}}},
 		}

@@ -144,7 +144,7 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 		if !ok {
 			ti = len(tunnels)
 			tunnelIdx[tname] = ti
-			tunnels = append(tunnels, fwanalysis.Tunnel{Name: tname, LocalNames: []model.Selector{}, RemoteNames: []model.Selector{}})
+			tunnels = append(tunnels, fwanalysis.Tunnel{Name: tname, Phase1: tname, LocalNames: []model.Selector{}, RemoteNames: []model.Selector{}})
 		}
 		t := &tunnels[ti]
 

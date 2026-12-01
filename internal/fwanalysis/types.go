@@ -59,7 +59,10 @@ type ZoneCtx struct {
 
 // Tunnel is a named phase-2 selector pair (internal ctx only).
 type Tunnel struct {
-	Name        string
+	Name string
+	// Phase1 is the name of the vpn.ipsec entry (phase 1 / peer) this tunnel
+	// belongs to, when the vendor has one (the tunnel may be named after a zone)
+	Phase1      string
 	Local       []netip.Prefix
 	Remote      []netip.Prefix
 	LocalNames  []model.Selector

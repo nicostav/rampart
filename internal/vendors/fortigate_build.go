@@ -285,7 +285,7 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	// ---- tunnels (phase 2 selectors) ----
 	var tunnels []fwanalysis.Tunnel
 	for ti, t := range ipsec {
-		sel := &fwanalysis.Tunnel{Name: tunnelName(t.Name), LocalNames: []model.Selector{}, RemoteNames: []model.Selector{}}
+		sel := &fwanalysis.Tunnel{Name: tunnelName(t.Name), Phase1: t.Name, LocalNames: []model.Selector{}, RemoteNames: []model.Selector{}}
 		for _, ph := range t.Phase2 {
 			for _, side := range []struct {
 				key string
