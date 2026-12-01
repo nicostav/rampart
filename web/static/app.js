@@ -72,13 +72,35 @@ async function api(path, opts = {}) {
   return r;
 }
 
+// A failed load, classified for the error page. `kind` picks the wording,
+// `detail` is the raw server text (shown under "Technical details").
+class LoadError extends Error {
+  constructor(kind, detail, extra = {}) { super(detail); this.kind = kind; this.detail = detail; Object.assign(this, extra); }
+}
+
+async function loadFailure(r, mode) {
+  const body = await r.json().catch(() => ({}));
+  const detail = body.error || `HTTP ${r.status}`;
+  if (r.status === 400) return new LoadError("badlink", detail, { mode });
+  if (r.status === 404) return new LoadError("notfound", detail, { mode });
+  if (r.status === 403) return new LoadError("forbidden", detail, { mode });
+  if (r.status === 422) {
+    // "<firewall>: <reason>" in a review, "parse error: <reason>" for one firewall
+    const m = detail.match(/^([^:]+): (.*)$/s);
+    const site = mode === "review" && m && m[1] !== "parse error" ? m[1] : "";
+    return new LoadError("parse", detail, { mode, site });
+  }
+  return new LoadError("server", detail, { mode });
+}
+
 async function loadInitial() {
   const h = parseHash();
   try {
+    if (!h && /^#(fw|review)\b/.test(location.hash)) throw new LoadError("nohash", "");
     if (h && h.mode === "fw") {
       LOADED_TARGET = `#fw=${h.ids}`;
       const r = await api(`/api/firewalls/${encodeURIComponent(h.ids)}/data`);
-      if (!r.ok) throw new Error((await r.json()).error || r.status);
+      if (!r.ok) throw await loadFailure(r, "fw");
       const d = await r.json();
       // audit findings for the single-firewall view (best effort: the data
       // payload alone still renders fine if the audit call fails)
@@ -95,7 +117,7 @@ async function loadInitial() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids: h.ids.split(",").filter(Boolean) }),
       });
-      if (!r.ok) throw new Error((await r.json()).error || r.status);
+      if (!r.ok) throw await loadFailure(r, "review");
       return await r.json();
     }
     // no data target in the hash: server mode routes by auth state
@@ -111,9 +133,52 @@ async function loadInitial() {
     return await r.json();
   } catch (err) {
     if (/redirect|unauthorized/.test(String(err))) return null;
-    document.body.prepend(el("p", "card", `Could not load data (${err}). In server mode open the dashboard: /dashboard.html`));
+    // fetch() itself failed (server down / offline) -> TypeError
+    showLoadError(err instanceof LoadError ? err
+      : err instanceof TypeError ? new LoadError("network", String(err.message || err))
+      : new LoadError(h ? "server" : "static", String(err.message || err)));
     return null;
   }
+}
+
+// Replace the (empty) site shell by one explanatory page; the top bar stays.
+function showLoadError(e) {
+  const T = {
+    nohash:    ["No firewall selected", "This link doesn't point to a firewall. Pick one from the firewall list."],
+    badlink:   ["This link isn't valid", "The firewall address in this link is malformed. Pick the firewall from the list instead."],
+    notfound:  ["Firewall not found", e.mode === "review"
+                  ? "One of the selected firewalls doesn't exist, or you don't have access to it."
+                  : "This firewall doesn't exist, or you don't have access to it. It may have been deleted."],
+    forbidden: ["You can't view this firewall", "Your role in this tenant doesn't allow viewing it. Ask a tenant admin if you need access."],
+    parse:     [e.site ? `${e.site} couldn't be analysed` : "This configuration couldn't be analysed",
+                "The uploaded configuration could not be read. Check that it is a complete export and that the firewall's vendor is set correctly, or upload a new config."],
+    network:   ["Couldn't reach the server", "Check your connection and try again."],
+    server:    ["Something went wrong", "The server failed to load this firewall. Try again; if it persists, check the server log."],
+    static:    ["No data to show", "Open the firewall list in server mode, or build static/data.json with `fwreview parse --build-only`."],
+  }[e.kind];
+  $("#subtitle").textContent = "";
+  $("#app-body").classList.add("no-sidebar");
+  $("#sidebar").hidden = true;
+  $("main").hidden = true;
+  const box = $("#load-error");
+  box.replaceChildren(el("h2", null, T[0]), el("p", "muted", T[1]));
+  if (e.detail) {
+    const d = el("details", "error-detail");
+    d.append(el("summary", null, "Technical details"), el("pre", null, e.detail));
+    box.append(d);
+  }
+  const actions = el("div", "error-actions");
+  const back = el("a", "btn-primary", "Back to firewalls");
+  back.href = "/dashboard.html";
+  actions.append(back);
+  if (e.kind === "network" || e.kind === "server") {
+    const retry = el("button", null, "Retry");
+    retry.type = "button";
+    retry.addEventListener("click", () => location.reload());
+    actions.append(retry);
+  }
+  box.append(actions);
+  box.hidden = false;
 }
 
 loadInitial().then(d => {
