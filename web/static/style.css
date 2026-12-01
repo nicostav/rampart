@@ -238,6 +238,11 @@ th.sorted-asc::after { content: " ↑"; color: var(--brand); }
 th.sorted-desc::after { content: " ↓"; color: var(--brand); }
 th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 tr.implicit td { color: var(--text-light); font-style: italic; }
+/* disabled rules: diagonal hatching (as in PAN-OS) plus dimmed content; the "disabled" note stays */
+tr.disabled td {
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--text-light) 22%, transparent) 6px 7px);
+}
+tr.disabled td > * { opacity: .6; }
 tr.selected-row td { background: var(--brand-subtle); }
 .pname { font-weight: 600; }
 #policy-table td:nth-child(3) { min-width: 300px; } /* policy name + summary column */

@@ -1188,6 +1188,7 @@ function renderPolicies(highlightId) {
   for (const { p } of rows) {
     const tr = el("tr");
     if (p.implicit) tr.classList.add("implicit");
+    if (p.status === "disable") tr.classList.add("disabled");
     if (highlightId && p.id === highlightId) tr.classList.add("selected-row");
     tr.dataset.pid = p.id;
 
