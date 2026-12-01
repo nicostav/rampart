@@ -51,6 +51,9 @@ type CheckDef struct {
 	DefaultSeverity string
 	NewParams       func() any // returns a pointer to the check's params struct
 	Run             func(site *model.Site, ctx *fwanalysis.Ctx, params any) []model.Finding
+	// RunCross is set instead of Run for checks over several linked
+	// firewalls (see RunCross); such a rule is skipped by Run.
+	RunCross func(info *fwanalysis.CrossInfo, params any) []CrossFinding
 }
 
 var registry = map[string]*CheckDef{}
@@ -86,7 +89,7 @@ func Run(site *model.Site, ctx *fwanalysis.Ctx, rs *Rules) []model.Finding {
 		if !r.Enabled {
 			continue
 		}
-		if !r.matchesVendor(vendor) {
+		if !r.matchesVendor(vendor) || r.def.Run == nil {
 			continue
 		}
 		for _, f := range r.def.Run(site, ctx, r.params) {
@@ -104,6 +107,12 @@ func Run(site *model.Site, ctx *fwanalysis.Ctx, rs *Rules) []model.Finding {
 			out = append(out, f)
 		}
 	}
+	SortFindings(out)
+	return out
+}
+
+// SortFindings orders findings by severity, category, key, ref, text.
+func SortFindings(out []model.Finding) {
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
 		if sevRank[a.Severity] != sevRank[b.Severity] {
@@ -120,5 +129,45 @@ func Run(site *model.Site, ctx *fwanalysis.Ctx, rs *Rules) []model.Finding {
 		}
 		return a.Text < b.Text
 	})
+}
+
+// CrossFinding is a finding of a cross-site check, for the site it belongs to
+// (site ids as used in the review).
+type CrossFinding struct {
+	Site    string
+	Finding model.Finding
+}
+
+// RunCross runs the enabled cross-site rules over the facts collected by
+// fwanalysis.LinkSitesCross and returns the findings per site id (sorted).
+func RunCross(info *fwanalysis.CrossInfo, rs *Rules) map[string][]model.Finding {
+	out := map[string][]model.Finding{}
+	if info == nil || rs == nil {
+		return out
+	}
+	for i := range rs.List {
+		r := &rs.List[i]
+		if !r.Enabled || r.def.RunCross == nil {
+			continue
+		}
+		for _, cf := range r.def.RunCross(info, r.params) {
+			f := cf.Finding
+			f.Key = r.Key
+			if f.Severity == "" {
+				f.Severity = r.Severity
+			}
+			f.Category = r.Category
+			if f.Title == "" {
+				f.Title = r.Title
+			}
+			if f.CIS == "" {
+				f.CIS = r.CIS
+			}
+			out[cf.Site] = append(out[cf.Site], f)
+		}
+	}
+	for _, fs := range out {
+		SortFindings(fs)
+	}
 	return out
 }

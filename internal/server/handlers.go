@@ -18,6 +18,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"fwreview/internal/audit"
 	"fwreview/internal/fwanalysis"
 	"fwreview/internal/model"
 	"fwreview/internal/vendors"
@@ -782,7 +783,7 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 		site.Zones = cc.Data.Zones
 		siteData = append(siteData, site)
 	}
-	links, paths, oneSided, err := fwanalysis.LinkSites(sites)
+	links, paths, oneSided, cross, err := fwanalysis.LinkSitesCross(sites)
 	if err != nil {
 		serverErr(w, r, http.StatusInternalServerError, "link_failed", "could not link the sites", err)
 		return
@@ -792,6 +793,12 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 	for i := range siteData {
 		findings, _ := prs[i].findings(s.rules)
 		audits[siteData[i].ID] = findings // keyed by site id, like RAW.sites in the UI
+	}
+	// cross-site findings (both ends of a link): only a multi-site review has them
+	for id, fs := range audit.RunCross(cross, rs) {
+		merged := append(append([]model.Finding{}, audits[id]...), fs...)
+		audit.SortFindings(merged)
+		audits[id] = merged
 	}
 	writeJSON(w, http.StatusOK, struct {
 		model.TopLevel

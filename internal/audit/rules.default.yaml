@@ -190,6 +190,21 @@ rules:
     category: policy
     severity: medium
     title: "Floating rule is not quick"
+  - key: cross-partial-rule
+    check: cross_partial_rule
+    vendor: any
+    category: policy
+    severity: medium
+    title: "Rule only partly usable: the peer does not accept all of its services"
+  - key: cross-cleartext-end-to-end
+    check: cross_cleartext_end_to_end
+    vendor: any
+    category: policy
+    severity: medium
+    title: "Cleartext protocol passes end to end between two sites"
+    params:
+      ports: [ftp:tcp/21, telnet:tcp/23, tftp:udp/69, pop3:tcp/110, imap:tcp/143, netbios-ssn:tcp/139, "rexec/rlogin:tcp/512-513"]
+      max_span: 16
   - key: vpn-wg-no-psk
     check: vpn_wg_no_psk
     vendor: any
