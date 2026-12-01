@@ -14,11 +14,14 @@ var mtSectionLineRE = regexp.MustCompile(`^/\w[\w-]*(\s|$)`)
 type mtNode struct {
 	Settings map[string]string
 	Entries  []map[string]string
+	// Named collects positional "set <name> k=v" lines (e.g. "/ip service
+	// set telnet disabled=yes") per name; Settings keeps the flat merge.
+	Named    map[string]map[string]string
 	Children map[string]*mtNode
 }
 
 func newMtNode() *mtNode {
-	return &mtNode{Settings: map[string]string{}, Children: map[string]*mtNode{}}
+	return &mtNode{Settings: map[string]string{}, Named: map[string]map[string]string{}, Children: map[string]*mtNode{}}
 }
 
 func mtNodeAt(tree *mtNode, parts []string, create bool) *mtNode {
@@ -140,6 +143,19 @@ func mtApply(node *mtNode, tokens []string) {
 	case "add":
 		node.Entries = append(node.Entries, mtKV(rest))
 	case "set":
+		if len(rest) > 0 && !strings.Contains(rest[0], "=") && !strings.HasPrefix(rest[0], "[") {
+			m := node.Named[rest[0]]
+			if m == nil {
+				m = map[string]string{}
+				if node.Named == nil {
+					node.Named = map[string]map[string]string{}
+				}
+				node.Named[rest[0]] = m
+			}
+			for k, v := range mtKV(rest[1:]) {
+				m[k] = v
+			}
+		}
 		for k, v := range mtKV(rest) {
 			node.Settings[k] = v
 		}

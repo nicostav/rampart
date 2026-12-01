@@ -11,6 +11,8 @@ import "strings"
 type MtSection struct {
 	Settings map[string]string
 	Entries  []map[string]string
+	// Named: positional "set <name> k=v" lines keyed by name
+	Named map[string]map[string]string
 }
 
 // MtLookup returns the section at path within a raw tree (Ctx.Raw).
@@ -21,7 +23,7 @@ func MtLookup(raw any, path ...string) MtSection {
 		return MtSection{Settings: map[string]string{}}
 	}
 	n := mtSec(t, path...)
-	return MtSection{Settings: n.Settings, Entries: n.Entries}
+	return MtSection{Settings: n.Settings, Entries: n.Entries, Named: n.Named}
 }
 
 // ParseMtExport parses RouterOS /export text into a raw tree (for tests and
