@@ -120,7 +120,29 @@ func (s *Server) Handler() http.Handler {
 		})
 	}
 
+	// anything else: a styled 404 page (API and /static/ misses keep their own plain/JSON 404)
+	mux.HandleFunc("/", s.notFoundPage) // method-less: "GET /" would conflict with "/api/"
+
 	return s.accessLog(s.secure(mux))
+}
+
+// notFoundPage serves web/404.html with status 404 for unknown top-level paths.
+func (s *Server) notFoundPage(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	page, err := os.ReadFile(s.WebDir + "/404.html")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusNotFound)
+	if r.Method != http.MethodHead {
+		w.Write(page)
+	}
 }
 
 // housekeeping purges expired sessions and old audit rows at start and then
