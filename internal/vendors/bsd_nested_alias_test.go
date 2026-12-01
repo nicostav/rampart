@@ -39,3 +39,32 @@ func TestBsNestedAliases(t *testing.T) {
 		t.Errorf("SELF nets = %v", n)
 	}
 }
+
+// GeoIP/ASN/MAC/external aliases list country codes, AS numbers etc., not
+// alias names: they must not turn into "undefined alias" references.
+func TestBsDynamicAliasTypesAreNotReferences(t *testing.T) {
+	root, err := parseBsXML(`<opnsense><aliases>
+  <alias><name>GEO_BLOCK</name><type>geoip</type><content>RU
+CN
+KP</content></alias>
+  <alias><name>MAC_LIST</name><type>mac</type><content>aa:bb:cc</content></alias>
+  <alias><name>WORDS</name><type>host</type><content>NOSUCH other.example.com</content></alias>
+</aliases></opnsense>`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := newBsObjects(root)
+	if d := o.describeAddress("GEO_BLOCK"); d.Kind == "group" || d.Type != "dynamic" {
+		t.Errorf("geoip alias = %+v, want a dynamic object", d)
+	}
+	if d := o.describeAddress("MAC_LIST"); d.Type != "dynamic" {
+		t.Errorf("mac alias = %+v", d)
+	}
+	// a bare word in a host alias with no such alias IS an unresolved reference; an FQDN is not
+	if d := o.describeAddress("WORDS/NOSUCH"); d.Kind != "unknown" {
+		t.Errorf("undefined alias reference = %+v, want unknown", d)
+	}
+	if d := o.describeAddress("WORDS/other.example.com"); d.Kind != "address" || d.Type != "fqdn" {
+		t.Errorf("fqdn entry = %+v", d)
+	}
+}

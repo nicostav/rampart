@@ -538,6 +538,13 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	for n := range obj.grp {
 		nameSet[n] = true
 	}
+	// defined VIPs / VIP groups, so unused ones are visible to the audit too
+	for n := range obj.vip {
+		nameSet[n] = true
+	}
+	for n := range obj.vipgrp {
+		nameSet[n] = true
+	}
 	var names []string
 	for n := range nameSet {
 		names = append(names, n)

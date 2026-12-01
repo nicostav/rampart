@@ -3,6 +3,7 @@ package vendors
 import (
 	"fmt"
 	"net/netip"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -129,7 +130,7 @@ func newBsObjects(tree *bsNode) *bsObjects {
 		switch typ {
 		case "port", "ports":
 			o.portAliases[name] = bsPortFields(raw)
-		case "urltable", "urltable_ports", "url":
+		case "urltable", "urltable_ports", "url", "geoip", "asn", "bgpasn", "external", "mac", "dynipv6host":
 			o.setAddr(name, &addrDesc{Name: name, Kind: "address", Type: "dynamic",
 				Values: []string{"Dynamic (" + typ + ")"}, Comment: ptrStr(descr)})
 		default: // host | network | anything else: address entries
@@ -179,8 +180,16 @@ func bsAddrEntry(name, entry, comment string) *addrDesc {
 		return &addrDesc{Name: name, Kind: "address", Type: "ipmask", Values: []string{val},
 			Nets: nets, IsNetwork: &b, Comment: ptrStr(comment)}
 	}
+	// a bare single-label word (no dot, no colon) is a reference to an alias,
+	// not a host name: it only gets here when no such alias exists
+	if bsAliasRefRe.MatchString(entry) {
+		return &addrDesc{Name: name, Kind: "unknown", Type: "unknown",
+			Values: []string{"Alias " + entry + " is not defined in the export"}, Comment: ptrStr(comment)}
+	}
 	return &addrDesc{Name: name, Kind: "address", Type: "fqdn", Values: []string{entry}, Comment: ptrStr(comment)}
 }
+
+var bsAliasRefRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 func (o *bsObjects) setAddr(name string, d *addrDesc) {
 	if _, ok := o.addr[name]; !ok {
