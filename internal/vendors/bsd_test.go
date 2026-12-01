@@ -286,7 +286,7 @@ func TestBsUserSamplesS2S(t *testing.T) {
 		t.Fatalf("links = %+v", links)
 	}
 	if len(paths) == 0 || len(oneSided) != 0 {
-		t.Errorf("paths = %d, one_sided = %d", len(paths), len(oneSided))
+		t.Errorf("paths = %d, one_sided = %d %+v", len(paths), len(oneSided), oneSided)
 	}
 	// phase-2 selector with type "lan" resolved to the lan subnet
 	tn := bern.Ctx.Tunnels[0]

@@ -339,8 +339,8 @@ func TestReviewMatchesGolden(t *testing.T) {
 		Paths []any `json:"paths"`
 	}
 	json.Unmarshal(raw, &top)
-	// matches testdata/golden/mt_two_site.json: 1 link, 4 paths, selectors match
-	if len(top.Links) != 1 || !top.Links[0].SelectorsMatch || len(top.Paths) != 4 {
+	// matches testdata/golden/mt_two_site.json: 1 link, 7 paths, selectors match
+	if len(top.Links) != 1 || !top.Links[0].SelectorsMatch || len(top.Paths) != 7 {
 		t.Fatalf("review = %d links, %d paths", len(top.Links), len(top.Paths))
 	}
 }

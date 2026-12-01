@@ -115,12 +115,14 @@ func ComputePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string) (p
 	selDst := Intersect(ta.Remote, tb.Local)
 	var outs, ins []model.Policy
 	for _, p := range cx.Policies {
-		if p.Action == "accept" && p.Status != "disable" && contains(p.Dstintf, tx) {
+		if p.Action == "accept" && p.Status != "disable" && reachesTunnel(p.Dstintf, p.Srcintf, tx) &&
+			!belongsToOtherTunnel(cx, p, p.Dstintf, tx, true) {
 			outs = append(outs, p)
 		}
 	}
 	for _, p := range cy.Policies {
-		if p.Action == "accept" && p.Status != "disable" && contains(p.Srcintf, ty) {
+		if p.Action == "accept" && p.Status != "disable" && reachesTunnel(p.Srcintf, p.Dstintf, ty) &&
+			!belongsToOtherTunnel(cy, p, p.Srcintf, ty, false) {
 			ins = append(ins, p)
 		}
 	}
@@ -242,6 +244,65 @@ func ComputePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string) (p
 		}
 	}
 	return paths, lonely
+}
+
+// isAnyIntf reports whether an interface list names "any interface"
+// (FortiGate "any", the "(any)" pseudo-zone of the other vendors).
+func isAnyIntf(list []string) bool { return contains(list, "any") || contains(list, "(any)") }
+
+// reachesTunnel reports whether an interface list covers the tunnel, either
+// by naming it or by matching any interface. "any" does not count when the
+// opposite side already names the tunnel: traffic that arrives through a
+// tunnel is not sent back out of it.
+func reachesTunnel(list, opposite []string, tunnel string) bool {
+	return contains(list, tunnel) || (isAnyIntf(list) && !contains(opposite, tunnel))
+}
+
+// belongsToOtherTunnel reports whether a policy on an interface shared by
+// several tunnels (any interface, or a list naming more than one tunnel —
+// OPNsense/pfSense enc0 rules apply to every IPsec tunnel) is meant for
+// another tunnel: its networks overlap another tunnel's selectors but not
+// this one's. Such a policy is not checked against this tunnel at all, so it
+// is neither paired nor reported as one-sided here. A policy that names only
+// this tunnel is never skipped — it is dead on its own tunnel. outbound
+// selects which selector side the policy's source/destination are matched
+// against (outbound: src ~ Local, dst ~ Remote; inbound: the mirror image).
+func belongsToOtherTunnel(c *Ctx, p model.Policy, list []string, tunnel string, outbound bool) bool {
+	named := 0
+	for i := range c.Tunnels {
+		if contains(list, c.Tunnels[i].Name) {
+			named++
+		}
+	}
+	viaAny := !contains(list, tunnel) // matches only because of "any"
+	if !viaAny && named < 2 {
+		return false
+	}
+	src, dst := PolicyNets(c, p.Srcaddr), PolicyNets(c, p.Dstaddr)
+	overlaps := func(t *Tunnel) bool {
+		from, to := t.Local, t.Remote
+		if !outbound {
+			from, to = t.Remote, t.Local
+		}
+		return len(Intersect(src, from)) > 0 && len(Intersect(dst, to)) > 0
+	}
+	own := c.TunnelByName(tunnel)
+	if own != nil && overlaps(own) {
+		return false
+	}
+	if viaAny {
+		// An any-interface policy that never touches this tunnel's networks
+		// is ordinary traffic (internet, local, other tunnels), not a rule
+		// for this tunnel.
+		return true
+	}
+	for i := range c.Tunnels {
+		t := &c.Tunnels[i]
+		if t.Name != tunnel && overlaps(t) {
+			return true
+		}
+	}
+	return false
 }
 
 func sortedIntersect(a, b []string) []string {

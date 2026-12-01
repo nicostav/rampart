@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-27T21:29:49",
+ "generated": "2026-12-01T11:12:34",
  "sites": [
   {
    "meta": {
@@ -8,7 +8,7 @@
     "sources": [
      "mt_hq.rsc"
     ],
-    "generated": "2026-11-27T21:29:49",
+    "generated": "2026-12-01T11:12:34",
     "counters": false,
     "warnings": []
    },
@@ -606,7 +606,7 @@
     "sources": [
      "mt_branch.rsc"
     ],
-    "generated": "2026-11-27T21:29:49",
+    "generated": "2026-12-01T11:12:34",
     "counters": false,
     "warnings": []
    },
@@ -1213,6 +1213,63 @@
     }
    ],
    "services": [
+    "TCP 443"
+   ],
+   "ports": "TCP 443",
+   "any": false,
+   "unknown": false,
+   "groups": [],
+   "out": {
+    "site": "HQ",
+    "id": "4",
+    "name": "HTTPS out",
+    "log": "disable",
+    "services": [
+     "TCP 443"
+    ],
+    "bytes": null
+   },
+   "in": {
+    "site": "BR",
+    "id": "tunnel-5",
+    "name": "to HQ",
+    "log": "all",
+    "services": [
+     "ALL"
+    ],
+    "bytes": null
+   },
+   "logged": false
+  },
+  {
+   "from_site": "HQ",
+   "from_zone": "(any)",
+   "to_site": "BR",
+   "to_zone": "(any)",
+   "tunnel": "ipsec:branch ⇄ ipsec:hq",
+   "src": [
+    {
+     "cidr": "10.10.0.0/24",
+     "names": [
+      "LAN-NETS",
+      "10.10.0.0/24",
+      "bridge-lan-subnet",
+      "LAN-NETS/10.10.0.0/24"
+     ]
+    }
+   ],
+   "dst": [
+    {
+     "cidr": "10.20.0.0/16",
+     "names": [
+      "LAN-NETS",
+      "10.20.0.0/16",
+      "bridge-lan-subnet",
+      "LAN-NETS/10.20.0.0/16"
+     ]
+    }
+   ],
+   "services": [
     "ALL"
    ],
    "ports": "any service",
@@ -1270,6 +1327,63 @@
     }
    ],
    "services": [
+    "TCP 443"
+   ],
+   "ports": "TCP 443",
+   "any": false,
+   "unknown": false,
+   "groups": [],
+   "out": {
+    "site": "BR",
+    "id": "2",
+    "name": "LAN to HQ via VPN",
+    "log": "all",
+    "services": [
+     "ALL"
+    ],
+    "bytes": null
+   },
+   "in": {
+    "site": "HQ",
+    "id": "4",
+    "name": "HTTPS out",
+    "log": "disable",
+    "services": [
+     "TCP 443"
+    ],
+    "bytes": null
+   },
+   "logged": false
+  },
+  {
+   "from_site": "BR",
+   "from_zone": "LAN",
+   "to_site": "HQ",
+   "to_zone": "(any)",
+   "tunnel": "ipsec:hq ⇄ ipsec:branch",
+   "src": [
+    {
+     "cidr": "10.20.0.0/16",
+     "names": [
+      "LAN-NETS",
+      "10.20.0.0/16",
+      "bridge-lan-subnet",
+      "LAN-NETS/10.20.0.0/16"
+     ]
+    }
+   ],
+   "dst": [
+    {
+     "cidr": "10.10.0.0/24",
+     "names": [
+      "LAN-NETS",
+      "10.10.0.0/24",
+      "bridge-lan-subnet",
+      "LAN-NETS/10.10.0.0/24"
+     ]
+    }
+   ],
+   "services": [
     "ALL"
    ],
    "ports": "any service",
@@ -1297,6 +1411,63 @@
     "bytes": null
    },
    "logged": true
+  },
+  {
+   "from_site": "BR",
+   "from_zone": "(any)",
+   "to_site": "HQ",
+   "to_zone": "(any)",
+   "tunnel": "ipsec:hq ⇄ ipsec:branch",
+   "src": [
+    {
+     "cidr": "10.20.0.0/16",
+     "names": [
+      "LAN-NETS",
+      "10.20.0.0/16",
+      "bridge-lan-subnet",
+      "LAN-NETS/10.20.0.0/16"
+     ]
+    }
+   ],
+   "dst": [
+    {
+     "cidr": "10.10.0.0/24",
+     "names": [
+      "LAN-NETS",
+      "10.10.0.0/24",
+      "bridge-lan-subnet",
+      "LAN-NETS/10.10.0.0/24"
+     ]
+    }
+   ],
+   "services": [
+    "TCP 443"
+   ],
+   "ports": "TCP 443",
+   "any": false,
+   "unknown": false,
+   "groups": [],
+   "out": {
+    "site": "BR",
+    "id": "tunnel-4",
+    "name": "to HQ",
+    "log": "all",
+    "services": [
+     "ALL"
+    ],
+    "bytes": null
+   },
+   "in": {
+    "site": "HQ",
+    "id": "4",
+    "name": "HTTPS out",
+    "log": "disable",
+    "services": [
+     "TCP 443"
+    ],
+    "bytes": null
+   },
+   "logged": false
   },
   {
    "from_site": "BR",
