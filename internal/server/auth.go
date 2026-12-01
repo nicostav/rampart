@@ -15,6 +15,13 @@ import (
 
 // Password hashing: scrypt (x/crypto), stored as "scrypt$N$r$p$salt$hash" (hex).
 
+// scryptN is the scrypt CPU/memory cost for new hashes (32 MiB at r=8). Only
+// the test binary lowers it (see main_test.go): verifyPassword reads N from
+// the stored hash, so hashes of any cost keep verifying.
+var scryptN = productionScryptN
+
+const productionScryptN = 1 << 15
+
 // HashPassword hashes a password with scrypt (exported for init-admin).
 func HashPassword(pw string) (string, error) {
 	return hashPassword(pw)
@@ -25,11 +32,11 @@ func hashPassword(pw string) (string, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
-	dk, err := scrypt.Key([]byte(pw), salt, 1<<15, 8, 1, 32)
+	dk, err := scrypt.Key([]byte(pw), salt, scryptN, 8, 1, 32)
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("scrypt$%d$%d$%d$%s$%s", 1<<15, 8, 1, hex.EncodeToString(salt), hex.EncodeToString(dk)), nil
+	return fmt.Sprintf("scrypt$%d$%d$%d$%s$%s", scryptN, 8, 1, hex.EncodeToString(salt), hex.EncodeToString(dk)), nil
 }
 
 func verifyPassword(pw, stored string) bool {
