@@ -59,10 +59,11 @@ login() { # login <jar> <name> <password>
 
 # ---- the cast --------------------------------------------------------------
 # user:role per tenant. "multi" is editor in Acme and viewer in Globex.
-TENANTS=(Acme Globex)
+TENANTS=(Acme Globex Valdoran)
 ACME_USERS=("acme-admin:tenant_admin" "acme-editor:editor" "acme-viewer:viewer")
 GLOBEX_USERS=("globex-admin:tenant_admin" "globex-editor:editor" "globex-viewer:viewer")
 # firewalls: tenant|creator|name|vendor|file(s, comma separated)
+VALDORAN_USERS=("valdoran-admin:tenant_admin" "valdoran-editor:editor" "valdoran-viewer:viewer")
 FIREWALLS=(
   "Acme|acme-admin|acme-hq|mikrotik|samples/mt_hq.rsc"
   "Acme|acme-editor|acme-branch|mikrotik|samples/mt_branch.rsc"
@@ -71,6 +72,9 @@ FIREWALLS=(
   "Globex|globex-editor|globex-branch|opnsense|samples/opnsense_branch.xml"
   "Globex|globex-admin|globex-forti|fortigate|samples/fgt_hq.txt"
   "Globex|globex-admin|globex-panos|panos|samples/panos_hq.xml"
+  "Valdoran|valdoran-admin|valdoran-hq|fortigate|samples/valdoran_hq_fortigate.conf"
+  "Valdoran|valdoran-editor|valdoran-br1|opnsense|samples/valdoran_br1_opnsense.xml"
+  "Valdoran|valdoran-admin|valdoran-br2|mikrotik|samples/valdoran_br2_mikrotik.rsc"
 )
 
 echo "== waiting for $BASE"
@@ -128,6 +132,7 @@ echo "== users"
 ensure_user sysadmin2 "" "" true                   # system admin without any membership
 for e in "${ACME_USERS[@]}";   do ensure_user "${e%%:*}" Acme   "${e##*:}"; done
 for e in "${GLOBEX_USERS[@]}"; do ensure_user "${e%%:*}" Globex "${e##*:}"; done
+for e in "${VALDORAN_USERS[@]}"; do ensure_user "${e%%:*}" Valdoran "${e##*:}"; done
 ensure_user multi Acme editor
 ensure_user multi Globex viewer
 ensure_user outsider "" ""                         # no tenant: sees nothing
@@ -174,12 +179,13 @@ cat <<EOF
 == done. Every seeded account uses the password: $PASS
    $ADMIN_NAME        system admin + tenant admin of Default (your .env password)
    sysadmin2         system admin, no memberships (must NOT see any firewall data)
-   acme-admin/-editor/-viewer, globex-admin/-editor/-viewer   one per role and tenant
+   acme-admin/-editor/-viewer, globex-admin/-editor/-viewer, valdoran-admin/-editor/-viewer   one per role and tenant
    multi             editor in Acme, viewer in Globex (creating a firewall needs tenant_id)
    outsider          no tenant
    pending-user      must change the password at first login (one-time password printed above on first run)
    disabled-user     cannot sign in
    Firewalls: Acme: acme-hq, acme-branch (MikroTik pair), acme-empty (no upload);
               Globex: globex-hq (pfSense) + globex-branch (OPNsense) S2S pair, globex-forti (FortiGate)
+              Valdoran: valdoran-hq (FortiGate), valdoran-br1 (OPNsense), valdoran-br2 (MikroTik)
    $BASE/login.html
 EOF
