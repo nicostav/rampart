@@ -187,8 +187,9 @@ main { padding: var(--space-4); padding-bottom: var(--space-6); display: grid; g
 .edge { fill: none; stroke: var(--edge); stroke-width: 2; opacity: .75; pointer-events: stroke; cursor: pointer; }
 .edge.all { stroke: var(--error); }
 .edge-hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
-.edge-group.dim .edge, .edge-group.dim .pill { opacity: .08; }
-.edge-group.hl .edge { stroke-width: 4; opacity: 1; stroke: var(--brand-link); }
+.flow-hover .edge-group:not(.flow-on) .edge, .flow-hover .edge-group:not(.flow-on) .pill { opacity: .08; }
+.flow-hover .edge-group.flow-on .edge { stroke-width: 4; opacity: 1; stroke: var(--brand-link); }
+.flow-hover .sankey-links { opacity: .12; }
 .pill rect { fill: var(--surface-1); stroke: var(--border-strong); }
 .pill text { font-size: 11px; fill: var(--text); font-variant-numeric: tabular-nums; }
 .pill { pointer-events: all; cursor: pointer; }

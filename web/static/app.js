@@ -636,24 +636,57 @@ function drawEdges() {
 }
 
 function bindFlowHandlers(container) {
-  $$("[data-flow]", container).forEach(t => {
-    t.addEventListener("click", () => {
-      const [from, to] = t.dataset.flow.split("→");
-      setTerm("from", from); setTerm("to", to); state.zoneAny = ""; state.zoneSide = null;
-      updateZoneSelection();
-      renderMap();
-      goSection("policies");
+  // One delegated listener set per container instead of two per element, and
+  // hover state is a single class on the container (CSS does the dimming), so
+  // a hover costs O(1) JS work however many flows there are.
+  if (container._flowBound) { container.classList.remove("flow-hover"); container._flowReset(); return; }
+  container._flowBound = true;
+  const flowOf = e => e.target.closest?.("[data-flow]");
+  let hovered = null;
+  container._flowReset = () => { hovered = null; };
+  const setHover = key => {
+    if (key === hovered) return;
+    if (hovered !== null) container.querySelectorAll(".flow-on").forEach(n => n.classList.remove("flow-on"));
+    // Sankey: dimming N translucent ribbons repaints them all, so instead the
+    // whole ribbon layer is dimmed with one group opacity and only the hovered
+    // ribbons are drawn again, on top, in the overlay layer
+    const hl = container.querySelector(".sankey-hl");
+    if (hl) hl.replaceChildren();
+    hovered = key;
+    container.classList.toggle("flow-hover", key !== null);
+    if (key === null) return;
+    container.querySelectorAll(`[data-flow="${CSS.escape(key)}"]`).forEach(n => {
+      if (hl && n.classList.contains("sankey-link")) {
+        const c = n.cloneNode(false);
+        c.removeAttribute("data-flow");
+        c.setAttribute("fill-opacity", 0.75);
+        c.setAttribute("stroke-opacity", 1);
+        hl.append(c);
+      } else {
+        (n.closest(".edge-group") || n).classList.add("flow-on");
+      }
     });
-    t.addEventListener("pointerenter", () => {
-      $$(".edge-group", container).forEach(g => g.classList.toggle("dim", g.querySelector("[data-flow]").dataset.flow !== t.dataset.flow));
-      $$(".edge-group", container).forEach(g => g.classList.toggle("hl", g.querySelector("[data-flow]").dataset.flow === t.dataset.flow));
-      $$(".sankey-link", container).forEach(l => { l.style.opacity = l === t || l.dataset.flow === t.dataset.flow ? 1 : 0.08; });
-    });
-    t.addEventListener("pointerleave", () => {
-      $$(".edge-group", container).forEach(g => g.classList.remove("dim", "hl"));
-      $$(".sankey-link", container).forEach(l => { l.style.opacity = ""; });
-    });
+  };
+  // the gap between two neighbouring ribbons must not clear and re-apply the
+  // highlight (flicker): leaving a flow is debounced, entering one is instant
+  let clearTimer = 0;
+  container.addEventListener("click", e => {
+    const t = flowOf(e);
+    if (!t) return;
+    const [from, to] = t.dataset.flow.split("→");
+    setHover(null);
+    setTerm("from", from); setTerm("to", to); state.zoneAny = ""; state.zoneSide = null;
+    updateZoneSelection();
+    renderMap();
+    goSection("policies");
   });
+  container.addEventListener("pointerover", e => {
+    const t = flowOf(e);
+    clearTimeout(clearTimer);
+    if (t) setHover(t.dataset.flow);
+    else clearTimer = setTimeout(() => setHover(null), 60);
+  });
+  container.addEventListener("pointerleave", () => { clearTimeout(clearTimer); setHover(null); });
 }
 
 // ---------- Sankey flow view ----------
@@ -705,8 +738,9 @@ function renderSankey() {
   dsts.forEach(z => curR[z] = R[z].y);
 
   // ribbons first (under the node bars)
-  const linkLayer = svgEl("g");
+  const linkLayer = svgEl("g", { class: "sankey-links" });
   svg.append(linkLayer);
+  svg.append(svgEl("g", { class: "sankey-hl", "pointer-events": "none" }));
   // sort links by source rank, then by target node y, to minimize crossings
   const sorted = [...flows].sort((a, b) =>
     (srcs.indexOf(a.from) - srcs.indexOf(b.from)) || (R[a.to].y - R[b.to].y) || byZone(a.to, b.to));
@@ -1946,8 +1980,11 @@ function renderOneSided() {
 function setupTooltip() {
   const tip = $("#tooltip");
   let current = null;
+  let size = null, raf = 0, lastX = 0, lastY = 0;
   const place = (x, y) => {
-    const pad = 14, r = tip.getBoundingClientRect();
+    // measure once per shown tooltip: reading layout on every pointermove
+    // right after writing left/top forces a synchronous reflow
+    const pad = 14, r = size || (size = tip.getBoundingClientRect());
     let left = x + pad, top = y + pad;
     if (left + r.width > window.innerWidth - 8) left = x - r.width - pad;
     if (top + r.height > window.innerHeight - 8) top = y - r.height - pad;
@@ -1961,6 +1998,7 @@ function setupTooltip() {
     tip.replaceChildren(...content);
     tip.hidden = false;
     current = t;
+    size = null;
     place(x, y);
   };
   const hide = () => { tip.hidden = true; current = null; };
@@ -1969,7 +2007,12 @@ function setupTooltip() {
     if (t && t !== current) show(t, e.clientX, e.clientY);
     else if (!t && current) hide();
   });
-  document.addEventListener("pointermove", e => { if (current) place(e.clientX, e.clientY); });
+  document.addEventListener("pointermove", e => {
+    if (!current) return;
+    lastX = e.clientX; lastY = e.clientY;
+    if (raf) return;                       // at most one reposition per frame
+    raf = requestAnimationFrame(() => { raf = 0; if (current) place(lastX, lastY); });
+  }, { passive: true });
   document.addEventListener("focusin", e => {
     const t = targetOf(e);
     if (t) { const r = t.getBoundingClientRect(); show(t, r.left, r.bottom); }
@@ -2019,6 +2062,20 @@ function tipRules(ids) {
   return [el("div", "tt-note", "used in rules:"), ul];
 }
 
+// lookup maps for flow tooltips, rebuilt whenever DATA is replaced; a flow's
+// tooltip is built once and cloned afterwards (policies × flows is O(n²) with
+// Array.find, which is what made hovering big firewalls laggy)
+let _tipIdx = null;
+function tipIndex() {
+  if (_tipIdx && _tipIdx.data === DATA) return _tipIdx;
+  return (_tipIdx = {
+    data: DATA,
+    flows: new Map(DATA.flows.map(f => [`${f.from}→${f.to}`, f])),
+    policies: new Map(DATA.policies.map(p => [p.id, p])),
+    tips: new Map(),
+  });
+}
+
 function buildTip(t) {
   const out = [];
   if (t.dataset.addr && DATA) {
@@ -2064,11 +2121,14 @@ function buildTip(t) {
   }
   if (t.dataset.flow && DATA) {
     const [from, to] = t.dataset.flow.split("→");
-    const f = DATA.flows.find(f => f.from === from && f.to === to);
+    const idx = tipIndex();
+    const f = idx.flows.get(t.dataset.flow);
     if (f) {
+      const cached = idx.tips.get(t.dataset.flow);
+      if (cached) return cached.map(n => n.cloneNode(true));
       out.push(el("div", "tt-title", `${from} → ${to}`));
       out.push(el("div", "tt-val", `${f.policies.length} policies`));
-      const pols = f.policies.map(id => DATA.policies.find(p => p.id === id)).filter(Boolean);
+      const pols = f.policies.map(id => idx.policies.get(id)).filter(Boolean);
       const accepts = pols.filter(p => p.action === "accept");
       // "which services are allowed" = union over the accept policies; an empty
       // service list or an ALL/any entry means everything is allowed
@@ -2089,6 +2149,7 @@ function buildTip(t) {
       if (srcs.length) out.push(el("div", "tt-note", `src: ${capList(srcs.map(addrLabel), 5)}`));
       if (dsts.length) out.push(el("div", "tt-note", `dst: ${capList(dsts.map(addrLabel), 5)}`));
       out.push(el("div", "tt-note", `policy IDs: ${f.policies.join(", ")} · traffic: ${fmtBytes(f.bytes_num)}`));
+      idx.tips.set(t.dataset.flow, out.map(n => n.cloneNode(true)));
       return out;
     }
   }
