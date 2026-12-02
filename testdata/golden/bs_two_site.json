@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-02T20:21:20",
+ "generated": "2026-12-02T20:25:05",
  "sites": [
   {
    "meta": {
@@ -8,7 +8,7 @@
     "sources": [
      "pf_hq.xml"
     ],
-    "generated": "2026-12-02T20:21:20",
+    "generated": "2026-12-02T20:25:05",
     "counters": false,
     "warnings": []
    },
@@ -351,7 +351,7 @@
      "nat": "disable",
      "poolname": [],
      "logtraffic": "all",
-     "comments": "IPsec tunnel to-branch",
+     "comments": "",
      "flags": [],
      "summary": "Allow 10.10.0.0/24 in LAN to reach 10.20.0.0/16 in ipsec:to-branch on any service.",
      "tunnel": true
@@ -384,7 +384,7 @@
      "nat": "disable",
      "poolname": [],
      "logtraffic": "all",
-     "comments": "IPsec tunnel to-branch",
+     "comments": "",
      "flags": [],
      "summary": "Allow 10.20.0.0/16 in ipsec:to-branch to reach 10.10.0.0/24 in LAN on any service.",
      "tunnel": true
@@ -782,7 +782,7 @@
     "sources": [
      "opnsense_branch.xml"
     ],
-    "generated": "2026-12-02T20:21:20",
+    "generated": "2026-12-02T20:25:05",
     "counters": false,
     "warnings": []
    },
@@ -1003,7 +1003,7 @@
      "nat": "disable",
      "poolname": [],
      "logtraffic": "all",
-     "comments": "IPsec tunnel to-hq",
+     "comments": "",
      "flags": [],
      "summary": "Allow 10.20.0.0/16 in LAN to reach 10.10.0.0/24 in ipsec:to-hq on any service.",
      "tunnel": true
@@ -1036,7 +1036,7 @@
      "nat": "disable",
      "poolname": [],
      "logtraffic": "all",
-     "comments": "IPsec tunnel to-hq",
+     "comments": "",
      "flags": [],
      "summary": "Allow 10.10.0.0/24 in ipsec:to-hq to reach 10.20.0.0/16 in LAN on any service.",
      "tunnel": true

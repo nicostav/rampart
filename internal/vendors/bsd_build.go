@@ -444,7 +444,7 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 			Seq: 0, Name: "IPsec tunnel " + label, Chain: "ipsec", Service: []string{"ALL"},
 			Action: "accept", Status: "enable", Schedule: "",
 			Groups: []string{}, Users: []string{}, Nat: "disable", Poolname: []string{},
-			Logtraffic: "all", Comments: "IPsec tunnel " + label, Flags: []model.Flag{}, Tunnel: true,
+			Logtraffic: "all", Flags: []model.Flag{}, Tunnel: true,
 		}
 		out := base
 		out.ID = "ipsec-out-" + label
