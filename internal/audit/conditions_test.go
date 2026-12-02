@@ -66,3 +66,19 @@ func TestNarrowedRuleCoversOnlyRulesWithSameConditions(t *testing.T) {
 		t.Errorf("Related = %q, want the covering policy:1", fs[0].Related)
 	}
 }
+
+func TestZoneScopedRuleCoversOnlyRulesWithSameScope(t *testing.T) {
+	rs := defaultRules(t)
+	zones := []string{"a", "b"}
+	same := model.Policy{Seq: 1, ID: "1", Name: "intra", Action: "accept", Status: "enable",
+		Srcintf: zones, Dstintf: zones, Srcaddr: []string{"all"}, Dstaddr: []string{"all"}, Service: []string{"ALL"}, ZoneScope: "same"}
+	cross := same
+	cross.Seq, cross.ID, cross.Name = 2, "2", "a to b"
+	cross.Srcintf, cross.Dstintf, cross.ZoneScope = []string{"a"}, []string{"b"}, ""
+	dup := same
+	dup.Seq, dup.ID, dup.Name = 3, "3", "intra copy"
+	fs := runRule(t, rs, "policy-shadowed", testSite("panos", []model.Policy{same, cross, dup}))
+	if len(fs) != 1 || fs[0].Ref != "policy:3" {
+		t.Errorf("want only the same-scope duplicate reported, got %v", keysOf(fs))
+	}
+}
