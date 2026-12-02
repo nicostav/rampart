@@ -282,6 +282,71 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		}
 	}
 
+	// subnets: addresses of the zone's interfaces and static routes via them.
+	// A policy names a zone, never an interface, and most zones have no
+	// interface-subnet object, so without this an address could not be placed.
+	zoneMembers := map[string][]string{}
+	for _, e := range tree.section("system zone").entriesInOrder() {
+		zoneMembers[e.Name] = e.Node.Settings["interface"]
+	}
+	ifaceNets := map[string][]netip.Prefix{}
+	for _, e := range tree.section("system interface").entriesInOrder() {
+		if ip := e.Node.Settings["ip"]; len(ip) >= 2 {
+			if pf, ok := parseFortiCIDR(ip[0], ip[1]); ok && pf.Bits() > 0 {
+				ifaceNets[e.Name] = append(ifaceNets[e.Name], pf)
+			}
+		}
+	}
+	routeNets := map[string][]netip.Prefix{}
+	for _, e := range tree.section("router static").entriesInOrder() {
+		dst, dev := e.Node.Settings["dst"], fgFirst(e.Node.Settings, "device")
+		if len(dst) < 2 || dev == "" {
+			continue
+		}
+		if pf, ok := parseFortiCIDR(dst[0], dst[1]); ok && pf.Bits() > 0 {
+			routeNets[dev] = append(routeNets[dev], pf)
+		}
+	}
+	for _, name := range zoneOrder {
+		zb := zoneIdx[name]
+		// tunnels have their own source; a WAN zone reaches the whole internet
+		// via its default route, so its interface /29 says nothing about addresses
+		if zb.z.Kind == "ipsec" || zb.z.Kind == "sslvpn" || zb.z.Kind == "wan" {
+			continue
+		}
+		members := zoneMembers[name]
+		if len(members) == 0 {
+			members = []string{name}
+		}
+		var sources []string
+		add := func(pf netip.Prefix, label, source string) {
+			if slices.ContainsFunc(zb.subnets, func(sn fwanalysis.SubnetNets) bool { return slices.Contains(sn.Nets, pf) }) {
+				return
+			}
+			zb.subnets = append(zb.subnets, fwanalysis.SubnetNets{Name: label, Values: []string{pf.String()}, Nets: []netip.Prefix{pf}})
+			if !slices.Contains(sources, source) {
+				sources = append(sources, source)
+			}
+		}
+		for _, m := range members {
+			if p1names[m] {
+				continue
+			}
+			for _, pf := range ifaceNets[m] {
+				add(pf, m+" address", "interface addresses")
+			}
+			for _, pf := range routeNets[m] {
+				add(pf, "route via "+m, "static routes")
+			}
+		}
+		if len(sources) > 0 {
+			if zb.z.SubnetSource != "" {
+				sources = append([]string{zb.z.SubnetSource}, sources...)
+			}
+			zb.z.SubnetSource = strings.Join(sources, " + ")
+		}
+	}
+
 	// ---- tunnels (phase 2 selectors) ----
 	var tunnels []fwanalysis.Tunnel
 	for ti, t := range ipsec {
