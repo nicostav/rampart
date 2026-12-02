@@ -909,9 +909,14 @@ function setupPolicyFilters() {
     else if (e.key === "Backspace" && !box.value) { removeLastToken(); updateSuggest(); }
   });
   $("#f-box").addEventListener("click", e => { if (e.target.id === "f-box") box.focus(); });
+  // Shift+click would extend the text selection (and the selection guard below would then
+  // swallow the click), so a shift-press on a filterable value must not start one
+  $("#policy-table tbody").addEventListener("mousedown", e => {
+    if (e.shiftKey && e.target.closest("[data-fk]")) e.preventDefault();
+  });
   $("#policy-table tbody").addEventListener("click", e => {
     const n = e.target.closest("[data-fk]");
-    if (n && !String(getSelection()).trim()) addFilter(n.dataset.fk, n.dataset.fv, e.shiftKey ? "or" : e.altKey ? "not" : "");
+    if (n && (e.shiftKey || !String(getSelection()).trim())) addFilter(n.dataset.fk, n.dataset.fv, e.shiftKey ? "or" : e.altKey ? "not" : "");
   });
   $("#f-nodeny").addEventListener("change", e => setNoDeny(e.target.checked));
   $("#f-reset").addEventListener("click", () => {
