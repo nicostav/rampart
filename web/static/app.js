@@ -52,10 +52,10 @@ const astate = { search: "", sev: "", cat: "" };
 
 // ---------- boot ----------
 // Data source: server mode via URL hash — #fw=<id>[/section] for one firewall,
-// #review=<id,id,...> for a cross-site review; sections: map|policies|objects|vpn|audit.
+// #review=<id,id,...> for a cross-site review; sections: map|policies|objects|vpn|audit|trace.
 // Falls back to static/data.json for the local CLI build (parse --build-only).
 let LOADED_TARGET = "";
-const SECTIONS = ["map", "policies", "objects", "vpn", "audit"];
+const SECTIONS = ["map", "policies", "objects", "vpn", "audit", "trace"];
 
 function parseHash() {
   const m = location.hash.match(/^#(fw|review)=([^/#]+)(?:\/(\w+))?/);
@@ -220,6 +220,7 @@ function init() {
   setupObjectFilter();
   setupPathFilters();
   setupAuditFilters();
+  setupTrace();
   $("#map-router").addEventListener("change", e => { state.mapRouter = e.target.checked; renderMap(); });
   $("#map-nodeny").addEventListener("change", e => setNoDeny(e.target.checked));
   for (const [id, mode] of [["#mv-sankey", "sankey"], ["#mv-boxes", "boxes"], ["#mv-matrix", "matrix"]]) {
@@ -297,6 +298,7 @@ function selectSection(sec) {
     else if (state.section === "objects") renderObjects($("#o-search").value.trim().toLowerCase());
     else if (state.section === "vpn") renderVpn();
     else if (state.section === "audit") renderAudit();
+    else if (state.section === "trace") renderTraceForm();
     window.dispatchEvent(new Event("resize"));
   }
 }
@@ -1623,6 +1625,192 @@ function renderAudit() {
     tr.append(td);
     tb.append(tr);
   }
+}
+
+// ---------- flow tester ----------
+// POST /api/trace over the firewalls of the loaded hash target (one firewall,
+// or every firewall of a review, so the packet can cross the tunnels). Server
+// mode only: the hash carries the firewall ids, static data.json has none.
+// Shows all policies of every hop in rule order: the decisive one as a card,
+// the rest in a table where "shadowed" rows make rules hidden behind it visible.
+const tstate = { site: "", result: null, busy: false };
+
+function traceIds() {
+  const h = parseHash();
+  return h ? h.ids.split(",").filter(Boolean) : [];
+}
+
+function setupTrace() {
+  const form = $("#trace-form");
+  if (!form) return;
+  $("#t-site").addEventListener("change", () => { fillTraceZones(); });
+  $("#t-proto").addEventListener("change", syncTraceProto);
+  form.addEventListener("submit", e => { e.preventDefault(); runTrace(); });
+  syncTraceProto();
+}
+
+function syncTraceProto() {
+  const icmp = $("#t-proto").value === "icmp";
+  $("#t-port-label").textContent = icmp ? "ICMP type" : "Port";
+  $("#t-port").placeholder = icmp ? "any" : "443";
+  $("#t-port").max = icmp ? "255" : "65535";
+  $("#t-port").min = icmp ? "0" : "1";
+}
+
+// zone choices: source zone = zones of the start firewall, destination zone =
+// every zone name of the review (it is only used where no zone/tunnel owns the IP)
+function fillTraceZones() {
+  const site = SITES[$("#t-site").value];
+  const keep = id => $(id).value;
+  const sz = keep("#t-szone"), dz = keep("#t-dzone");
+  const opts = (sel, first, names, cur) => {
+    sel.replaceChildren(new Option(first, ""));
+    names.forEach(n => sel.append(new Option(n, n)));
+    sel.value = names.includes(cur) ? cur : "";
+  };
+  opts($("#t-szone"), "auto (from source IP)", site ? site.zones.map(z => z.name) : [], sz);
+  const all = [];
+  RAW.sites.forEach(s => s.zones.forEach(z => { if (!all.includes(z.name)) all.push(z.name); }));
+  opts($("#t-dzone"), "auto (from destination IP)", all, dz);
+}
+
+function renderTraceForm() {
+  const note = $("#trace-note");
+  const ids = traceIds();
+  const usable = ids.length > 0;
+  $("#trace-form").hidden = !usable;
+  if (!usable) {
+    note.textContent = "The flow tester needs the server (open a firewall from the dashboard).";
+    return;
+  }
+  const sel = $("#t-site");
+  if (sel.options.length !== RAW.sites.length) {
+    sel.replaceChildren(...RAW.sites.map(s => new Option(s.id, s.id)));
+    sel.value = DATA ? DATA.id : RAW.sites[0].id;
+    fillTraceZones();
+  } else if (DATA && tstate.site !== DATA.id) {
+    sel.value = DATA.id;
+    fillTraceZones();
+  }
+  tstate.site = DATA ? DATA.id : sel.value;
+  note.textContent = RAW.sites.length > 1
+    ? `Follows one packet through the policies and through the tunnels across all ${RAW.sites.length} firewalls of this review.`
+    : "Follows one packet through the policies of this firewall. Open a review of several firewalls to follow it through tunnels.";
+  if (tstate.result) drawTrace();
+}
+
+async function runTrace() {
+  const ids = traceIds();
+  const err = $("#trace-error");
+  err.hidden = true;
+  const idx = RAW.sites.findIndex(s => s.id === $("#t-site").value);
+  if (!ids.length || idx < 0 || idx >= ids.length || tstate.busy) return;
+  const proto = $("#t-proto").value;
+  const body = {
+    ids, from: ids[idx], proto,
+    src: $("#t-src").value.trim(), dst: $("#t-dst").value.trim(),
+    src_zone: $("#t-szone").value, dst_zone: $("#t-dzone").value,
+  };
+  const port = $("#t-port").value.trim();
+  if (port !== "") body.port = Number(port);
+  tstate.busy = true;
+  $("#t-go").disabled = true;
+  try {
+    const r = await api("/api/trace", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      err.textContent = d.error || `HTTP ${r.status}`;
+      err.hidden = false;
+      return;
+    }
+    tstate.result = d;
+    tstate.query = body;
+    drawTrace();
+  } catch (e) {
+    if (!/unauthorized/.test(String(e))) { err.textContent = "Trace failed: " + e; err.hidden = false; }
+  } finally {
+    tstate.busy = false;
+    $("#t-go").disabled = false;
+  }
+}
+
+const TRACE_STATUS = {
+  decisive: "decides", shadowed: "shadowed", maybe: "maybe", passthrough: "passes", skipped: "no match",
+};
+
+function jumpToPolicy(siteId, id) {
+  if (!id) return;
+  if (VIEW !== siteId) selectView(siteId);
+  state.search = id.toLowerCase();
+  $("#f-search").value = id;
+  goSection("policies");
+  setTimeout(() => renderPolicies(id), 0);
+}
+
+function tracePolicyName(p) {
+  return (p.id ? `#${p.id} ` : "") + p.name;
+}
+
+function drawTrace() {
+  const box = $("#trace-result");
+  box.replaceChildren();
+  const res = tstate.result;
+  if (!res) return;
+
+  // synthesized tunnel rules are not rules of the export: only shown when they decide.
+  // Rules that do not match are never shown.
+  const shown = h => h.policies.filter(p => p.status !== "skipped" && !(p.synthesized && p.status !== "decisive"));
+  res.hops.forEach(h => box.append(traceHop(h, shown(h))));
+  const last = res.hops[res.hops.length - 1];
+  if (!last || last.verdict !== "accept" || !last.decisive) box.append(el("p", "trace-stop", res.summary));
+  else if (res.uncertain) box.append(el("p", "note", "Some rules could not be evaluated (see “maybe”)."));
+}
+
+function traceHop(h, policies) {
+  const card = el("div", "trace-hop");
+  const head = el("div", "trace-hop-head");
+  head.append(el("strong", null, h.site));
+  const path = el("span", "mono");
+  path.append(el("span", null, h.ingress), el("span", "arrow", "→"), el("span", null, h.egress || "?"));
+  head.append(path);
+  head.append(el("span", h.verdict === "accept" ? "act-accept" : "act-deny", h.verdict || "stopped"));
+  card.append(head);
+  if (h.stop) card.append(el("p", "trace-stop", h.stop));
+
+  const rows = policies;
+  if (!rows.length) return card;
+  const wrap = el("div", "table-wrap trace-table");
+  const t = el("table");
+  const tb = el("tbody");
+  rows.forEach(p => {
+    const tr = el("tr", `trace-row ${p.status}`);
+    tr.append(el("td", "num", String(p.seq || "")));
+    const nameTd = el("td");
+    if (p.id && !p.synthesized && SITES[h.site]) {
+      const b = el("button", "ghost ref-link", p.name);
+      b.type = "button"; b.title = "Open in the policies table";
+      b.addEventListener("click", () => jumpToPolicy(h.site, p.id));
+      nameTd.append(b);
+    } else nameTd.append(el("span", null, p.synthesized ? p.name + " (from VPN selectors)" : p.name));
+    tr.append(nameTd);
+    tr.append(el("td", p.action === "accept" ? "act-accept" : "act-deny", p.action));
+    const st = el("td");
+    if (p.status === "shadowed") st.append(el("span", "flag trace-shadowed", "after match"));
+    else if (p.status === "maybe") st.append(el("span", "flag trace-maybe", "maybe"));
+    else if (p.status === "passthrough") st.append(el("span", "flag", TRACE_STATUS[p.status]));
+    tr.append(st);
+    // reason only where it explains something: why it is unsure or why it does not match
+    const why = el("td", "trace-why");
+    if (p.status === "maybe") (p.reason || "").replace(/^might also match: /, "").split("; ").forEach(r => why.append(el("div", null, r)));
+    tr.append(why);
+    tb.append(tr);
+  });
+  t.append(tb);
+  wrap.append(t);
+  card.append(wrap);
+  return card;
 }
 
 // ---------- overview ----------

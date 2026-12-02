@@ -40,6 +40,7 @@
           <a href="#objects" data-section="objects">Objects</a>
           <a href="#vpn" data-section="vpn">VPN</a>
           <a href="#audit" data-section="audit">Audit</a>
+          <a href="#trace" data-section="trace">Trace</a>
         </nav>
       </aside>
 
@@ -189,6 +190,28 @@
               <tbody></tbody>
             </table>
           </div>
+        </section>
+
+        <section id="trace" class="card site-view">
+          <div class="section-head">
+            <h2>Flow tester</h2>
+            <span id="trace-note" class="muted">Follows one packet through the policies, and through the tunnels to the other firewalls of this review.</span>
+          </div>
+          <form id="trace-form" class="trace-form" autocomplete="off">
+            <label>From firewall <select id="t-site"></select></label>
+            <label>Source zone <select id="t-szone"><option value="">auto (from source IP)</option></select></label>
+            <label>Source IP <input id="t-src" type="text" inputmode="decimal" placeholder="10.10.0.5" required></label>
+            <label>Destination IP <input id="t-dst" type="text" inputmode="decimal" placeholder="10.20.0.9" required></label>
+            <label>Protocol <select id="t-proto">
+              <option value="tcp">TCP</option><option value="udp">UDP</option>
+              <option value="icmp">ICMP</option><option value="sctp">SCTP</option>
+            </select></label>
+            <label><span id="t-port-label">Port</span> <input id="t-port" type="number" min="1" max="65535" placeholder="443"></label>
+            <label>Destination zone <select id="t-dzone"><option value="">auto (from destination IP)</option></select></label>
+            <button id="t-go" class="primary" type="submit">Trace</button>
+          </form>
+          <p id="trace-error" class="trace-error" role="alert" hidden></p>
+          <div id="trace-result"></div>
         </section>
       </main>
       </div>
