@@ -2128,27 +2128,29 @@ function buildTip(t) {
       if (cached) return cached.map(n => n.cloneNode(true));
       out.push(el("div", "tt-title", `${from} → ${to}`));
       out.push(el("div", "tt-val", `${f.policies.length} policies`));
-      const pols = f.policies.map(id => idx.policies.get(id)).filter(Boolean);
-      const accepts = pols.filter(p => p.action === "accept");
-      // "which services are allowed" = union over the accept policies; an empty
-      // service list or an ALL/any entry means everything is allowed
-      if (!accepts.length) {
-        out.push(el("div", "tt-note", "deny only"));
-      } else {
-        const services = [...new Set(accepts.flatMap(p => p.service || []))];
-        if (f.all_service || accepts.some(p => !(p.service && p.service.length)) || services.some(s => /^(all|any)$/i.test(s)))
-          out.push(el("div", "tt-val", "services: any"));
-        else if (services.length)
-          out.push(el("div", "tt-val", `services: ${capList(services, 6)}`));
-        else
-          out.push(el("div", "tt-val", "services: –"));
+      const pols = f.policies.map(id => idx.policies.get(id)).filter(Boolean)
+        .sort((a, b) => (a.seq || 0) - (b.seq || 0));
+      // One block per action (accept / deny), in rule order, each with its own
+      // services and addresses — merging them hid e.g. a deny-ALL rule behind
+      // an accept rule's "dns". An empty service list or an ALL/any entry means
+      // everything. Rules are matched top-down, so the order is shown too.
+      const anySvc = p => !(p.service && p.service.length) || p.service.some(s => /^(all|any)$/i.test(s));
+      const actions = [...new Set(pols.map(p => p.action))];
+      for (const action of actions) {
+        const ps = pols.filter(p => p.action === action);
+        const services = [...new Set(ps.flatMap(p => p.service || []))];
+        const svc = ps.some(anySvc) ? "any" : capList(services, 6) || "–";
+        const label = action === "accept" ? "allow" : action === "deny" ? "deny" : action;
+        out.push(el("div", "tt-val", `${label}: ${svc}`));
+        const srcs = [...new Set(ps.flatMap(p => p.srcaddr || []))];
+        const dsts = [...new Set(ps.flatMap(p => p.dstaddr || []))];
+        if (srcs.length) out.push(el("div", "tt-note", `src: ${capList(srcs.map(addrLabel), 5)}`));
+        if (dsts.length) out.push(el("div", "tt-note", `dst: ${capList(dsts.map(addrLabel), 5)}`));
+        out.push(el("div", "tt-note", `rules: ${ps.map(p => "#" + p.id).join(", ")}`));
       }
-      // source / destination address span of the flow (all its policies)
-      const srcs = [...new Set(pols.flatMap(p => p.srcaddr || []))];
-      const dsts = [...new Set(pols.flatMap(p => p.dstaddr || []))];
-      if (srcs.length) out.push(el("div", "tt-note", `src: ${capList(srcs.map(addrLabel), 5)}`));
-      if (dsts.length) out.push(el("div", "tt-note", `dst: ${capList(dsts.map(addrLabel), 5)}`));
-      out.push(el("div", "tt-note", `policy IDs: ${f.policies.join(", ")} · traffic: ${fmtBytes(f.bytes_num)}`));
+      if (actions.length > 1)
+        out.push(el("div", "tt-note", `rule order: ${pols.map(p => `#${p.id} ${p.action === "accept" ? "allow" : p.action}`).join(" → ")}`));
+      out.push(el("div", "tt-note", `traffic: ${fmtBytes(f.bytes_num)}`));
       idx.tips.set(t.dataset.flow, out.map(n => n.cloneNode(true)));
       return out;
     }
