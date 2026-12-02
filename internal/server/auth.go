@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -38,6 +39,34 @@ func hashPassword(pw string) (string, error) {
 	}
 	return fmt.Sprintf("scrypt$%d$%d$%d$%s$%s", scryptN, 8, 1, hex.EncodeToString(salt), hex.EncodeToString(dk)), nil
 }
+
+// scryptSlots bounds concurrent scrypt runs (about 32 MiB each), so a burst of
+// unauthenticated logins cannot exhaust the container's memory.
+var scryptSlots = make(chan struct{}, 4)
+
+const scryptWait = 5 * time.Second
+
+// acquireScrypt waits for a free slot; false means the server is too busy or
+// the client went away. Call releaseScrypt after the hash work.
+func acquireScrypt(ctx context.Context) bool {
+	select {
+	case scryptSlots <- struct{}{}:
+		return true
+	default:
+	}
+	t := time.NewTimer(scryptWait)
+	defer t.Stop()
+	select {
+	case scryptSlots <- struct{}{}:
+		return true
+	case <-t.C:
+		return false
+	case <-ctx.Done():
+		return false
+	}
+}
+
+func releaseScrypt() { <-scryptSlots }
 
 func verifyPassword(pw, stored string) bool {
 	parts := strings.Split(stored, "$")
@@ -141,6 +170,32 @@ func (rl *rateLimiter) allow(key string) bool {
 	now := time.Now()
 	rl.sweep(now, false)
 	return len(rl.prune(key, now)) < rl.max
+}
+
+// take checks the limit and records an attempt in one step, so parallel
+// requests cannot all pass the check before any failure is counted. Callers
+// refund the attempt when it turns out to be legitimate.
+func (rl *rateLimiter) take(key string) bool {
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+	now := time.Now()
+	rl.sweep(now, false)
+	if len(rl.prune(key, now)) >= rl.max {
+		return false
+	}
+	rl.fails[key] = append(rl.fails[key], now)
+	return true
+}
+
+// refund removes the most recent attempt recorded by take.
+func (rl *rateLimiter) refund(key string) {
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+	if fs := rl.fails[key]; len(fs) > 1 {
+		rl.fails[key] = fs[:len(fs)-1]
+	} else {
+		delete(rl.fails, key)
+	}
 }
 
 func (rl *rateLimiter) fail(key string) {

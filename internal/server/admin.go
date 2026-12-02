@@ -732,7 +732,13 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &body) {
 		return
 	}
-	if !verifyPassword(body.Current, u.PassHash) {
+	if !acquireScrypt(r.Context()) {
+		writeErr(w, http.StatusServiceUnavailable, "server busy, try again shortly")
+		return
+	}
+	currentOK := verifyPassword(body.Current, u.PassHash)
+	releaseScrypt()
+	if !currentOK {
 		s.userLimiter.fail(key)
 		s.Store.Audit(u.Name, "password-change-failed", s.clientIP(r))
 		writeErrCode(w, http.StatusForbidden, "bad_password", "current password is wrong")

@@ -85,7 +85,9 @@ func sanitizeName(name string) string {
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	ip := s.clientIP(r)
 	ipKey := "ip:" + ip
-	if !s.limiter.allow(ipKey) {
+	// every attempt is counted up front and refunded on success, so parallel
+	// guesses cannot slip past the limit while earlier ones are still hashing
+	if !s.limiter.take(ipKey) {
 		writeErr(w, http.StatusTooManyRequests, "too many login attempts, try again later")
 		return
 	}
@@ -94,17 +96,24 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		Password string `json:"password"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
+		s.limiter.refund(ipKey)
 		writeErr(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
 	body.Name = strings.TrimSpace(body.Name)
 	userKey := limiterUserKey(body.Name)
-	if !s.userLimiter.allow(userKey) {
+	if !s.userLimiter.take(userKey) {
+		s.limiter.refund(ipKey)
 		writeErr(w, http.StatusTooManyRequests, "too many login attempts, try again later")
 		return
 	}
+	refund := func() {
+		s.limiter.refund(ipKey)
+		s.userLimiter.refund(userKey)
+	}
 	u, err := s.Store.UserByName(body.Name)
 	if err != nil {
+		refund()
 		writeErr(w, http.StatusInternalServerError, "db error")
 		return
 	}
@@ -112,14 +121,20 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if u != nil {
 		hash = u.PassHash
 	}
+	if !acquireScrypt(r.Context()) {
+		refund()
+		writeErr(w, http.StatusServiceUnavailable, "server busy, try again shortly")
+		return
+	}
+	ok := verifyPassword(body.Password, hash)
+	releaseScrypt()
 	// disabled accounts get the same answer as a wrong password
-	if ok := verifyPassword(body.Password, hash); u == nil || !ok || u.Disabled {
-		s.limiter.fail(ipKey)
-		s.userLimiter.fail(userKey)
+	if u == nil || !ok || u.Disabled {
 		s.Store.Audit(truncate(body.Name, 64), "login-failed", ip)
 		writeErr(w, http.StatusUnauthorized, "invalid name or password")
 		return
 	}
+	refund() // success: only failed attempts count against the limits
 	tok, tokHash, err := newToken()
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "token error")
