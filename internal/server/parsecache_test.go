@@ -162,3 +162,25 @@ func TestParseResultMetaDates(t *testing.T) {
 		t.Errorf("config_date = %q, want 2026-11-23", got)
 	}
 }
+
+// A busy server answers with an error that is not cached.
+func TestParseBusyIsNotCached(t *testing.T) {
+	old, oldSlots := parseBudget, parseSlots
+	parseBudget = 50 * time.Millisecond
+	parseSlots = make(chan struct{}, 1)
+	parseSlots <- struct{}{} // occupied, e.g. by an abandoned parse
+	t.Cleanup(func() { parseBudget, parseSlots = old, oldSlots })
+
+	c := newParseCache()
+	fw := &Firewall{ID: "fw-busy"}
+	r := c.parseFirewall(nil, fw)
+	if r.err == nil || !r.transient {
+		t.Fatalf("want transient busy error, got %+v", r)
+	}
+	c.mu.Lock()
+	_, cached := c.m[fw.ID]
+	c.mu.Unlock()
+	if cached {
+		t.Fatal("busy result was cached")
+	}
+}

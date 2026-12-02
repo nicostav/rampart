@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"path/filepath"
+	"runtime"
 	"runtime/debug"
 	"sync"
 	"time"
@@ -45,6 +46,9 @@ type parseResult struct {
 	top *model.TopLevel
 	ctx *fwanalysis.Ctx // for /api/review
 	err error
+	// transient marks an error that says nothing about the config (the
+	// server was busy): it is returned but never cached
+	transient bool
 
 	// audit findings memoized for one rule-set version: a parseResult is
 	// replaced on every invalidation, so the cache key is effectively
@@ -133,7 +137,7 @@ func (c *parseCache) parseFirewall(s *Store, fw *Firewall) *parseResult {
 		if c.inflight[fw.ID] == call {
 			delete(c.inflight, fw.ID)
 		}
-		if call.gen == c.gen[fw.ID] { // not invalidated while we parsed
+		if call.gen == c.gen[fw.ID] && !call.res.transient { // not invalidated while we parsed
 			c.store(fw.ID, call.res)
 		}
 		c.mu.Unlock()
@@ -151,11 +155,25 @@ func (c *parseCache) parseFirewall(s *Store, fw *Firewall) *parseResult {
 // depth and line caps in the parsers bound the work itself. A variable for tests.
 var parseBudget = 30 * time.Second
 
+// parseSlots bounds how many parses run at once, abandoned (over-budget)
+// ones included: they keep their slot until they really finish, so repeated
+// uploads of a pathological file cannot pile up CPU- and memory-hungry
+// goroutines. A variable for tests.
+var parseSlots = make(chan struct{}, max(2, min(4, runtime.NumCPU())))
+
 // parse runs parseNow under parseBudget.
 func (c *parseCache) parse(s *Store, fw *Firewall) *parseResult {
 	local := *fw // the background parse may outlive this request: never share fw with it
+	select {
+	case parseSlots <- struct{}{}:
+	case <-time.After(parseBudget):
+		return &parseResult{transient: true, err: fmt.Errorf("the server is busy parsing other configs — try again in a moment")}
+	}
 	done := make(chan *parseResult, 1)
-	go func() { done <- c.parseNow(s, &local) }()
+	go func() {
+		defer func() { <-parseSlots }()
+		done <- c.parseNow(s, &local)
+	}()
 	select {
 	case r := <-done:
 		fw.Vendor, fw.ActiveFile = local.Vendor, local.ActiveFile // persisted-on-parse fields
