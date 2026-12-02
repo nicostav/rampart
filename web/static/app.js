@@ -1274,7 +1274,7 @@ function renderPolicies(highlightId) {
     tr.dataset.pid = p.id;
 
     tr.append(el("td", "num", String(p.seq)));
-    tr.append(el("td", null, p.id));
+    tr.append(el("td", "pid", p.id));
     const nameTd = el("td");
     nameTd.append(el("div", "pname", p.name || (p.chain ? `${p.chain} rule` : "(no name)")));
     if (p.comments && p.comments !== p.name) nameTd.append(el("div", "pcomment", p.comments));

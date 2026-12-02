@@ -260,6 +260,7 @@ th[data-sort]::after { content: " ↕"; color: var(--muted); font-weight: 400; }
 th.sorted-asc::after { content: " ↑"; color: var(--brand); }
 th.sorted-desc::after { content: " ↓"; color: var(--brand); }
 th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.pid { font-variant-numeric: tabular-nums; white-space: nowrap; }
 tr.implicit td { color: var(--text-light); font-style: italic; }
 /* disabled rules: diagonal hatching (as in PAN-OS) plus dimmed content; the "disabled" note stays */
 tr.disabled td {
