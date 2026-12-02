@@ -1173,7 +1173,7 @@ function pickSuggestion(i) {
 
 function buildHaystack(p) {
   const parts = [p.name, p.comments, p.id, ...p.srcintf, ...p.dstintf, ...p.srcaddr, ...p.dstaddr,
-    ...p.service, ...p.groups, ...p.users, p.summary, ...(p.conditions || [])];
+    ...p.service, ...p.groups, ...p.users, ...(p.conditions || [])];
   for (const a of [...p.srcaddr, ...p.dstaddr]) {
     const o = DATA.addresses[a];
     if (o) parts.push(...(o.values || []), ...(o.resolved || []));
@@ -1277,7 +1277,6 @@ function renderPolicies(highlightId) {
     tr.append(el("td", null, p.id));
     const nameTd = el("td");
     nameTd.append(el("div", "pname", p.name || (p.chain ? `${p.chain} rule` : "(no name)")));
-    if (p.summary) nameTd.append(el("div", "psum", p.summary));
     if (p.comments && p.comments !== p.name) nameTd.append(el("div", "pcomment", p.comments));
     if (p.conditions && p.conditions.length) {
       const c = el("div", "pcomment pcond", `Also matches: ${p.conditions.join(", ")}`);
