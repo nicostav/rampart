@@ -94,6 +94,7 @@ func (s *Server) Handler() http.Handler {
 	authed.HandleFunc("GET /api/firewalls/{id}/data", s.handleFirewallData)
 	authed.HandleFunc("GET /api/firewalls/{id}/audit", s.handleFirewallAudit)
 	authed.HandleFunc("POST /api/review", s.handleReview)
+	authed.HandleFunc("POST /api/trace", s.handleTrace)
 	mux.Handle("/api/", s.requireAuth(jsonErrors(authed)))
 
 	// liveness/readiness for the container healthcheck: no auth, no data

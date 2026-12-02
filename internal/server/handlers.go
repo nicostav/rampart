@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -702,59 +703,44 @@ func (s *Server) handleFirewallAudit(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// POST /api/review {"ids": [...]} → combined multi-site payload
-// ({sites, links, paths, one_sided}) via fwanalysis.LinkSites, plus the
-// per-site audit findings under "audits".
-func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
+// reviewSites validates, authorizes and parses the firewalls of a multi-site
+// request (review, trace). It writes the error response itself and returns
+// ok=false then. Every id is validated and authorized before any is parsed, and
+// all must belong to one tenant.
+func (s *Server) reviewSites(w http.ResponseWriter, r *http.Request, ids []string) (sites []fwanalysis.SiteCtx, siteData []model.Site, prs []*parseResult, ok bool) {
 	u := currentUser(r)
-	var body struct {
-		IDs []string `json:"ids"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil || len(body.IDs) == 0 {
-		writeErr(w, http.StatusBadRequest, "ids required")
-		return
-	}
-	// LinkSites is O(sites²) over tunnels and path computation is worse: bound
-	// the request, and reject duplicates (they only multiply the work)
-	if len(body.IDs) > maxReviewSites {
-		writeErr(w, http.StatusBadRequest, "too many firewalls in one review (max "+strconv.Itoa(maxReviewSites)+")")
-		return
-	}
-	var sites []fwanalysis.SiteCtx
-	var siteData []model.Site
-	var prs []*parseResult
 	seenIDs := map[string]bool{}
-	for _, id := range body.IDs { // validate everything before parsing anything
+	for _, id := range ids { // validate everything before parsing anything
 		if !fwIDRe.MatchString(id) {
 			writeErr(w, http.StatusBadRequest, "bad id "+id)
-			return
+			return nil, nil, nil, false
 		}
 		if seenIDs[id] {
 			writeErr(w, http.StatusBadRequest, "duplicate id "+id)
-			return
+			return nil, nil, nil, false
 		}
 		seenIDs[id] = true
 	}
 	// authorize every id before parsing any: one foreign or missing id fails the
 	// whole request with the same 404, independent of the order of the ids
-	fws := make([]*Firewall, 0, len(body.IDs))
-	for _, id := range body.IDs {
+	fws := make([]*Firewall, 0, len(ids))
+	for _, id := range ids {
 		fw, err := s.Store.GetFirewall(id)
 		if err != nil {
 			writeErr(w, http.StatusInternalServerError, "db error")
-			return
+			return nil, nil, nil, false
 		}
 		role := ""
 		if fw != nil {
 			if role, err = s.tenantRole(u, fw.TenantID); err != nil {
 				writeErr(w, http.StatusInternalServerError, "db error")
-				return
+				return nil, nil, nil, false
 			}
 		}
 		if fw == nil || !Can(role, ActRead) {
 			// same answer for "missing" and "not yours": no existence oracle
 			writeErr(w, http.StatusNotFound, "no such firewall "+id)
-			return
+			return nil, nil, nil, false
 		}
 		fws = append(fws, fw)
 	}
@@ -764,7 +750,7 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 	for _, fw := range fws[1:] {
 		if fw.TenantID != fws[0].TenantID {
 			writeErr(w, http.StatusBadRequest, "a review can only combine firewalls of the same tenant")
-			return
+			return nil, nil, nil, false
 		}
 	}
 	seenSite := map[string]bool{}
@@ -772,7 +758,7 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 		pr := s.cache.parseFirewall(s.Store, fw)
 		if pr.err != nil {
 			writeErr(w, http.StatusUnprocessableEntity, fw.Name+": "+s.publicErr(pr.err))
-			return
+			return nil, nil, nil, false
 		}
 		// LinkSites writes "Peer: …" info into the zones: link private clones,
 		// never the cached per-firewall data (shared by all requests)
@@ -791,6 +777,30 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 		site.ID = siteID
 		site.Zones = cc.Data.Zones
 		siteData = append(siteData, site)
+	}
+	return sites, siteData, prs, true
+}
+
+// POST /api/review {"ids": [...]} → combined multi-site payload
+// ({sites, links, paths, one_sided}) via fwanalysis.LinkSites, plus the
+// per-site audit findings under "audits".
+func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		IDs []string `json:"ids"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil || len(body.IDs) == 0 {
+		writeErr(w, http.StatusBadRequest, "ids required")
+		return
+	}
+	// LinkSites is O(sites²) over tunnels and path computation is worse: bound
+	// the request, and reject duplicates (they only multiply the work)
+	if len(body.IDs) > maxReviewSites {
+		writeErr(w, http.StatusBadRequest, "too many firewalls in one review (max "+strconv.Itoa(maxReviewSites)+")")
+		return
+	}
+	sites, siteData, prs, ok := s.reviewSites(w, r, body.IDs)
+	if !ok {
+		return
 	}
 	links, paths, oneSided, cross, err := fwanalysis.LinkSitesCross(sites)
 	if err != nil {
@@ -842,4 +852,51 @@ func truncate(s string, n int) string {
 		n--
 	}
 	return s[:n]
+}
+
+// POST /api/trace {"ids": [...], "from": "<firewall id>", "src": "...", "dst": "...",
+// "proto": "tcp", "port": 443, "src_zone": "", "dst_zone": ""} → hop-by-hop
+// result of fwanalysis.Trace over the given firewalls (same authorization and
+// limits as /api/review: read access to every id, one tenant).
+func (s *Server) handleTrace(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		IDs     []string `json:"ids"`
+		From    string   `json:"from"`
+		Src     string   `json:"src"`
+		Dst     string   `json:"dst"`
+		Proto   string   `json:"proto"`
+		Port    *int     `json:"port"`
+		SrcZone string   `json:"src_zone"`
+		DstZone string   `json:"dst_zone"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil || len(body.IDs) == 0 {
+		writeErr(w, http.StatusBadRequest, "ids required")
+		return
+	}
+	if len(body.IDs) > maxReviewSites {
+		writeErr(w, http.StatusBadRequest, "too many firewalls in one trace (max "+strconv.Itoa(maxReviewSites)+")")
+		return
+	}
+	from := slices.Index(body.IDs, body.From)
+	if from < 0 {
+		writeErr(w, http.StatusBadRequest, "from must be one of ids")
+		return
+	}
+	port := -1 // icmp: any type
+	if body.Port != nil {
+		port = *body.Port
+	}
+	sites, _, _, ok := s.reviewSites(w, r, body.IDs)
+	if !ok {
+		return
+	}
+	res, err := fwanalysis.Trace(sites, fwanalysis.TraceQuery{
+		FromSite: sites[from].ID, SrcZone: body.SrcZone, DstZone: body.DstZone,
+		Src: body.Src, Dst: body.Dst, Proto: body.Proto, Port: port,
+	})
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
 }
