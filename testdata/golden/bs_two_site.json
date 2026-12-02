@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-24T15:16:55",
+ "generated": "2026-12-02T19:47:28",
  "sites": [
   {
    "meta": {
@@ -8,16 +8,17 @@
     "sources": [
      "pf_hq.xml"
     ],
-    "generated": "2026-11-24T15:16:55",
+    "generated": "2026-12-02T19:47:28",
     "counters": false,
     "warnings": []
    },
    "zones": [
     {
-     "name": "wan",
+     "name": "WAN uplink",
      "kind": "wan",
      "info": [
-      "Internet / untrusted"
+      "Internet / untrusted",
+      "Interface wan (igb0)"
      ],
      "subnet_source": "interface address on wan",
      "subnets": [
@@ -32,9 +33,11 @@
      "mismatch": {}
     },
     {
-     "name": "lan",
+     "name": "LAN",
      "kind": "internal",
-     "info": [],
+     "info": [
+      "Interface lan (igb1)"
+     ],
      "subnet_source": "interface address on lan",
      "subnets": [
       {
@@ -51,9 +54,11 @@
      "mismatch": {}
     },
     {
-     "name": "dmz",
+     "name": "DMZ",
      "kind": "internal",
-     "info": [],
+     "info": [
+      "Interface dmz (igb2)"
+     ],
      "subnet_source": "interface address on dmz",
      "subnets": [
       {
@@ -109,10 +114,10 @@
      "id": "1700000001",
      "name": "LAN to Internet",
      "srcintf": [
-      "lan"
+      "LAN"
      ],
      "dstintf": [
-      "wan"
+      "WAN uplink"
      ],
      "srcaddr": [
       "lan-subnet"
@@ -140,7 +145,7 @@
        "text": "Allows ALL services"
       }
      ],
-     "summary": "Allow lan-subnet in lan to reach any address in wan on any service, source NAT to interface address (Masquerade LAN)."
+     "summary": "Allow lan-subnet in LAN to reach any address in WAN uplink on any service, source NAT to interface address (Masquerade LAN)."
     },
     {
      "seq": 2,
@@ -150,7 +155,7 @@
       "ipsec:to-branch"
      ],
      "dstintf": [
-      "lan"
+      "LAN"
      ],
      "srcaddr": [
       "REMOTE-NETS"
@@ -176,17 +181,17 @@
        "text": "Allows ALL services"
       }
      ],
-     "summary": "Allow REMOTE-NETS in ipsec:to-branch to reach lan-subnet in lan on any service."
+     "summary": "Allow REMOTE-NETS in ipsec:to-branch to reach lan-subnet in LAN on any service."
     },
     {
      "seq": 3,
      "id": "1700000003",
      "name": "HTTPS to web server",
      "srcintf": [
-      "wan"
+      "WAN uplink"
      ],
      "dstintf": [
-      "dmz"
+      "DMZ"
      ],
      "srcaddr": [
       "all"
@@ -212,17 +217,17 @@
        "text": "Any source from the internet"
       }
      ],
-     "summary": "Allow any address in wan to reach 10.10.10.20 in dmz on TCP 443."
+     "summary": "Allow any address in WAN uplink to reach 10.10.10.20 in DMZ on TCP 443."
     },
     {
      "seq": 4,
      "id": "1700000004",
      "name": "LAN to web server ports",
      "srcintf": [
-      "lan"
+      "LAN"
      ],
      "dstintf": [
-      "dmz"
+      "DMZ"
      ],
      "srcaddr": [
       "lan-subnet"
@@ -248,17 +253,17 @@
        "text": "Rule does not log all sessions"
       }
      ],
-     "summary": "Allow lan-subnet in lan to reach SRV in dmz on WEB_PORTS."
+     "summary": "Allow lan-subnet in LAN to reach SRV in DMZ on WEB_PORTS."
     },
     {
      "seq": 5,
      "id": "1700000005",
      "name": "Block unsolicited WAN",
      "srcintf": [
-      "wan"
+      "WAN uplink"
      ],
      "dstintf": [
-      "lan"
+      "LAN"
      ],
      "srcaddr": [
       "all"
@@ -279,17 +284,17 @@
      "logtraffic": "all",
      "comments": "Block unsolicited WAN",
      "flags": [],
-     "summary": "Deny any address in wan to reach lan-subnet in lan on any service."
+     "summary": "Deny any address in WAN uplink to reach lan-subnet in LAN on any service."
     },
     {
      "seq": 6,
      "id": "1700000006",
      "name": "DMZ temporary open",
      "srcintf": [
-      "dmz"
+      "DMZ"
      ],
      "dstintf": [
-      "wan"
+      "WAN uplink"
      ],
      "srcaddr": [
       "dmz-subnet"
@@ -325,7 +330,7 @@
        "text": "Rule is disabled"
       }
      ],
-     "summary": "Allow dmz-subnet in dmz to reach any address in wan on any service, source NAT to outbound hybrid."
+     "summary": "Allow dmz-subnet in DMZ to reach any address in WAN uplink on any service, source NAT to outbound hybrid."
     },
     {
      "seq": 7,
@@ -333,7 +338,7 @@
      "name": "IPsec tunnel to-branch",
      "chain": "ipsec",
      "srcintf": [
-      "lan"
+      "LAN"
      ],
      "dstintf": [
       "ipsec:to-branch"
@@ -357,7 +362,7 @@
      "logtraffic": "all",
      "comments": "IPsec tunnel to-branch",
      "flags": [],
-     "summary": "Allow 10.10.0.0/24 in lan to reach 10.20.0.0/16 in ipsec:to-branch on any service.",
+     "summary": "Allow 10.10.0.0/24 in LAN to reach 10.20.0.0/16 in ipsec:to-branch on any service.",
      "tunnel": true
     },
     {
@@ -369,7 +374,7 @@
       "ipsec:to-branch"
      ],
      "dstintf": [
-      "lan"
+      "LAN"
      ],
      "srcaddr": [
       "10.20.0.0/16"
@@ -390,14 +395,14 @@
      "logtraffic": "all",
      "comments": "IPsec tunnel to-branch",
      "flags": [],
-     "summary": "Allow 10.20.0.0/16 in ipsec:to-branch to reach 10.10.0.0/24 in lan on any service.",
+     "summary": "Allow 10.20.0.0/16 in ipsec:to-branch to reach 10.10.0.0/24 in LAN on any service.",
      "tunnel": true
     }
    ],
    "flows": [
     {
-     "from": "lan",
-     "to": "wan",
+     "from": "LAN",
+     "to": "WAN uplink",
      "policies": [
       "1700000001"
      ],
@@ -406,7 +411,7 @@
     },
     {
      "from": "ipsec:to-branch",
-     "to": "lan",
+     "to": "LAN",
      "policies": [
       "1700000002"
      ],
@@ -414,8 +419,8 @@
      "bytes_num": 0
     },
     {
-     "from": "wan",
-     "to": "dmz",
+     "from": "WAN uplink",
+     "to": "DMZ",
      "policies": [
       "1700000003"
      ],
@@ -423,8 +428,8 @@
      "bytes_num": 0
     },
     {
-     "from": "lan",
-     "to": "dmz",
+     "from": "LAN",
+     "to": "DMZ",
      "policies": [
       "1700000004"
      ],
@@ -432,8 +437,8 @@
      "bytes_num": 0
     },
     {
-     "from": "wan",
-     "to": "lan",
+     "from": "WAN uplink",
+     "to": "LAN",
      "policies": [
       "1700000005"
      ],
@@ -441,8 +446,8 @@
      "bytes_num": 0
     },
     {
-     "from": "dmz",
-     "to": "wan",
+     "from": "DMZ",
+     "to": "WAN uplink",
      "policies": [
       "1700000006"
      ],
@@ -482,7 +487,7 @@
       "tunnel-8"
      ],
      "zones": [
-      "lan"
+      "LAN"
      ]
     },
     "10.10.10.20": {
@@ -497,7 +502,7 @@
       "1700000003"
      ],
      "zones": [
-      "dmz"
+      "DMZ"
      ]
     },
     "10.20.0.0/16": {
@@ -597,7 +602,7 @@
       "1700000004"
      ],
      "zones": [
-      "dmz"
+      "DMZ"
      ]
     },
     "all": {
@@ -623,12 +628,12 @@
       "10.10.10.0/24 (subnet of interface dmz)"
      ],
      "comment": "DMZ",
-     "interface": "dmz",
+     "interface": "DMZ",
      "used_in": [
       "1700000006"
      ],
      "zones": [
-      "dmz"
+      "DMZ"
      ]
     },
     "lan-subnet": {
@@ -639,7 +644,7 @@
       "10.10.0.0/24 (subnet of interface lan)"
      ],
      "comment": "LAN",
-     "interface": "lan",
+     "interface": "LAN",
      "used_in": [
       "1700000001",
       "1700000002",
@@ -647,7 +652,7 @@
       "1700000005"
      ],
      "zones": [
-      "lan"
+      "LAN"
      ]
     },
     "wan-subnet": {
@@ -658,7 +663,7 @@
       "203.0.113.0/24 (subnet of interface wan)"
      ],
      "comment": "WAN uplink",
-     "interface": "wan",
+     "interface": "WAN uplink",
      "used_in": [],
      "zones": []
     }
@@ -786,16 +791,17 @@
     "sources": [
      "opnsense_branch.xml"
     ],
-    "generated": "2026-11-24T15:16:55",
+    "generated": "2026-12-02T19:47:28",
     "counters": false,
     "warnings": []
    },
    "zones": [
     {
-     "name": "wan",
+     "name": "WAN uplink",
      "kind": "wan",
      "info": [
-      "Internet / untrusted"
+      "Internet / untrusted",
+      "Interface wan (vtnet0)"
      ],
      "subnet_source": "interface address on wan",
      "subnets": [
@@ -810,9 +816,11 @@
      "mismatch": {}
     },
     {
-     "name": "lan",
+     "name": "LAN",
      "kind": "internal",
-     "info": [],
+     "info": [
+      "Interface lan (vtnet1)"
+     ],
      "subnet_source": "interface address on lan",
      "subnets": [
       {
@@ -829,9 +837,11 @@
      "mismatch": {}
     },
     {
-     "name": "wg0",
+     "name": "Roadwarrior WG",
      "kind": "wireguard",
-     "info": [],
+     "info": [
+      "Interface wg0 (wg0)"
+     ],
      "subnet_source": "interface address on wg0",
      "subnets": [
       {
@@ -883,10 +893,10 @@
      "id": "1700000101",
      "name": "LAN to Internet",
      "srcintf": [
-      "lan"
+      "LAN"
      ],
      "dstintf": [
-      "wan"
+      "WAN uplink"
      ],
      "srcaddr": [
       "lan-subnet"
@@ -914,7 +924,7 @@
        "text": "Allows ALL services"
       }
      ],
-     "summary": "Allow lan-subnet in lan to reach any address in wan on any service, source NAT to outbound automatic."
+     "summary": "Allow lan-subnet in LAN to reach any address in WAN uplink on any service, source NAT to outbound automatic."
     },
     {
      "seq": 2,
@@ -924,7 +934,7 @@
       "ipsec:to-hq"
      ],
      "dstintf": [
-      "lan"
+      "LAN"
      ],
      "srcaddr": [
       "REMOTE-NETS"
@@ -950,17 +960,17 @@
        "text": "Allows ALL services"
       }
      ],
-     "summary": "Allow REMOTE-NETS in ipsec:to-hq to reach lan-subnet in lan on any service."
+     "summary": "Allow REMOTE-NETS in ipsec:to-hq to reach lan-subnet in LAN on any service."
     },
     {
      "seq": 3,
      "id": "1700000103",
      "name": "Block unsolicited WAN",
      "srcintf": [
-      "wan"
+      "WAN uplink"
      ],
      "dstintf": [
-      "lan"
+      "LAN"
      ],
      "srcaddr": [
       "all"
@@ -981,7 +991,7 @@
      "logtraffic": "all",
      "comments": "Block unsolicited WAN",
      "flags": [],
-     "summary": "Deny any address in wan to reach lan-subnet in lan on any service."
+     "summary": "Deny any address in WAN uplink to reach lan-subnet in LAN on any service."
     },
     {
      "seq": 4,
@@ -989,7 +999,7 @@
      "name": "IPsec tunnel to-hq",
      "chain": "ipsec",
      "srcintf": [
-      "lan"
+      "LAN"
      ],
      "dstintf": [
       "ipsec:to-hq"
@@ -1013,7 +1023,7 @@
      "logtraffic": "all",
      "comments": "IPsec tunnel to-hq",
      "flags": [],
-     "summary": "Allow 10.20.0.0/16 in lan to reach 10.10.0.0/24 in ipsec:to-hq on any service.",
+     "summary": "Allow 10.20.0.0/16 in LAN to reach 10.10.0.0/24 in ipsec:to-hq on any service.",
      "tunnel": true
     },
     {
@@ -1025,7 +1035,7 @@
       "ipsec:to-hq"
      ],
      "dstintf": [
-      "lan"
+      "LAN"
      ],
      "srcaddr": [
       "10.10.0.0/24"
@@ -1046,14 +1056,14 @@
      "logtraffic": "all",
      "comments": "IPsec tunnel to-hq",
      "flags": [],
-     "summary": "Allow 10.10.0.0/24 in ipsec:to-hq to reach 10.20.0.0/16 in lan on any service.",
+     "summary": "Allow 10.10.0.0/24 in ipsec:to-hq to reach 10.20.0.0/16 in LAN on any service.",
      "tunnel": true
     }
    ],
    "flows": [
     {
-     "from": "lan",
-     "to": "wan",
+     "from": "LAN",
+     "to": "WAN uplink",
      "policies": [
       "1700000101"
      ],
@@ -1062,7 +1072,7 @@
     },
     {
      "from": "ipsec:to-hq",
-     "to": "lan",
+     "to": "LAN",
      "policies": [
       "1700000102"
      ],
@@ -1070,8 +1080,8 @@
      "bytes_num": 0
     },
     {
-     "from": "wan",
-     "to": "lan",
+     "from": "WAN uplink",
+     "to": "LAN",
      "policies": [
       "1700000103"
      ],
@@ -1127,7 +1137,7 @@
       "tunnel-5"
      ],
      "zones": [
-      "lan"
+      "LAN"
      ]
     },
     "LAN-NETS": {
@@ -1179,14 +1189,14 @@
       "10.20.0.0/16 (subnet of interface lan)"
      ],
      "comment": "LAN",
-     "interface": "lan",
+     "interface": "LAN",
      "used_in": [
       "1700000101",
       "1700000102",
       "1700000103"
      ],
      "zones": [
-      "lan"
+      "LAN"
      ]
     },
     "wan-subnet": {
@@ -1197,7 +1207,7 @@
       "198.51.100.0/24 (subnet of interface wan)"
      ],
      "comment": "WAN uplink",
-     "interface": "wan",
+     "interface": "WAN uplink",
      "used_in": [],
      "zones": []
     },
@@ -1209,7 +1219,7 @@
       "10.30.0.0/24 (subnet of interface wg0)"
      ],
      "comment": "Roadwarrior WG",
-     "interface": "wg0",
+     "interface": "Roadwarrior WG",
      "used_in": [],
      "zones": []
     }
@@ -1381,9 +1391,9 @@
  "paths": [
   {
    "from_site": "HQ",
-   "from_zone": "lan",
+   "from_zone": "LAN",
    "to_site": "BR",
-   "to_zone": "lan",
+   "to_zone": "LAN",
    "tunnel": "ipsec:to-branch ⇄ ipsec:to-hq",
    "src": [
     {
@@ -1436,9 +1446,9 @@
   },
   {
    "from_site": "HQ",
-   "from_zone": "lan",
+   "from_zone": "LAN",
    "to_site": "BR",
-   "to_zone": "lan",
+   "to_zone": "LAN",
    "tunnel": "ipsec:to-branch ⇄ ipsec:to-hq",
    "src": [
     {
@@ -1491,9 +1501,9 @@
   },
   {
    "from_site": "BR",
-   "from_zone": "lan",
+   "from_zone": "LAN",
    "to_site": "HQ",
-   "to_zone": "lan",
+   "to_zone": "LAN",
    "tunnel": "ipsec:to-hq ⇄ ipsec:to-branch",
    "src": [
     {
@@ -1546,9 +1556,9 @@
   },
   {
    "from_site": "BR",
-   "from_zone": "lan",
+   "from_zone": "LAN",
    "to_site": "HQ",
-   "to_zone": "lan",
+   "to_zone": "LAN",
    "tunnel": "ipsec:to-hq ⇄ ipsec:to-branch",
    "src": [
     {

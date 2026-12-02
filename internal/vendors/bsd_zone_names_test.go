@@ -1,0 +1,55 @@
+package vendors
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+)
+
+// Zones carry the interface description, not the config key (opt1, ...).
+// Missing, duplicate and clashing descriptions fall back so names stay unique.
+func TestBsZonesUseInterfaceDescription(t *testing.T) {
+	xml := `<?xml version="1.0"?>
+<pfsense><system><hostname>x</hostname></system>
+<interfaces>
+ <wan><enable>1</enable><if>igb0</if><descr>WAN</descr><ipaddr>198.51.100.2</ipaddr><subnet>29</subnet></wan>
+ <lan><enable>1</enable><if>igb1</if><descr>Users</descr><ipaddr>10.1.0.1</ipaddr><subnet>24</subnet></lan>
+ <opt1><enable>1</enable><if>igb2</if><descr>Servers</descr><ipaddr>10.2.0.1</ipaddr><subnet>24</subnet></opt1>
+ <opt2><enable>1</enable><if>igb3</if><descr>Servers</descr><ipaddr>10.3.0.1</ipaddr><subnet>24</subnet></opt2>
+ <opt3><enable>1</enable><if>igb4</if><descr>lan</descr><ipaddr>10.4.0.1</ipaddr><subnet>24</subnet></opt3>
+ <opt4><enable>1</enable><if>igb5</if><ipaddr>10.5.0.1</ipaddr><subnet>24</subnet></opt4>
+</interfaces>
+<filter><rule><type>pass</type><interface>opt1</interface><ipprotocol>inet</ipprotocol>
+ <source><network>opt1</network></source><destination><any/></destination><descr>out</descr></rule></filter>
+</pfsense>`
+	f := filepath.Join(t.TempDir(), "pf.xml")
+	if err := os.WriteFile(f, []byte(xml), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	v, _ := Get(pfsenseVendor)
+	data, _, err := v.Build([]string{f}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	kinds := map[string]string{}
+	for _, z := range data.Zones {
+		names = append(names, z.Name)
+		kinds[z.Name] = z.Kind
+	}
+	for _, want := range []string{"WAN", "Users", "Servers", "Servers (opt2)", "lan (opt3)", "opt4"} {
+		if !slices.Contains(names, want) {
+			t.Errorf("zones %v miss %q", names, want)
+		}
+	}
+	if slices.Contains(names, "opt1") || slices.Contains(names, "lan") {
+		t.Errorf("config keys must not stay zone names: %v", names)
+	}
+	if kinds["WAN"] != "wan" {
+		t.Errorf("WAN kind = %q", kinds["WAN"])
+	}
+	if p := data.Policies[0]; !slices.Equal(p.Srcintf, []string{"Servers"}) {
+		t.Errorf("rule interface = %v, want [Servers]", p.Srcintf)
+	}
+}

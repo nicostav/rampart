@@ -93,7 +93,7 @@ func TestBsBuildPfSense(t *testing.T) {
 	for _, z := range data.Zones {
 		zoneKind[z.Name] = z.Kind
 	}
-	for name, kind := range map[string]string{"wan": "wan", "lan": "internal", "dmz": "internal", "ipsec:to-branch": "ipsec"} {
+	for name, kind := range map[string]string{"WAN uplink": "wan", "LAN": "internal", "DMZ": "internal", "ipsec:to-branch": "ipsec"} {
 		if zoneKind[name] != kind {
 			t.Errorf("zone %s kind = %q, want %q", name, zoneKind[name], kind)
 		}
@@ -169,7 +169,7 @@ func TestBsBuildOpnsense(t *testing.T) {
 	}
 	kind := ""
 	for _, z := range data.Zones {
-		if z.Name == "wg0" {
+		if z.Name == "Roadwarrior WG" {
 			kind = z.Kind
 		}
 	}

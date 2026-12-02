@@ -65,6 +65,8 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 	wgIfaces := map[string]bool{}
 	ifaceSet := map[string]bool{}
 	ifaceIP := map[string]string{}
+	ifaceDescr := map[string]string{}
+	ifaceDev := map[string]string{}
 	var ifaceOrder []string
 	for _, c := range tree.at("interfaces").kids("") {
 		name := c.Name
@@ -74,6 +76,8 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 		ifaceOrder = append(ifaceOrder, name)
 		ifaceSet[name] = true
 		ifaceIP[name] = c.val("ipaddr")
+		ifaceDescr[name] = strings.TrimSpace(c.val("descr"))
+		ifaceDev[name] = c.val("if")
 		if !bsIsTrue(c, "enable") {
 			continue
 		}
@@ -592,6 +596,71 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 		}
 	}
 
+	// ---- zone names: the interface description instead of its config key ----
+	// Rules and the config name an interface by key (wan, lan, opt1, ...); the
+	// description the admin gave it (USERS, SERVERS, ...) is what people know it
+	// by. Everything above works on keys, so rename only now.
+	ifaceLabel := map[string]string{}
+	{
+		reserved := map[string]bool{"(any)": true, "any": true, "all": true, "ipsec": true, "enc0": true}
+		taken := map[string]bool{}
+		for _, k := range ifaceOrder {
+			taken[strings.ToLower(k)] = true
+		}
+		for _, k := range ifaceOrder {
+			d := ifaceDescr[k]
+			if d == "" || d == k {
+				continue
+			}
+			l := d
+			if strings.EqualFold(d, k) {
+				delete(taken, strings.ToLower(k)) // only differs in case: not a collision
+			}
+			if reserved[strings.ToLower(l)] || taken[strings.ToLower(l)] {
+				l = d + " (" + k + ")"
+			}
+			if taken[strings.ToLower(l)] {
+				continue // still not unique: keep the key
+			}
+			taken[strings.ToLower(l)] = true
+			ifaceLabel[k] = l
+		}
+	}
+	relabel := func(l []string) {
+		for i, z := range l {
+			if n, ok := ifaceLabel[z]; ok {
+				l[i] = n
+			}
+		}
+	}
+	if len(ifaceLabel) > 0 {
+		for pi := range policies {
+			relabel(policies[pi].Srcintf)
+			relabel(policies[pi].Dstintf)
+		}
+		relabel(zoneOrder)
+		for k, l := range ifaceLabel {
+			if zb, ok := zoneIdx[k]; ok {
+				delete(zoneIdx, k)
+				zoneIdx[l] = zb
+				zb.z.Name = l
+			}
+		}
+	}
+	for _, k := range ifaceOrder {
+		name := k
+		if l, ok := ifaceLabel[k]; ok {
+			name = l
+		}
+		if zb, ok := zoneIdx[name]; ok {
+			info := "Interface " + k
+			if dev := ifaceDev[k]; dev != "" {
+				info += " (" + dev + ")"
+			}
+			zb.z.Info = append(zb.z.Info, info)
+		}
+	}
+
 	// ---- NAT heuristic (after dstintf inference) ----
 	for pi := range policies {
 		p := &policies[pi]
@@ -617,6 +686,9 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 				continue // port forward, not outbound NAT
 			}
 			nif := nr.val("interface")
+			if l, ok := ifaceLabel[nif]; ok {
+				nif = l
+			}
 			if nif != "" && !slices.Contains(p.Dstintf, nif) {
 				continue
 			}
@@ -805,6 +877,11 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 		d := obj.describeAddress(n)
 		entry := d.toModel()
 		entry.Values = nzS(entry.Values)
+		if entry.Interface != nil {
+			if l, ok := ifaceLabel[*entry.Interface]; ok {
+				entry.Interface = ptrStr(l)
+			}
+		}
 		if d.Kind == "group" {
 			var resolved []string
 			for _, r := range obj.Resolve(n) {
