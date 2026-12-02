@@ -163,15 +163,16 @@ var parseSlots = make(chan struct{}, max(2, min(4, runtime.NumCPU())))
 
 // parse runs parseNow under parseBudget.
 func (c *parseCache) parse(s *Store, fw *Firewall) *parseResult {
-	local := *fw // the background parse may outlive this request: never share fw with it
+	local := *fw        // the background parse may outlive this request: never share fw with it
+	slots := parseSlots // the goroutine releases on the channel it acquired from
 	select {
-	case parseSlots <- struct{}{}:
+	case slots <- struct{}{}:
 	case <-time.After(parseBudget):
 		return &parseResult{transient: true, err: fmt.Errorf("the server is busy parsing other configs — try again in a moment")}
 	}
 	done := make(chan *parseResult, 1)
 	go func() {
-		defer func() { <-parseSlots }()
+		defer func() { <-slots }()
 		done <- c.parseNow(s, &local)
 	}()
 	select {
