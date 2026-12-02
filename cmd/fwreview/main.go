@@ -7,6 +7,8 @@
 //	fwreview audit [-s Name files...] [-c files...] [-j counters.json]
 //	               [-v auto|<vendor>] [-rules FILE] [--json]
 //	               [--fail-on critical|high|medium|low|info]
+//	fwreview trace -s Name files... [-s Name files...] --src IP --dst IP --proto tcp --port N
+//	               [--from SITE] [--src-zone Z] [--dst-zone Z] [--all] [--json]
 //	fwreview serve [-addr 127.0.0.1:8000] [-data data/]
 //	fwreview init-admin -name admin   (phase 3)
 //	fwreview list-users | reset-password | set-system-admin   (recovery, see users.go)
@@ -34,6 +36,8 @@ func main() {
 		code = runParse(os.Args[2:])
 	case "audit":
 		code = runAudit(os.Args[2:])
+	case "trace":
+		code = runTrace(os.Args[2:])
 	case "serve":
 		code = runServe(os.Args[2:])
 	case "init-admin":
@@ -61,6 +65,7 @@ func usage() {
 Usage:
   fwreview parse [flags]   parse export files, print the data.json payload
   fwreview audit [flags]   run the YAML-configured config audit over export files
+  fwreview trace [flags]   follow one flow (src, dst, proto, port) through the sites
   fwreview serve [flags]   run the HTTP server (phase 3)
   fwreview init-admin      create the first admin user (phase 3)
   fwreview list-users      list accounts, flags and tenant memberships   [-data DIR]
@@ -82,5 +87,16 @@ audit flags: same as parse, plus:
   -rules, --rules FILE         audit rules YAML (default: embedded rules only)
       --json                   machine-readable output
       --fail-on SEVERITY       exit 3 if a finding of that severity or worse exists
+
+trace flags: -s/-c/-j/-v as for parse, plus:
+      --src IP --dst IP        the flow (IPv4)
+      --proto tcp|udp|sctp|icmp  (default tcp)
+      --port N                 destination port (icmp: type, default any)
+      --from SITE              start site (default: the first -s)
+      --src-zone Z             source zone when the source IP is in no known subnet
+      --dst-zone Z             destination zone when no zone or tunnel owns the destination
+      --all                    also list policies that do not match
+      --json                   machine-readable output
+  exit 0 = reachable, 3 = denied / no route / incomplete
 `, strings.Join(vendors.Names(), ", "))
 }
