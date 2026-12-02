@@ -565,11 +565,8 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 				}
 			}
 			if len(nets) == 0 {
-				// destination "any" (no concrete nets) = internet-bound in a
-				// pfSense lan→any rule; leave the source side at (any)
-				if side.isDst && slices.Equal(side.addrs, []string{"all"}) {
-					*side.ifaces = []string{wanZone()}
-				}
+				// destination "any" (no concrete nets) stays (any): the rule
+				// allows every destination, not only the internet
 				continue
 			}
 			var matches []string
@@ -675,9 +672,11 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 		for _, a := range p.Dstaddr {
 			dstNets = append(dstNets, obj.Nets(a)...)
 		}
-		dstWAN := false
+		// an "any" destination includes the internet, so outbound NAT applies
+		dstAny := slices.Equal(p.Dstintf, []string{"(any)"})
+		dstWAN := dstAny && slices.Equal(p.Dstaddr, []string{"all"})
 		for _, z := range p.Dstintf {
-			if zoneIdx[z].z.Kind == "wan" {
+			if zb := zoneIdx[z]; zb != nil && zb.z.Kind == "wan" {
 				dstWAN = true
 			}
 		}
@@ -689,7 +688,7 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 			if l, ok := ifaceLabel[nif]; ok {
 				nif = l
 			}
-			if nif != "" && !slices.Contains(p.Dstintf, nif) {
+			if nif != "" && !dstAny && !slices.Contains(p.Dstintf, nif) {
 				continue
 			}
 			snets := bsRuleAddrNets(nr.at("source"), obj)

@@ -74,3 +74,27 @@ func TestNoAnyPseudoZones(t *testing.T) {
 		}
 	}
 }
+
+// A rule without a concrete destination allows every destination: its
+// destination zone stays (any) instead of being guessed as the WAN.
+func TestBsAnyDestinationStaysAny(t *testing.T) {
+	files := []string{"../../testdata/samples/pf_hq.xml"}
+	v, _ := Get(pfsenseVendor)
+	data, _, err := v.Build(files, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, p := range data.Policies {
+		if p.Implicit || p.Action != "accept" || !slices.Equal(p.Dstaddr, []string{"all"}) {
+			continue
+		}
+		found = true
+		if !slices.Equal(p.Dstintf, []string{"(any)"}) {
+			t.Errorf("policy %s: dstintf = %v, want [(any)]", p.ID, p.Dstintf)
+		}
+	}
+	if !found {
+		t.Skip("sample has no accept rule with an any destination")
+	}
+}

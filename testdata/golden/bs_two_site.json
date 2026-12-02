@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-02T20:12:40",
+ "generated": "2026-12-02T20:21:20",
  "sites": [
   {
    "meta": {
@@ -8,7 +8,7 @@
     "sources": [
      "pf_hq.xml"
     ],
-    "generated": "2026-12-02T20:12:40",
+    "generated": "2026-12-02T20:21:20",
     "counters": false,
     "warnings": []
    },
@@ -108,7 +108,7 @@
       "LAN"
      ],
      "dstintf": [
-      "WAN uplink"
+      "(any)"
      ],
      "srcaddr": [
       "lan-subnet"
@@ -136,7 +136,7 @@
        "text": "Allows ALL services"
       }
      ],
-     "summary": "Allow lan-subnet in LAN to reach any address in WAN uplink on any service, source NAT to interface address (Masquerade LAN)."
+     "summary": "Allow lan-subnet in LAN to reach any address in (any) on any service, source NAT to interface address (Masquerade LAN)."
     },
     {
      "seq": 2,
@@ -285,7 +285,7 @@
       "DMZ"
      ],
      "dstintf": [
-      "WAN uplink"
+      "(any)"
      ],
      "srcaddr": [
       "dmz-subnet"
@@ -321,7 +321,7 @@
        "text": "Rule is disabled"
       }
      ],
-     "summary": "Allow dmz-subnet in DMZ to reach any address in WAN uplink on any service, source NAT to outbound hybrid."
+     "summary": "Allow dmz-subnet in DMZ to reach any address in (any) on any service, source NAT to outbound hybrid."
     },
     {
      "seq": 7,
@@ -393,7 +393,7 @@
    "flows": [
     {
      "from": "LAN",
-     "to": "WAN uplink",
+     "to": "(any)",
      "policies": [
       "1700000001"
      ],
@@ -438,7 +438,7 @@
     },
     {
      "from": "DMZ",
-     "to": "WAN uplink",
+     "to": "(any)",
      "policies": [
       "1700000006"
      ],
@@ -782,7 +782,7 @@
     "sources": [
      "opnsense_branch.xml"
     ],
-    "generated": "2026-12-02T20:12:40",
+    "generated": "2026-12-02T20:21:20",
     "counters": false,
     "warnings": []
    },
@@ -878,7 +878,7 @@
       "LAN"
      ],
      "dstintf": [
-      "WAN uplink"
+      "(any)"
      ],
      "srcaddr": [
       "lan-subnet"
@@ -906,7 +906,7 @@
        "text": "Allows ALL services"
       }
      ],
-     "summary": "Allow lan-subnet in LAN to reach any address in WAN uplink on any service, source NAT to outbound automatic."
+     "summary": "Allow lan-subnet in LAN to reach any address in (any) on any service, source NAT to outbound automatic."
     },
     {
      "seq": 2,
@@ -1045,7 +1045,7 @@
    "flows": [
     {
      "from": "LAN",
-     "to": "WAN uplink",
+     "to": "(any)",
      "policies": [
       "1700000101"
      ],
@@ -1406,6 +1406,116 @@
    "groups": [],
    "out": {
     "site": "HQ",
+    "id": "1700000001",
+    "name": "LAN to Internet",
+    "log": "all",
+    "services": [
+     "ALL"
+    ],
+    "bytes": null
+   },
+   "in": {
+    "site": "BR",
+    "id": "1700000102",
+    "name": "HQ to LAN via IPsec",
+    "log": "all",
+    "services": [
+     "ALL"
+    ],
+    "bytes": null
+   },
+   "logged": true
+  },
+  {
+   "from_site": "HQ",
+   "from_zone": "LAN",
+   "to_site": "BR",
+   "to_zone": "LAN",
+   "tunnel": "ipsec:to-branch ⇄ ipsec:to-hq",
+   "src": [
+    {
+     "cidr": "10.10.0.0/24",
+     "names": [
+      "LAN-NETS",
+      "lan-subnet",
+      "10.10.0.0/24"
+     ]
+    }
+   ],
+   "dst": [
+    {
+     "cidr": "10.20.0.0/16",
+     "names": [
+      "LAN-NETS",
+      "lan-subnet",
+      "10.20.0.0/16"
+     ]
+    }
+   ],
+   "services": [
+    "ALL"
+   ],
+   "ports": "any service",
+   "any": true,
+   "unknown": false,
+   "groups": [],
+   "out": {
+    "site": "HQ",
+    "id": "1700000001",
+    "name": "LAN to Internet",
+    "log": "all",
+    "services": [
+     "ALL"
+    ],
+    "bytes": null
+   },
+   "in": {
+    "site": "BR",
+    "id": "tunnel-5",
+    "name": "IPsec tunnel to-hq",
+    "log": "all",
+    "services": [
+     "ALL"
+    ],
+    "bytes": null
+   },
+   "logged": true
+  },
+  {
+   "from_site": "HQ",
+   "from_zone": "LAN",
+   "to_site": "BR",
+   "to_zone": "LAN",
+   "tunnel": "ipsec:to-branch ⇄ ipsec:to-hq",
+   "src": [
+    {
+     "cidr": "10.10.0.0/24",
+     "names": [
+      "LAN-NETS",
+      "lan-subnet",
+      "10.10.0.0/24"
+     ]
+    }
+   ],
+   "dst": [
+    {
+     "cidr": "10.20.0.0/16",
+     "names": [
+      "LAN-NETS",
+      "lan-subnet",
+      "10.20.0.0/16"
+     ]
+    }
+   ],
+   "services": [
+    "ALL"
+   ],
+   "ports": "any service",
+   "any": true,
+   "unknown": false,
+   "groups": [],
+   "out": {
+    "site": "HQ",
     "id": "tunnel-7",
     "name": "IPsec tunnel to-branch",
     "log": "all",
@@ -1473,6 +1583,116 @@
     "site": "BR",
     "id": "tunnel-5",
     "name": "IPsec tunnel to-hq",
+    "log": "all",
+    "services": [
+     "ALL"
+    ],
+    "bytes": null
+   },
+   "logged": true
+  },
+  {
+   "from_site": "BR",
+   "from_zone": "LAN",
+   "to_site": "HQ",
+   "to_zone": "LAN",
+   "tunnel": "ipsec:to-hq ⇄ ipsec:to-branch",
+   "src": [
+    {
+     "cidr": "10.20.0.0/16",
+     "names": [
+      "LAN-NETS",
+      "lan-subnet",
+      "10.20.0.0/16"
+     ]
+    }
+   ],
+   "dst": [
+    {
+     "cidr": "10.10.0.0/24",
+     "names": [
+      "LAN-NETS",
+      "lan-subnet",
+      "10.10.0.0/24"
+     ]
+    }
+   ],
+   "services": [
+    "ALL"
+   ],
+   "ports": "any service",
+   "any": true,
+   "unknown": false,
+   "groups": [],
+   "out": {
+    "site": "BR",
+    "id": "1700000101",
+    "name": "LAN to Internet",
+    "log": "all",
+    "services": [
+     "ALL"
+    ],
+    "bytes": null
+   },
+   "in": {
+    "site": "HQ",
+    "id": "1700000002",
+    "name": "Branch to LAN via IPsec",
+    "log": "all",
+    "services": [
+     "ALL"
+    ],
+    "bytes": null
+   },
+   "logged": true
+  },
+  {
+   "from_site": "BR",
+   "from_zone": "LAN",
+   "to_site": "HQ",
+   "to_zone": "LAN",
+   "tunnel": "ipsec:to-hq ⇄ ipsec:to-branch",
+   "src": [
+    {
+     "cidr": "10.20.0.0/16",
+     "names": [
+      "LAN-NETS",
+      "lan-subnet",
+      "10.20.0.0/16"
+     ]
+    }
+   ],
+   "dst": [
+    {
+     "cidr": "10.10.0.0/24",
+     "names": [
+      "LAN-NETS",
+      "lan-subnet",
+      "10.10.0.0/24"
+     ]
+    }
+   ],
+   "services": [
+    "ALL"
+   ],
+   "ports": "any service",
+   "any": true,
+   "unknown": false,
+   "groups": [],
+   "out": {
+    "site": "BR",
+    "id": "1700000101",
+    "name": "LAN to Internet",
+    "log": "all",
+    "services": [
+     "ALL"
+    ],
+    "bytes": null
+   },
+   "in": {
+    "site": "HQ",
+    "id": "tunnel-8",
+    "name": "IPsec tunnel to-branch",
     "log": "all",
     "services": [
      "ALL"
