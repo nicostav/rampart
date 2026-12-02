@@ -1085,6 +1085,7 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 			ctxPolicies = append(ctxPolicies, p)
 		}
 	}
+	obj.freeze()
 	ctx := &fwanalysis.Ctx{Obj: obj, Zones: zoneCtx, Tunnels: tunnels, Data: data, Policies: ctxPolicies, Raw: tree}
 	return data, ctx, nil
 }

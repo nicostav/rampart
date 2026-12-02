@@ -990,6 +990,7 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 		Services:  services,
 		VPN:       vpn,
 	}
+	obj.freeze()
 	ctx := &fwanalysis.Ctx{Obj: obj, Zones: zoneCtx, Tunnels: tunnels, Data: data, Policies: policies, Raw: tree}
 	return data, ctx, nil
 }

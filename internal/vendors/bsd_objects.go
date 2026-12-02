@@ -23,6 +23,7 @@ type bsSvc struct {
 }
 
 type bsObjects struct {
+	frozen      bool
 	tree        *bsNode
 	addr        map[string]*addrDesc
 	order       []string
@@ -191,6 +192,17 @@ func bsAddrEntry(name, entry, comment string) *addrDesc {
 
 var bsAliasRefRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
+// freeze stops describeAddress from registering literals lazily. The built
+// context is cached and shared between requests, so it must be read-only.
+func (o *bsObjects) freeze() { o.frozen = true }
+
+// lazySet registers a lazily described literal during the build only.
+func (o *bsObjects) lazySet(name string, d *addrDesc) {
+	if !o.frozen {
+		o.setAddr(name, d)
+	}
+}
+
 func (o *bsObjects) setAddr(name string, d *addrDesc) {
 	if _, ok := o.addr[name]; !ok {
 		o.order = append(o.order, name)
@@ -211,7 +223,7 @@ func (o *bsObjects) describeAddress(name string) *addrDesc {
 		d := &addrDesc{Name: name, Kind: "address", Type: "interface-subnet",
 			Values:    []string{fmt.Sprintf("interface subnet of %s (no address in export)", iface)},
 			Interface: ptrStr(iface), Comment: ptrStr("")}
-		o.setAddr(name, d)
+		o.lazySet(name, d)
 		return d
 	}
 	// literal CIDR used directly in a rule but not registered yet
@@ -226,7 +238,7 @@ func (o *bsObjects) describeAddress(name string) *addrDesc {
 		}
 		d := &addrDesc{Name: name, Kind: "address", Type: "ipmask", Values: []string{val},
 			Nets: nets, Comment: ptrStr("")}
-		o.setAddr(name, d)
+		o.lazySet(name, d)
 		return d
 	}
 	return &addrDesc{Name: name, Kind: "unknown", Type: "unknown",

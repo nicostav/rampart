@@ -65,6 +65,25 @@ func (d *addrDesc) toModel() model.Address {
 	}
 }
 
+// fgInvalidPrefix starts the display value of an address object whose
+// definition could not be read; fgObjects.problems turns them into warnings.
+const fgInvalidPrefix = "invalid: "
+
+// problems lists address objects that could not be interpreted.
+func (o *fgObjects) problems() []string {
+	var out []string
+	for _, n := range o.addrO {
+		d := o.describeAddress(n)
+		for _, v := range d.Values {
+			if strings.HasPrefix(v, fgInvalidPrefix) {
+				out = append(out, fmt.Sprintf("address object %q ignored: %s", n, strings.TrimPrefix(v, fgInvalidPrefix)))
+				break
+			}
+		}
+	}
+	return out
+}
+
 func u32(a netip.Addr) uint32 {
 	b := a.Unmap().As4()
 	return uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3])
@@ -84,7 +103,7 @@ func parseFortiCIDR(ip, mask string) (netip.Prefix, bool) {
 	if a.Is4() && m.Is4() {
 		mv := u32(m)
 		inv := ^mv
-		if mv != 0 && inv&(inv+1) == 0 { // contiguous mask (ones then zeros)
+		if inv&(inv+1) == 0 { // contiguous mask (ones then zeros)
 			return netip.PrefixFrom(a, bits.OnesCount32(mv)).Masked(), true
 		}
 		return netip.Prefix{}, false
@@ -164,7 +183,11 @@ func (o *fgObjects) describeAddress(name string) *addrDesc {
 			}
 			net, ok := parseFortiCIDR(ip, mask)
 			if !ok {
-				net = netip.MustParsePrefix("0.0.0.0/0")
+				// never widen an unreadable subnet to "any": match nothing and say so
+				d.Values = []string{fmt.Sprintf("%ssubnet %q", fgInvalidPrefix, ip+" "+mask)}
+				f := false
+				d.IsNetwork = &f
+				return d
 			}
 			switch {
 			case net.Bits() == 0:
@@ -187,15 +210,15 @@ func (o *fgObjects) describeAddress(name string) *addrDesc {
 		case "iprange":
 			a, _ := netip.ParseAddr(fgFirst(s, "start-ip", "0.0.0.0"))
 			b, _ := netip.ParseAddr(fgFirst(s, "end-ip", "0.0.0.0"))
-			lo, hi := a, b
-			if b.Compare(a) < 0 {
-				lo, hi = b, a
-			}
 			d.Values = []string{fmt.Sprintf("%s – %s", fgFirst(s, "start-ip"), fgFirst(s, "end-ip"))}
-			if a.Compare(b) > 0 {
+			if a.IsValid() && b.IsValid() && a.Compare(b) > 0 {
 				d.Values = append(d.Values, "(start > end – probably an anonymization artifact)")
 			}
-			d.Nets = fwanalysis.SummarizeRange(u32(lo), u32(hi))
+			if nets, ok := fwanalysis.RangeNets(a, b); ok {
+				d.Nets = nets
+			} else {
+				d.Values = append(d.Values, fgInvalidPrefix+"IP range (not IPv4)")
+			}
 			t := true
 			d.IsNetwork = &t
 		case "fqdn":
@@ -245,7 +268,9 @@ func (o *fgObjects) describeAddress(name string) *addrDesc {
 			if err1 != nil || err2 != nil {
 				continue
 			}
-			nets = append(nets, fwanalysis.SummarizeRange(u32(a), u32(b))...)
+			if rn, ok := fwanalysis.RangeNets(a, b); ok {
+				nets = append(nets, rn...)
+			}
 		}
 		return &addrDesc{Name: name, Kind: "vip", Type: "vip", Values: vals, Nets: nets}
 	}

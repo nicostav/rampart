@@ -61,11 +61,12 @@ func toNet(cidr string) (netip.Prefix, bool) {
 // ---- MTObjects ---------------------------------------------------------------
 
 type mtObjects struct {
-	tree  *mtNode
-	order []string
-	addr  map[string]*addrDesc
-	svc   map[string]map[string]string // service name -> first rule fragment
-	svcO  []string
+	frozen bool
+	tree   *mtNode
+	order  []string
+	addr   map[string]*addrDesc
+	svc    map[string]map[string]string // service name -> first rule fragment
+	svcO   []string
 }
 
 func newMtObjects(tree *mtNode) *mtObjects {
@@ -150,7 +151,9 @@ func newMtObjects(tree *mtNode) *mtObjects {
 			if err1 != nil || err2 != nil {
 				continue
 			}
-			nets = append(nets, fwanalysis.SummarizeRange(u32(a), u32(b))...)
+			if rn, ok := fwanalysis.RangeNets(a, b); ok {
+				nets = append(nets, rn...)
+			}
 		}
 		v := e["ranges"]
 		if v == "" {
@@ -163,6 +166,17 @@ func newMtObjects(tree *mtNode) *mtObjects {
 	o.setAddr("all", &addrDesc{Name: "all", Kind: "builtin", Type: "any",
 		Values: []string{"0.0.0.0/0 (any)"}, Nets: []netip.Prefix{netip.MustParsePrefix("0.0.0.0/0")}})
 	return o
+}
+
+// freeze stops describeAddress from registering literals lazily. The built
+// context is cached and shared between requests, so it must be read-only.
+func (o *mtObjects) freeze() { o.frozen = true }
+
+// lazySet registers a lazily described literal during the build only.
+func (o *mtObjects) lazySet(name string, d *addrDesc) {
+	if !o.frozen {
+		o.setAddr(name, d)
+	}
 }
 
 func (o *mtObjects) setAddr(name string, d *addrDesc) {
@@ -189,7 +203,7 @@ func (o *mtObjects) describeAddress(name string) *addrDesc {
 			nets = []netip.Prefix{net}
 		}
 		d := &addrDesc{Name: name, Kind: "address", Type: "ipmask", Values: []string{val}, Nets: nets, Comment: ptrStr("")}
-		o.setAddr(name, d)
+		o.lazySet(name, d)
 		return d
 	}
 	return &addrDesc{Name: name, Kind: "unknown", Type: "unknown", Values: []string{"Not contained in the export"}}

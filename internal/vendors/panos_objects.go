@@ -26,10 +26,11 @@ type panSvc struct {
 }
 
 type panObjects struct {
-	addr  map[string]*addrDesc
-	order []string
-	svc   map[string]*panSvc
-	svcO  []string
+	frozen bool
+	addr   map[string]*addrDesc
+	order  []string
+	svc    map[string]*panSvc
+	svcO   []string
 }
 
 func newPanObjects(scopes ...*bsNode) *panObjects {
@@ -141,10 +142,21 @@ func panAddrValue(name, v string) *addrDesc {
 		b, err2 := netip.ParseAddr(strings.TrimSpace(hi))
 		if err1 == nil && err2 == nil && a.Is4() && b.Is4() && u32(a) <= u32(b) {
 			return &addrDesc{Name: name, Kind: "address", Type: "iprange",
-				Values: []string{fmt.Sprintf("%s-%s", a, b)}, Nets: fwanalysis.SummarizeRange(u32(a), u32(b))}
+				Values: []string{fmt.Sprintf("%s-%s", a, b)}, Nets: panRangeNets(a, b)}
 		}
 	}
 	return &addrDesc{Name: name, Kind: "address", Type: "unknown", Values: []string{v}}
+}
+
+// freeze stops describeAddress from registering literals lazily. The built
+// context is cached and shared between requests, so it must be read-only.
+func (o *panObjects) freeze() { o.frozen = true }
+
+// lazySet registers a lazily described literal during the build only.
+func (o *panObjects) lazySet(name string, d *addrDesc) {
+	if !o.frozen {
+		o.setAddr(name, d)
+	}
 }
 
 func (o *panObjects) setAddr(name string, d *addrDesc) {
@@ -166,7 +178,7 @@ func (o *panObjects) describeAddress(name string) *addrDesc {
 	// literal (CIDR / host / range) used directly in a rule: register on first use
 	if d := panAddrValue(name, name); d.Type != "unknown" {
 		d.Comment = ptrStr("")
-		o.setAddr(name, d)
+		o.lazySet(name, d)
 		return d
 	}
 	return &addrDesc{Name: name, Kind: "unknown", Type: "unknown",
@@ -299,4 +311,9 @@ func (o *panObjects) describeService(name string) model.Service {
 		return model.Service{Name: name, Kind: "group", Members: s.members, Values: []string{text}, Category: ptrStr("")}
 	}
 	return model.Service{Name: name, Kind: "service", Values: []string{text}, Category: ptrStr("")}
+}
+
+func panRangeNets(a, b netip.Addr) []netip.Prefix {
+	n, _ := fwanalysis.RangeNets(a, b)
+	return n
 }

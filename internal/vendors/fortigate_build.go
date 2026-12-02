@@ -67,6 +67,7 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		sources = append(sources, filepath.Base(f))
 	}
 	obj := newFgObjects(tree)
+	warnings = append(warnings, obj.problems()...)
 
 	// ---- policies ----
 	var policies []model.Policy

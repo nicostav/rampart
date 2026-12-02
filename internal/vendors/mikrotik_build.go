@@ -952,6 +952,7 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	}
 	var ctxPolicies []model.Policy
 	ctxPolicies = append(ctxPolicies, policies...) // includes tunnel policies (Python keeps them in ctx)
+	obj.freeze()
 	ctx := &fwanalysis.Ctx{Obj: obj, Zones: zoneCtx, Tunnels: tunnels, Data: data, Policies: ctxPolicies, Raw: tree}
 	return data, ctx, nil
 }

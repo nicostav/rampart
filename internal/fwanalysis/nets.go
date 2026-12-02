@@ -267,6 +267,24 @@ func ToRanges(nets []netip.Prefix) [][2]uint32 {
 
 // SummarizeRange splits [lo, hi] into the minimal set of prefixes
 // (ipaddress.summarize_address_range).
+// RangeNets summarises the inclusive IPv4 range a..b into prefixes. The
+// endpoints may come in either order. It reports false when either endpoint is
+// invalid or not IPv4 (callers skip the entry instead of panicking on As4).
+func RangeNets(a, b netip.Addr) ([]netip.Prefix, bool) {
+	if !a.IsValid() || !b.IsValid() {
+		return nil, false
+	}
+	a, b = a.Unmap(), b.Unmap()
+	if !a.Is4() || !b.Is4() {
+		return nil, false
+	}
+	lo, hi := addrToU32(a), addrToU32(b)
+	if lo > hi {
+		lo, hi = hi, lo
+	}
+	return SummarizeRange(lo, hi), true
+}
+
 func SummarizeRange(lo, hi uint32) []netip.Prefix {
 	var out []netip.Prefix
 	l, h := uint64(lo), uint64(hi)
