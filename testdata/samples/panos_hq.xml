@@ -660,6 +660,28 @@
                   <action>allow</action>
                   <disabled>yes</disabled>
                 </entry>
+                <entry name="deny-guest-to-lan" uuid="11111111-1111-4111-8111-000000000013">
+                  <rule-type>interzone</rule-type>
+                  <from><member>guest</member></from>
+                  <to><member>trust</member></to>
+                  <source><member>any</member></source>
+                  <destination><member>any</member></destination>
+                  <application><member>any</member></application>
+                  <service><member>any</member></service>
+                  <action>deny</action>
+                  <log-end>yes</log-end>
+                </entry>
+                <entry name="deny-guest-isolation" uuid="11111111-1111-4111-8111-000000000014">
+                  <rule-type>intrazone</rule-type>
+                  <from><member>guest</member></from>
+                  <to><member>guest</member></to>
+                  <source><member>any</member></source>
+                  <destination><member>any</member></destination>
+                  <application><member>any</member></application>
+                  <service><member>any</member></service>
+                  <action>deny</action>
+                  <log-end>yes</log-end>
+                </entry>
               </rules>
             </security>
             <nat>

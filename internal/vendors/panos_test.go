@@ -235,6 +235,12 @@ func TestPanosPolicies(t *testing.T) {
 	if got := panPolicy(t, s, "dmz-intra").ZoneScope; got != "same" {
 		t.Errorf("dmz-intra scope = %q, want same", got)
 	}
+	if got := panPolicy(t, s, "deny-guest-to-lan"); got.ZoneScope != "different" || got.Action != "deny" {
+		t.Errorf("deny-guest-to-lan = scope %q action %q, want different/deny", got.ZoneScope, got.Action)
+	}
+	if got := panPolicy(t, s, "deny-guest-isolation"); got.ZoneScope != "same" || got.Action != "deny" {
+		t.Errorf("deny-guest-isolation = scope %q action %q, want same/deny", got.ZoneScope, got.Action)
+	}
 	if got := panPolicy(t, s, "allow-lan-dns").ZoneScope; got != "" {
 		t.Errorf("universal rule scope = %q, want empty", got)
 	}
