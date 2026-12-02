@@ -290,10 +290,20 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		zoneMembers[e.Name] = e.Node.Settings["interface"]
 	}
 	ifaceNets := map[string][]netip.Prefix{}
+	secNets := map[string][]netip.Prefix{} // config secondaryip entries
 	for _, e := range tree.section("system interface").entriesInOrder() {
 		if ip := e.Node.Settings["ip"]; len(ip) >= 2 {
 			if pf, ok := parseFortiCIDR(ip[0], ip[1]); ok && pf.Bits() > 0 {
 				ifaceNets[e.Name] = append(ifaceNets[e.Name], pf)
+			}
+		}
+		if sec := e.Node.subGet("secondaryip"); sec != nil {
+			for _, se := range sec.entriesInOrder() {
+				if ip := se.Node.Settings["ip"]; len(ip) >= 2 {
+					if pf, ok := parseFortiCIDR(ip[0], ip[1]); ok && pf.Bits() > 0 {
+						secNets[e.Name] = append(secNets[e.Name], pf)
+					}
+				}
 			}
 		}
 	}
@@ -334,6 +344,9 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			}
 			for _, pf := range ifaceNets[m] {
 				add(pf, m+" address", "interface addresses")
+			}
+			for _, pf := range secNets[m] {
+				add(pf, m+" secondary address", "interface addresses")
 			}
 			for _, pf := range routeNets[m] {
 				add(pf, "route via "+m, "static routes")
