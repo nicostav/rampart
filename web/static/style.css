@@ -40,6 +40,25 @@
   /* zone palette (dataviz; design system has no categorical palette) */
   --series-1: #5b9bd5; --series-2: #e07b39; --series-3: #2fbf8f; --series-4: #e5b93c;
   --series-5: #e07ba4; --series-6: #4ca64c; --series-7: #9085e9;
+  --focus-neutral: rgba(255, 255, 255, 0.25);
+  --scrim: rgba(0, 0, 0, 0.6);
+}
+
+/* Light theme: same token names, so no component rule changes. Rules of the dark system carry
+   over — achromatic surface ladder (hover/pressed step one rung along it), hairline borders,
+   no shadows, a single chartreuse accent. Chartreuse is too light to read as text on white, so
+   --brand-link (text, links, active labels) is a dark olive of the same hue, while --brand
+   stays the fill/underline colour (dark --text-on-brand text on it is 9:1). */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f3f3; --bg-elev-1: #f8f8f8; --bg-elev-2: #ffffff; --bg-elev-3: #ececec; --bg-elev-4: #e0e0e0;
+  --brand-link: #4d6b0a; --brand-link-hover: #384f06;
+  --brand-glow: rgba(110, 150, 20, 0.4); --brand-subtle: #eaf2d3;
+  --text-strong: #000000; --text: #171717; --text-light: #4a4a4a; --text-muted: #6b6b6b;
+  --border: rgba(0, 0, 0, 0.12); --border-strong: #d2d2d2;
+  --success: #15803d; --warning: #b45309; --error: #dc2626;
+  --focus-neutral: rgba(0, 0, 0, 0.3);
+  --scrim: rgba(0, 0, 0, 0.35);
 }
 
 * { box-sizing: border-box; }
@@ -129,7 +148,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 :focus-visible { outline: 2px solid var(--brand-glow); outline-offset: 1px; border-color: var(--brand); }
 input:focus, select:focus { border-color: var(--brand); outline: 2px solid var(--brand-glow); }
 /* checkboxes keep the brand fill when checked, but no green ring when focused/hovered */
-input[type=checkbox]:focus, input[type=checkbox]:focus-visible { border-color: transparent; outline-color: rgba(255, 255, 255, 0.25); }
+input[type=checkbox]:focus, input[type=checkbox]:focus-visible { border-color: transparent; outline-color: var(--focus-neutral); }
 label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-light); }
 
 main { padding: var(--space-4); padding-bottom: var(--space-6); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-content: start; }
@@ -442,7 +461,7 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 .dash-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
 /* ---------- dialog (design system: dark scrim, elev-2 panel, 16px radius, hairline border, no shadow) ---------- */
-.dialog-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 100; }
+.dialog-overlay { position: fixed; inset: 0; background: var(--scrim); display: flex; align-items: center; justify-content: center; z-index: 100; }
 .dialog { background: var(--bg-elev-2); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); padding: var(--space-4); width: 360px; max-width: calc(100vw - 32px); max-height: calc(100vh - 64px); overflow: auto; }
 .dialog.dialog-wide { width: 480px; } /* content-heavy dialogs */
 .dialog.dialog-xwide { width: 720px; } /* Manage configs: file table fits without a horizontal scrollbar */
@@ -568,3 +587,7 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 .load-error .error-actions { display: flex; gap: 8px; }
 a.btn-primary { display: inline-flex; align-items: center; border: var(--border-w) solid var(--brand); font-size: 14px; }
 a.btn-primary, a.btn-primary:hover { color: var(--text-on-brand); text-decoration: none; }
+
+/* theme switcher (injected by theme.js) */
+.theme-toggle { display: inline-flex; align-items: center; justify-content: center; padding: 6px 8px; }
+.theme-toggle.floating { position: fixed; top: 12px; right: 12px; z-index: 20; }
