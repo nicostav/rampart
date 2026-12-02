@@ -943,7 +943,7 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			Hostname: hostname, Vendor: mikrotikVendor, Sources: nzS(sources), ConfigDate: configDate,
 			Counters: countersAttached, Warnings: nzS(warnings),
 		},
-		Zones:     zoneList,
+		Zones:     withoutAnyZones(zoneList),
 		Policies:  policies,
 		Flows:     flows,
 		Addresses: addresses,

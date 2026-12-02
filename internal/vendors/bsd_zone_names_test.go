@@ -53,3 +53,24 @@ func TestBsZonesUseInterfaceDescription(t *testing.T) {
 		t.Errorf("rule interface = %v, want [Servers]", p.Srcintf)
 	}
 }
+
+// "any" / "(any)" only mean a rule names no interface; they are not zones.
+func TestNoAnyPseudoZones(t *testing.T) {
+	for _, f := range []string{"pf_hq.xml", "opnsense_branch.xml", "fgt_hq.txt", "mt_hq.rsc", "panos_hq.xml"} {
+		files := []string{filepath.Join("../../testdata/samples", f)}
+		name, err := Detect(files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, _ := Get(name)
+		data, _, err := v.Build(files, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, z := range data.Zones {
+			if z.Name == "any" || z.Name == "(any)" {
+				t.Errorf("%s: zone list contains %q", f, z.Name)
+			}
+		}
+	}
+}

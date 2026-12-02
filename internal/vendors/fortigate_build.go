@@ -735,7 +735,7 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			Hostname: hostname, Vendor: fortigateVendor, Sources: nzS(sources),
 			Counters: countersAttached, Warnings: nzS(warnings),
 		},
-		Zones:     zoneList,
+		Zones:     withoutAnyZones(zoneList),
 		Policies:  policies,
 		Flows:     flows,
 		Addresses: addresses,
@@ -858,4 +858,18 @@ func fgAnyList(v any) []string {
 		return out
 	}
 	return nil
+}
+
+// withoutAnyZones drops the "any" / "(any)" placeholders a rule's interface
+// list can name: they are not zones, so they must not show in the zone list.
+// The analysis context keeps them (the trace tolerates both).
+func withoutAnyZones(zs []*model.Zone) []*model.Zone {
+	out := make([]*model.Zone, 0, len(zs))
+	for _, z := range zs {
+		if z.Name == "any" || z.Name == "(any)" {
+			continue
+		}
+		out = append(out, z)
+	}
+	return out
 }

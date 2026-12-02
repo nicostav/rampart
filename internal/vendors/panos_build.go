@@ -1076,7 +1076,7 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 	data := &model.Site{
 		Meta: model.Meta{Hostname: hostname, Vendor: panosVendor, Sources: nzS(sources),
 			Counters: false, Warnings: nzS(warnings)},
-		Zones: zoneList, Policies: policies, Flows: flows, Addresses: addresses, Services: services,
+		Zones: withoutAnyZones(zoneList), Policies: policies, Flows: flows, Addresses: addresses, Services: services,
 		VPN: model.VPN{IPsec: vpnIPsec, SSL: model.SSL{Settings: sslSettings, AuthRules: []map[string]any{}, Portals: gpPortals}},
 	}
 	var ctxPolicies []model.Policy

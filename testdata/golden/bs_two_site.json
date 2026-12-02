@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-02T19:47:28",
+ "generated": "2026-12-02T20:12:40",
  "sites": [
   {
    "meta": {
@@ -8,7 +8,7 @@
     "sources": [
      "pf_hq.xml"
     ],
-    "generated": "2026-12-02T19:47:28",
+    "generated": "2026-12-02T20:12:40",
     "counters": false,
     "warnings": []
    },
@@ -73,15 +73,6 @@
       "SRV",
       "dmz-subnet"
      ],
-     "mismatch": {}
-    },
-    {
-     "name": "(any)",
-     "kind": "internal",
-     "info": [],
-     "subnet_source": "",
-     "subnets": [],
-     "objects": [],
      "mismatch": {}
     },
     {
@@ -791,7 +782,7 @@
     "sources": [
      "opnsense_branch.xml"
     ],
-    "generated": "2026-12-02T19:47:28",
+    "generated": "2026-12-02T20:12:40",
     "counters": false,
     "warnings": []
    },
@@ -851,15 +842,6 @@
        ]
       }
      ],
-     "objects": [],
-     "mismatch": {}
-    },
-    {
-     "name": "(any)",
-     "kind": "internal",
-     "info": [],
-     "subnet_source": "",
-     "subnets": [],
      "objects": [],
      "mismatch": {}
     },

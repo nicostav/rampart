@@ -984,7 +984,7 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 			Hostname: hostname, Vendor: flavor, Sources: nzS(sources), ConfigDate: bsConfigDate(tree),
 			Counters: countersAttached, Warnings: nzS(warnings),
 		},
-		Zones:     zoneList,
+		Zones:     withoutAnyZones(zoneList),
 		Policies:  policies,
 		Flows:     flows,
 		Addresses: addresses,

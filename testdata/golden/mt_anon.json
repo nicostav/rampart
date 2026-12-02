@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-01T12:23:04",
+ "generated": "2026-12-02T20:12:40",
  "sites": [
   {
    "meta": {
@@ -8,21 +8,12 @@
     "sources": [
      "mikrotik-anon.rsc"
     ],
-    "generated": "2026-12-01T12:23:04",
+    "generated": "2026-12-02T20:12:40",
     "config_date": "2026-11-23",
     "counters": false,
     "warnings": []
    },
    "zones": [
-    {
-     "name": "(any)",
-     "kind": "internal",
-     "info": [],
-     "subnet_source": "",
-     "subnets": [],
-     "objects": [],
-     "mismatch": {}
-    },
     {
      "name": "router",
      "kind": "internal",
