@@ -615,9 +615,12 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 		srcaddr, dstaddr := panAddrList(panMembers(r, "source"), obj), panAddrList(panMembers(r, "destination"), obj)
 		negSrc, negDst := panYes(r, "negate-source"), panYes(r, "negate-destination")
 		srcintf, dstintf := narrow(expand(from), srcaddr, negSrc), narrow(expand(to), dstaddr, negDst)
+		zoneScope := ""
 		switch r.val("rule-type") {
 		case "intrazone":
-			dstintf = srcintf
+			dstintf, zoneScope = srcintf, "same"
+		case "interzone":
+			zoneScope = "different"
 		}
 		action := "deny"
 		if r.val("action") == "allow" {
@@ -662,7 +665,7 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 			Seq: i + 1, ID: name, Name: name,
 			Srcintf: srcintf, Dstintf: dstintf,
 			Srcaddr: srcaddr, Dstaddr: dstaddr,
-			Service: service, Action: action, Status: status, Schedule: sched,
+			Service: service, Action: action, Status: status, Schedule: sched, ZoneScope: zoneScope,
 			Groups: []string{}, Users: nzS(users), Nat: "disable", Poolname: []string{},
 			Logtraffic: logtraffic, UTMStatus: &utm, Profiles: &model.Maybe{Val: prof},
 			Comments: r.val("description"),
@@ -734,8 +737,12 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 				logtraffic = "all"
 			}
 		}
+		scope := "different"
+		if d.name == "intrazone-default" {
+			scope = "same"
+		}
 		policies = append(policies, model.Policy{
-			Seq: len(policies) + 1, ID: d.name, Name: d.name,
+			Seq: len(policies) + 1, ID: d.name, Name: d.name, ZoneScope: scope,
 			Srcintf: []string{"(any)"}, Dstintf: []string{"(any)"}, Srcaddr: []string{"all"}, Dstaddr: []string{"all"},
 			Service: []string{"ALL"}, Action: action, Status: "enable", Groups: []string{}, Users: []string{},
 			Nat: "disable", Poolname: []string{}, Logtraffic: logtraffic, Profiles: &model.Maybe{Val: ""},

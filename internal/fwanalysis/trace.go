@@ -553,20 +553,12 @@ func matchPolicy(c *Ctx, cat AddrCatalog, p model.Policy, ingress, egress string
 	if !p.NewConnections() {
 		return mNo, "only matches established/related traffic, not the first packet"
 	}
-	// PAN-OS default rules are zone-relative: intrazone-default covers traffic
-	// within one zone, interzone-default everything between two zones. The
-	// parser stores both as (any) -> (any).
-	if p.Implicit && c.Data != nil && c.Data.Meta.Vendor == "panos" {
-		switch p.ID {
-		case "intrazone-default":
-			if ingress != egress {
-				return mNo, "only for traffic within one zone"
-			}
-		case "interzone-default":
-			if ingress == egress {
-				return mNo, "only for traffic between two zones"
-			}
-		}
+	// rules that only cover traffic within one zone or between two zones
+	switch {
+	case p.ZoneScope == "same" && ingress != egress:
+		return mNo, "only for traffic within one zone"
+	case p.ZoneScope == "different" && ingress == egress:
+		return mNo, "only for traffic between two zones"
 	}
 	if !intfMatch(p.Srcintf, ingress) {
 		return mNo, fmt.Sprintf("source interface %s is not %s", strings.Join(p.Srcintf, ", "), ingress)

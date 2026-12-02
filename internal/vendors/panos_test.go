@@ -228,6 +228,16 @@ func TestPanosPolicies(t *testing.T) {
 	if !inter.Implicit || inter.Action != "deny" || inter.Logtraffic != "all" || !intra.Implicit || intra.Action != "accept" {
 		t.Errorf("implicit rules: %+v / %+v", inter, intra)
 	}
+	// zone relation: defaults and typed rules carry it, ordinary rules do not
+	if inter.ZoneScope != "different" || intra.ZoneScope != "same" {
+		t.Errorf("default rule scopes: inter=%q intra=%q", inter.ZoneScope, intra.ZoneScope)
+	}
+	if got := panPolicy(t, s, "dmz-intra").ZoneScope; got != "same" {
+		t.Errorf("dmz-intra scope = %q, want same", got)
+	}
+	if got := panPolicy(t, s, "allow-lan-dns").ZoneScope; got != "" {
+		t.Errorf("universal rule scope = %q, want empty", got)
+	}
 	for _, f := range s.Flows {
 		if slices.Contains(f.Policies, "interzone-default") || slices.Contains(f.Policies, "intrazone-default") {
 			t.Errorf("implicit rules must not appear in flows: %+v", f)

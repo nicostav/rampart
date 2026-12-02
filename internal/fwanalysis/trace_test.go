@@ -233,41 +233,25 @@ func TestTraceMaybeServiceDescription(t *testing.T) {
 	}
 }
 
-func TestTracePanosDefaultRulesAreZoneRelative(t *testing.T) {
-	def := func(id, action string) model.Policy {
+func TestTraceZoneScope(t *testing.T) {
+	scoped := func(id, action, scope string) model.Policy {
 		p := rule(id, action, "all", "all", "ALL", []string{"(any)"}, []string{"(any)"})
-		p.Implicit = true
+		p.ZoneScope = scope
 		return p
 	}
-	c := traceCtx("10.1.0.0/24", nil, []model.Policy{def("intrazone-default", "accept"), def("interzone-default", "deny")}, "10.1.0.0/24")
-	c.Data = &model.Site{Meta: model.Meta{Vendor: "panos"}, Policies: []model.Policy{def("intrazone-default", "accept"), def("interzone-default", "deny")}}
-	c.Policies = nil
-	// LAN -> WAN crosses zones: interzone-default decides, intrazone does not match
+	c := traceCtx("10.1.0.0/24", nil, []model.Policy{scoped("intra", "accept", "same"), scoped("inter", "deny", "different")}, "10.1.0.0/24")
+	// LAN -> WAN crosses zones: the "different" rule decides, the "same" rule does not match
 	res, _ := Trace([]SiteCtx{{"A", c}}, TraceQuery{FromSite: "A", Src: "10.1.0.5", Dst: "8.8.8.8", Proto: "tcp", Port: 443})
 	h := res.Hops[0]
-	if res.Verdict != VerdictDenied || h.Decisive == nil || h.Decisive.ID != "interzone-default" {
+	if res.Verdict != VerdictDenied || h.Decisive == nil || h.Decisive.ID != "inter" {
 		t.Fatalf("cross-zone: %+v", res)
 	}
-	if got := statuses(h)["intrazone-default"]; got != TraceSkipped {
-		t.Errorf("intrazone-default = %q, want skipped", got)
+	if got := statuses(h)["intra"]; got != TraceSkipped {
+		t.Errorf("intra = %q, want skipped", got)
 	}
-}
-
-func TestTraceZoneFromPolicyAddresses(t *testing.T) {
-	dmz, wan := []string{"DMZ"}, []string{"WAN"}
-	c := traceCtx("10.1.0.0/24", nil, []model.Policy{
-		rule("1", "accept", "10.5.0.0/24", "all", "ALL", dmz, wan),
-		rule("2", "accept", "10.6.0.0/24", "all", "ALL", []string{"LAN"}, wan),
-		rule("3", "accept", "10.6.0.0/24", "all", "ALL", dmz, wan),
-	}, "10.5.0.0/24", "10.6.0.0/24")
-	c.Zones["DMZ"] = &ZoneCtx{Zone: &model.Zone{Name: "DMZ", Kind: "internal"}}
-	// 10.5.0.5 is named only in a DMZ rule: zone inferred
-	res, err := Trace([]SiteCtx{{"A", c}}, TraceQuery{FromSite: "A", Src: "10.5.0.5", Dst: "8.8.8.8", Proto: "tcp", Port: 443})
-	if err != nil || res.Hops[0].Ingress != "DMZ" || res.Verdict != VerdictReachable {
-		t.Fatalf("inferred: %v %+v", err, res)
-	}
-	// 10.6.0.5 is named in rules of two zones: ambiguous, the user must choose
-	if _, err := Trace([]SiteCtx{{"A", c}}, TraceQuery{FromSite: "A", Src: "10.6.0.5", Dst: "8.8.8.8", Proto: "tcp", Port: 443}); err == nil || !strings.Contains(err.Error(), "choose") {
-		t.Fatalf("ambiguous: err = %v", err)
+	// LAN -> LAN stays in one zone: the "same" rule decides
+	res, _ = Trace([]SiteCtx{{"A", c}}, TraceQuery{FromSite: "A", Src: "10.1.0.5", Dst: "10.1.0.9", Proto: "tcp", Port: 443})
+	if h := res.Hops[0]; h.Decisive == nil || h.Decisive.ID != "intra" {
+		t.Fatalf("same-zone: %+v", res.Hops[0])
 	}
 }

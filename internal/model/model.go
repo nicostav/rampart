@@ -133,10 +133,15 @@ type Policy struct {
 	Flags      []Flag   `json:"flags"`
 	Summary    string   `json:"summary"`
 	// optional (counters / vendor specific)
-	Bytes      *Maybe   `json:"bytes,omitempty"`
-	BytesNum   *Maybe   `json:"bytes_num,omitempty"`
-	Profiles   *Maybe   `json:"profiles,omitempty"`
-	Implicit   bool     `json:"implicit,omitempty"`
+	Bytes    *Maybe `json:"bytes,omitempty"`
+	BytesNum *Maybe `json:"bytes_num,omitempty"`
+	Profiles *Maybe `json:"profiles,omitempty"`
+	Implicit bool   `json:"implicit,omitempty"`
+	// ZoneScope restricts a rule by the relation of its two zones, which the
+	// interface lists cannot express: "same" = source and destination zone are
+	// the same (PAN-OS intrazone rules, intrazone-default), "different" = they
+	// differ (interzone rules, interzone-default). Empty = no restriction.
+	ZoneScope  string   `json:"zone_scope,omitempty"`
 	GuiName    string   `json:"gui_name,omitempty"`    // fortigate counters only
 	Tunnel     bool     `json:"tunnel,omitempty"`      // mikrotik synthesized tunnel policies
 	SrcintfRaw []string `json:"srcintf_raw,omitempty"` // mikrotik negated-list raw value
