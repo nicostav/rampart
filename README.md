@@ -85,6 +85,13 @@ with plain-language summaries, address objects, VPN details and the config
 audit. With two or more sites selected, the overview shows reachable zone
 pairs across tunnels.
 
+The **Trace** section is a flow tester: enter source, destination, protocol and
+port and it lists every policy on the way, in rule order. The deciding rule is
+highlighted and later rules that also match are marked as shadowed. In a review
+of several firewalls the packet is followed through the tunnels. Routing comes
+from zone subnets and VPN selectors; NAT is not simulated, and rules that
+depend on users, schedules or unknown services are shown as "maybe".
+
 ![Policy table with plain-language summaries and findings](assets/rampart-policies.png)
 
 ![Config audit findings by severity](assets/rampart-audit-issues.png)
@@ -96,6 +103,11 @@ The CLI parses and audits exports without the server:
 ```bash
 go run ./cmd/fwreview parse -s HQ samples/mt_hq.rsc -s BR samples/mt_branch.rsc
 go run ./cmd/fwreview audit -c samples/fgt_hq.txt --json --fail-on high   # non-zero exit on high or worse
+```
+
+```bash
+go run ./cmd/fwreview trace -s HQ samples/mt_hq.rsc -s BR samples/mt_branch.rsc \
+  --src 10.10.0.5 --dst 10.20.0.9 --proto tcp --port 443   # exit 3 if denied
 ```
 
 `fwreview` without arguments lists all flags. Audit rules are YAML and can be

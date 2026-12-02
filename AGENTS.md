@@ -18,6 +18,7 @@ against the Docker image).
 of one firewall, policies/zones/objects/IPsec/GlobalProtect/NAT, PAN-OS settings checks.
 The sample pair is hand-written (no real export was available), so verify field layouts
 against a real device export before trusting edge cases; no hit counters, no Panorama.
+**Done (unmerged):** flow tester on `feature/flow-tester` — `internal/fwanalysis/trace.go` (`Trace`: hop-by-hop, every policy listed as decisive/shadowed/skipped/maybe/passthrough; egress by longest prefix of tunnel remote selectors vs zone subnets, WAN fallback; peer found by selector intersection; synthesized tunnel rules last; default deny, accept on MikroTik; input/output chains ignored; no NAT, IPv4 only), `POST /api/trace` (`handleTrace`, shares `reviewSites` authz with `/api/review`), CLI `fwreview trace` (exit 3 = not reachable), UI `#trace` section in `app.js` (`setupTrace`/`drawTrace`, only inside a site view, server mode).
 Next work = improvements on top of this. **Branching rule: never commit directly to
 `main`** — each improvement lands on its own new feature branch off the current tip
 (the Go rewrite itself landed via `feature/go-upload-server`, since merged into `main`).
