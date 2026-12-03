@@ -1,0 +1,38 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semantic versioning.
+
+## [0.1.0]
+
+### Added
+- Palo Alto PAN-OS vendor (`panos`). Experimental: written against the documented schema and a hand-made sample, not a real export.
+- Flow tester: hop-by-hop trace through policies and IPsec tunnels (UI section, `POST /api/trace`, `fwreview trace`).
+- Multi-tenant user management: tenants, per-tenant roles, user and tenant admin, audit log, recovery commands.
+- Config audit with a YAML rule set (hot-reloaded overrides), including cross-site checks, FortiGate and MikroTik admin-access checks and PAN-OS settings checks.
+- Multi-site overview with site and tunnel graph, readable reachability rules, token-based policy filter, light theme.
+- FortiGate multi-VDOM exports (one VDOM per site, the rest named in a warning), predefined services, `intrazone allow` zones, subnet and range phase-2 selectors, interface-address and static-route zone subnets.
+- pfSense/OPNsense: zone names from interface descriptions, floating rules and extra match conditions, interface-address and virtual-IP aliases, Latin-1 exports.
+- New warnings for things the parsers ignore or guess: skipped VDOMs, ignored PAN-OS rulebases, MikroTik tables outside the filter chain, pfSense destinations assumed to be on the WAN side, truncated path lists.
+
+### Changed
+- Negated rule matches (`!` in MikroTik, `<not/>` in pfSense/OPNsense, PAN-OS negate flags) are kept as `negated=…` conditions. Paths skip such rules and the tracer marks them undecidable instead of treating them as plain matches.
+- MikroTik: user chains and `jump` targets no longer decide packets in trace or paths; `!list` and include/exclude interface lists are expanded; a masquerade rule with a destination or IPsec match no longer counts as NAT (NAT can be under-reported).
+- A tunnel whose selector is `0.0.0.0/0` links only to another catch-all tunnel. An earlier deny that fully covers an accept now removes the reported path.
+- Secret redaction no longer hides `tls-*` settings such as `tls-min-version`; a bare `tls` key (static key blob) is still redacted.
+- Parse limits tightened (XML node limit 300,000), registering a vendor twice is an error, concurrent parses are bounded.
+
+### Fixed
+- `no-inspection` flagged almost every FortiGate accept rule because `utm-status` was read with an underscore.
+- `Collapse` produced too-wide networks when a prefix appeared three or more times next to a neighbour, which widened some path labels.
+- FortiGate IPv6 dotted masks with gaps were accepted as prefixes.
+- Zone-mismatch false positives for WAN and WireGuard zones, shared IPsec rules and destination-NAT addresses.
+- MikroTik hosts were detected only for IPv4 (`/32`), not by address length.
+- Many pfSense/OPNsense, MikroTik and FortiGate parsing errors found in a full parser review; each has a regression test.
+
+### Known limitations
+- Paths and trace are IPv4 only; IPv6-only rules are marked and left out. NAT is not simulated.
+- pfSense/OPNsense outbound NAT is a heuristic and port forwards are shown only in part.
+- A non-quick floating pfSense rule is marked but still treated as deciding.
+- MikroTik rule IDs are positions in the export.
+- PAN-OS: no Panorama, no hit counters, wildcard and region addresses not resolved.
+- Findings are a heuristic review aid, not a compliance certification.
