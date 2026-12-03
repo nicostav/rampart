@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-03T13:46:33",
+ "generated": "2026-12-03T14:06:11",
  "sites": [
   {
    "meta": {
@@ -8,10 +8,13 @@
     "sources": [
      "mikrotik-anon.rsc"
     ],
-    "generated": "2026-12-03T13:46:33",
+    "generated": "2026-12-03T14:06:11",
     "config_date": "2026-11-23",
     "counters": false,
-    "warnings": []
+    "warnings": [
+     "1 /ip firewall raw rules are not analysed.",
+     "23 IPv6 firewall filter rules are not analysed."
+    ]
    },
    "zones": [
     {

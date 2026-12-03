@@ -4,6 +4,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"fwreview/internal/fwanalysis"
@@ -80,5 +81,44 @@ add action=accept chain=forward in-interface-list=USERS out-interface=vlan99
 		if z.Name == "TRUSTED" && len(z.Subnets) != 1 {
 			t.Errorf("TRUSTED subnets = %v", z.Subnets)
 		}
+	}
+}
+
+// MT-8/10: ignored tables are reported; the masquerade uplink is a WAN zone whatever it is called.
+func TestMikrotikUplinkKindAndIgnoredTables(t *testing.T) {
+	const cfg = `/interface list
+add name=UPLINK
+add name=LAN
+/interface list member
+add interface=ether1 list=UPLINK
+add interface=bridge list=LAN
+/ip address
+add address=10.0.0.1/24 interface=bridge
+add address=203.0.113.2/29 interface=ether1
+/ip firewall nat
+add action=masquerade chain=srcnat out-interface-list=UPLINK
+/ip firewall mangle
+add action=mark-routing chain=prerouting new-routing-mark=x
+/ipv6 firewall filter
+add action=drop chain=input
+add action=accept chain=forward
+/ip firewall filter
+add action=accept chain=forward in-interface-list=UPLINK
+`
+	site := buildText(t, "mikrotik", cfg)
+	kinds := map[string]string{}
+	for _, z := range site.Zones {
+		kinds[z.Name] = z.Kind
+	}
+	if kinds["UPLINK"] != "wan" {
+		t.Errorf("kinds = %v", kinds)
+	}
+	var m, v6 bool
+	for _, w := range site.Meta.Warnings {
+		m = m || strings.Contains(w, "1 /ip firewall mangle")
+		v6 = v6 || strings.Contains(w, "2 IPv6 firewall filter")
+	}
+	if !m || !v6 {
+		t.Errorf("warnings = %v", site.Meta.Warnings)
 	}
 }

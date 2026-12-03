@@ -96,7 +96,30 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			wanLists[n] = true
 		}
 	}
+	// an interface the router masquerades out of (or a PPPoE client) is the uplink whatever its name
+	for _, e := range mtSec(tree, "ip", "firewall", "nat").Entries {
+		if e["action"] != "masquerade" || e["disabled"] == "yes" || strings.HasPrefix(e["out-interface-list"], "!") || strings.HasPrefix(e["out-interface"], "!") {
+			continue
+		}
+		for _, l := range mtSplitList(e["out-interface-list"]) {
+			if _, ok := ifLists[l]; ok {
+				wanLists[l] = true
+			}
+		}
+	}
 	wanIfaces := map[string]bool{}
+	for _, e := range mtSec(tree, "ip", "firewall", "nat").Entries {
+		if e["action"] == "masquerade" && e["disabled"] != "yes" && !strings.HasPrefix(e["out-interface"], "!") {
+			for _, i := range mtSplitList(e["out-interface"]) {
+				wanIfaces[i] = true
+			}
+		}
+	}
+	for _, e := range mtSec(tree, "interface", "pppoe-client").Entries {
+		if e["disabled"] != "yes" && e["name"] != "" {
+			wanIfaces[e["name"]] = true
+		}
+	}
 	for n := range wanLists {
 		for _, i := range ifLists[n] {
 			wanIfaces[i] = true
@@ -539,6 +562,21 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	}
 	for _, c := range chainOrder {
 		warnings = append(warnings, fmt.Sprintf("Filter chain %q (%d rules) is reached only via jump rules; its rules are listed but not included in paths, trace or accept-based audit checks.", c, userChains[c]))
+	}
+
+	// tables the analysis does not read: say so instead of silently dropping them
+	for _, t := range []struct {
+		path []string
+		what string
+	}{
+		{[]string{"ip", "firewall", "raw"}, "/ip firewall raw rules"},
+		{[]string{"ip", "firewall", "mangle"}, "/ip firewall mangle rules"},
+		{[]string{"ipv6", "firewall", "filter"}, "IPv6 firewall filter rules"},
+		{[]string{"ipv6", "firewall", "raw"}, "IPv6 firewall raw rules"},
+	} {
+		if n := len(mtSec(tree, t.path...).Entries); n > 0 {
+			warnings = append(warnings, fmt.Sprintf("%d %s are not analysed.", n, t.what))
+		}
 	}
 
 	policies = append(policies, tunnelPolicies...)
