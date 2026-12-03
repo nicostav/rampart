@@ -22,7 +22,7 @@ func TestIsSecretKey(t *testing.T) {
 	plain := []string{
 		"public-key", "pubkey", "name", "remote-gw", "passive", "bypass", "keylife",
 		"key-size", "keepalive", "persistent-keepalive", "proposal", "interface",
-		"exchange-mode", "dhgrp", "endpoint-address", "peer", "mode",
+		"exchange-mode", "dhgrp", "endpoint-address", "peer", "mode", "tls-min-version", "tls-ciphers",
 	}
 	for _, k := range plain {
 		if isSecretKey(k) {
@@ -103,5 +103,15 @@ func TestNoSecretsInOutputBSD(t *testing.T) {
 		src := strings.Replace(string(b), "<pre-shared-key>",
 			"<passphrase>MARK-BS-PASS</passphrase><ppk-secret>MARK-BS-PPK</ppk-secret><pre-shared-key>", 1)
 		assertNoLeak(t, flavor, file, src, []string{"SUPER-SECRET-PSK", "MARK-BS-PASS", "MARK-BS-PPK"})
+	}
+}
+
+// P-10: an IPv6 dotted-style mask with a hole is not a prefix.
+func TestParseFortiCIDRIPv6NonContiguous(t *testing.T) {
+	if _, ok := parseFortiCIDR("2001:db8::", "ffff:ffff::"); !ok {
+		t.Error("contiguous mask rejected")
+	}
+	if p, ok := parseFortiCIDR("2001:db8::", "ffff:0:ffff::"); ok {
+		t.Errorf("non-contiguous mask accepted as %v", p)
 	}
 }

@@ -121,7 +121,7 @@ var secretSubstrings = []string{
 
 // secretTokens match whole hyphen-separated words ("pass" must not hit
 // "passive"/"bypass").
-var secretTokens = []string{"pass", "pwd", "tls"}
+var secretTokens = []string{"pass", "pwd"}
 
 // isSecretKey reports whether a settings key names a secret value. It is the
 // single rule shared by every vendor parser, so new keys are covered without
@@ -138,6 +138,9 @@ func isSecretKey(k string) bool {
 		}
 	}
 	toks := strings.FieldsFunc(k, func(r rune) bool { return r == '-' || r == '/' || r == ' ' })
+	if len(toks) == 1 && toks[0] == "tls" {
+		return true // the OpenVPN <tls> static key blob; "tls-min-version" and friends stay visible
+	}
 	for i, t := range toks {
 		if t == "key" && i == len(toks)-1 {
 			return true

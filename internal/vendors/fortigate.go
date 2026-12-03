@@ -121,6 +121,14 @@ func parseFortiCIDR(ip, mask string) (netip.Prefix, bool) {
 				break
 			}
 		}
+		// the mask must be ones then zeros, as in the IPv4 branch
+		var want [16]byte
+		for i := 0; i < ones; i++ {
+			want[i/8] |= 0x80 >> (i % 8)
+		}
+		if want != m6 {
+			return netip.Prefix{}, false
+		}
 		return netip.PrefixFrom(a, ones).Masked(), true
 	}
 	return netip.Prefix{}, false
