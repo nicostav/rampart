@@ -86,7 +86,7 @@ func (n *bsNode) has(path ...string) bool {
 // text is split by many comments/CDATA sections was quadratic.
 var (
 	maxBsDepth = 64 // vars (not consts) so tests can lower them
-	maxBsNodes = 1_000_000
+	maxBsNodes = 300_000
 )
 
 func parseBsXML(text string) (*bsNode, error) {

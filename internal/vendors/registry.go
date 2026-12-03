@@ -21,7 +21,12 @@ type Vendor interface {
 var registry = map[string]Vendor{}
 
 // Register adds a vendor parser; called from each vendor package's init().
-func Register(name string, v Vendor) { registry[name] = v }
+func Register(name string, v Vendor) {
+	if _, dup := registry[name]; dup {
+		panic("vendors: duplicate registration of " + name)
+	}
+	registry[name] = v
+}
 
 // Names returns the sorted registered vendor names.
 func Names() []string {

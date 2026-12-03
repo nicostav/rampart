@@ -118,7 +118,7 @@ func newMtObjects(tree *mtNode) *mtObjects {
 		}
 		if net, ok := toNet(a); ok {
 			val := net.String()
-			if net.Bits() == 32 {
+			if net.Bits() == net.Addr().BitLen() {
 				val += " (host)"
 			}
 			var nets []netip.Prefix
@@ -202,7 +202,7 @@ func (o *mtObjects) describeAddress(name string) *addrDesc {
 	// literal CIDR used directly in a rule but not registered yet
 	if net, ok := toNet(name); ok {
 		val := net.String()
-		if net.Bits() == 32 {
+		if net.Bits() == net.Addr().BitLen() {
 			val += " (host)"
 		}
 		var nets []netip.Prefix
