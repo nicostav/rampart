@@ -1,0 +1,5 @@
+# Accepted Trivy findings. One CVE id per line, each with a comment that says
+# why it is accepted and when to look at it again, e.g.:
+#   # not reachable: only affects the foo package, which Rampart does not use. Review 2027-03-01
+#   CVE-2025-00000
+# Keep this file empty while no finding is accepted.
