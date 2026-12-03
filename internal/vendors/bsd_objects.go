@@ -42,6 +42,7 @@ func newBsObjects(tree *bsNode) *bsObjects {
 	}
 
 	// ---- interfaces: "<iface>-subnet" objects (like MT /ip address) ----
+	enabledIf := map[string]bool{}
 	for _, c := range tree.at("interfaces").kids("") {
 		name := c.Name
 		if name == "" {
@@ -74,6 +75,37 @@ func newBsObjects(tree *bsNode) *bsObjects {
 		}
 		addIfaceSubnet(c.val("ipaddr"), c.val("subnet"))
 		addIfaceSubnet(c.val("ipaddrv6"), c.val("subnetv6"))
+		enabledIf[name] = true
+		// "<iface>ip" in a rule means this firewall's own address on the interface, not its subnet
+		if a, err := netip.ParseAddr(c.val("ipaddr")); err == nil {
+			h := netip.PrefixFrom(a, a.BitLen())
+			o.setAddr(name+"-address", &addrDesc{Name: name + "-address", Kind: "address",
+				Type: "interface-address", Values: []string{h.String() + fmt.Sprintf(" (address of interface %s)", name)},
+				Nets: []netip.Prefix{h}, Interface: ptrStr(name), Comment: ptrStr(c.val("descr"))})
+		}
+	}
+	// virtual IPs (IP alias / CARP) on an interface: further subnets that belong to its zone
+	for _, v := range tree.at("virtualip").kids("vip") {
+		ifn := v.val("interface")
+		if !enabledIf[ifn] {
+			continue
+		}
+		net, ok := toNet(v.val("subnet") + "/" + v.val("subnet_bits"))
+		if !ok {
+			continue
+		}
+		net = net.Masked()
+		name := ifn + "-subnet-" + net.String()
+		if _, taken := o.addr[name]; taken {
+			continue
+		}
+		var nets []netip.Prefix
+		if net.Bits() != 0 {
+			nets = []netip.Prefix{net}
+		}
+		o.setAddr(name, &addrDesc{Name: name, Kind: "address", Type: "interface-subnet",
+			Values: []string{net.String() + fmt.Sprintf(" (virtual IP on interface %s)", ifn)}, Nets: nets,
+			Interface: ptrStr(ifn), Comment: ptrStr(v.val("descr"))})
 	}
 
 	// "(self)" = all local interface subnets (common in block-self rules)
@@ -222,6 +254,13 @@ func (o *bsObjects) describeAddress(name string) *addrDesc {
 		iface := strings.TrimSuffix(name, "-subnet")
 		d := &addrDesc{Name: name, Kind: "address", Type: "interface-subnet",
 			Values:    []string{fmt.Sprintf("interface subnet of %s (no address in export)", iface)},
+			Interface: ptrStr(iface), Comment: ptrStr("")}
+		o.lazySet(name, d)
+		return d
+	}
+	if iface, ok := strings.CutSuffix(name, "-address"); ok && slices.Contains(o.ifaceNames, iface) {
+		d := &addrDesc{Name: name, Kind: "address", Type: "interface-address",
+			Values:    []string{fmt.Sprintf("address of interface %s (no address in export)", iface)},
 			Interface: ptrStr(iface), Comment: ptrStr("")}
 		o.lazySet(name, d)
 		return d
@@ -528,6 +567,11 @@ func bsNetworkRef(nw string, o *bsObjects) string {
 	if _, ok := toNet(nw); ok {
 		o.describeAddress(nw)
 		return nw
+	}
+	if base, ok := strings.CutSuffix(nw, "ip"); ok && base != "" && !slices.Contains(o.ifaceNames, nw) && slices.Contains(o.ifaceNames, base) {
+		name := base + "-address"
+		o.describeAddress(name)
+		return name
 	}
 	name := nw + "-subnet"
 	o.describeAddress(name)

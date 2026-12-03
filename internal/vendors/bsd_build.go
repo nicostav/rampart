@@ -319,6 +319,18 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 		dstPort, icmpTypes                  string
 		disabled, log, notSrc, notDst       bool
 		ipproto                             string
+		extra                               []string // match conditions the model has no field for
+	}
+	// bsExtraConds lists what a rule matches beyond interface/address/protocol/destination port
+	// ("key=value"), so it counts as narrowed and does not shadow other rules.
+	bsExtraConds := func(pairs ...[2]string) []string {
+		var out []string
+		for _, kv := range pairs {
+			if kv[1] != "" {
+				out = append(out, kv[0]+"="+kv[1])
+			}
+		}
+		return out
 	}
 	var rules []bsRule
 	for i, r := range tree.at("filter").kids("rule") { // classic pfSense
@@ -339,6 +351,20 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 			notSrc:    r.has("source", "not"),
 			notDst:    r.has("destination", "not"),
 			ipproto:   strings.ToLower(r.val("ipprotocol")),
+			extra: func() []string {
+				x := bsExtraConds([2]string{"src-port", r.at("source").val("port")},
+					[2]string{"gateway", r.val("gateway")}, [2]string{"schedule", r.val("sched")},
+					[2]string{"tcpflags", strings.Join([]string{r.val("tcpflags1"), r.val("tcpflags2")}, "/")},
+					[2]string{"os", r.val("os")})
+				x = slices.DeleteFunc(x, func(c string) bool { return c == "tcpflags=/" })
+				if bsIsTrue(r, "floating") {
+					x = append(x, "floating=yes")
+					if !bsIsTrue(r, "quick") {
+						x = append(x, "quick=no") // first-match does not apply: a later rule can override it
+					}
+				}
+				return x
+			}(),
 		})
 	}
 	for i, r := range tree.at("OPNsense", "Firewall", "Filter", "rules").kids("rule") { // OPNsense MVC
@@ -361,6 +387,8 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 			notSrc:   r.val("source_not") == "1",
 			notDst:   r.val("destination_not") == "1",
 			ipproto:  strings.ToLower(r.val("ipprotocol")),
+			extra: bsExtraConds([2]string{"src-port", r.val("source_port")}, [2]string{"gateway", r.val("gateway")},
+				[2]string{"schedule", r.val("sched")}, [2]string{"os", r.val("os")}),
 		})
 	}
 
@@ -422,8 +450,9 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 			Groups: []string{}, Users: []string{}, Nat: "disable", Poolname: []string{},
 			Logtraffic: logtraffic, Comments: r.descr,
 		}
+		p.Conditions = append(p.Conditions, r.extra...)
 		if r.ipproto == "inet6" {
-			p.Conditions = []string{"ipprotocol=inet6"}
+			p.Conditions = append(p.Conditions, "ipprotocol=inet6")
 		}
 		if r.notSrc {
 			p.Conditions = append(p.Conditions, model.NegatedCond("source"))

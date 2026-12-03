@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-02T20:25:05",
+ "generated": "2026-12-03T14:16:36",
  "sites": [
   {
    "meta": {
@@ -8,7 +8,7 @@
     "sources": [
      "pf_hq.xml"
     ],
-    "generated": "2026-12-02T20:25:05",
+    "generated": "2026-12-03T14:16:36",
     "counters": false,
     "warnings": []
    },
@@ -611,6 +611,18 @@
      ],
      "zones": []
     },
+    "dmz-address": {
+     "name": "dmz-address",
+     "kind": "address",
+     "type": "interface-address",
+     "values": [
+      "10.10.10.1/32 (address of interface dmz)"
+     ],
+     "comment": "DMZ",
+     "interface": "DMZ",
+     "used_in": [],
+     "zones": []
+    },
     "dmz-subnet": {
      "name": "dmz-subnet",
      "kind": "address",
@@ -626,6 +638,18 @@
      "zones": [
       "DMZ"
      ]
+    },
+    "lan-address": {
+     "name": "lan-address",
+     "kind": "address",
+     "type": "interface-address",
+     "values": [
+      "10.10.0.1/32 (address of interface lan)"
+     ],
+     "comment": "LAN",
+     "interface": "LAN",
+     "used_in": [],
+     "zones": []
     },
     "lan-subnet": {
      "name": "lan-subnet",
@@ -645,6 +669,18 @@
      "zones": [
       "LAN"
      ]
+    },
+    "wan-address": {
+     "name": "wan-address",
+     "kind": "address",
+     "type": "interface-address",
+     "values": [
+      "203.0.113.10/32 (address of interface wan)"
+     ],
+     "comment": "WAN uplink",
+     "interface": "WAN uplink",
+     "used_in": [],
+     "zones": []
     },
     "wan-subnet": {
      "name": "wan-subnet",
@@ -782,7 +818,7 @@
     "sources": [
      "opnsense_branch.xml"
     ],
-    "generated": "2026-12-02T20:25:05",
+    "generated": "2026-12-03T14:16:36",
     "counters": false,
     "warnings": []
    },
@@ -1163,6 +1199,18 @@
      ],
      "zones": []
     },
+    "lan-address": {
+     "name": "lan-address",
+     "kind": "address",
+     "type": "interface-address",
+     "values": [
+      "10.20.0.1/32 (address of interface lan)"
+     ],
+     "comment": "LAN",
+     "interface": "LAN",
+     "used_in": [],
+     "zones": []
+    },
     "lan-subnet": {
      "name": "lan-subnet",
      "kind": "address",
@@ -1181,6 +1229,18 @@
       "LAN"
      ]
     },
+    "wan-address": {
+     "name": "wan-address",
+     "kind": "address",
+     "type": "interface-address",
+     "values": [
+      "198.51.100.20/32 (address of interface wan)"
+     ],
+     "comment": "WAN uplink",
+     "interface": "WAN uplink",
+     "used_in": [],
+     "zones": []
+    },
     "wan-subnet": {
      "name": "wan-subnet",
      "kind": "address",
@@ -1190,6 +1250,18 @@
      ],
      "comment": "WAN uplink",
      "interface": "WAN uplink",
+     "used_in": [],
+     "zones": []
+    },
+    "wg0-address": {
+     "name": "wg0-address",
+     "kind": "address",
+     "type": "interface-address",
+     "values": [
+      "10.30.0.1/32 (address of interface wg0)"
+     ],
+     "comment": "Roadwarrior WG",
+     "interface": "Roadwarrior WG",
      "used_in": [],
      "zones": []
     },
