@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/bits"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -389,6 +390,9 @@ func (o *fgObjects) serviceAtoms(name string, seen map[string]bool) ([]fwanalysi
 		}
 		return out, true
 	}
+	if a, ok := fgBuiltinServices[name]; ok {
+		return slices.Clone(a), true
+	}
 	return nil, false
 }
 
@@ -446,6 +450,10 @@ func (o *fgObjects) describeService(name string) model.Service {
 		members := n.Settings["member"]
 		return model.Service{Name: name, Kind: "group", Members: members,
 			Values: []string{"Service group: " + strings.Join(members, ", ")}}
+	}
+	if a, ok := fgBuiltinServices[name]; ok {
+		return model.Service{Name: name, Kind: "service", Category: ptrStr("Predefined"),
+			Values: []string{fwanalysis.AtomsText(a) + " (predefined)"}}
 	}
 	return model.Service{Name: name, Kind: "unknown",
 		Values: []string{"Not contained in the export (e.g. predefined or service group)"}}
@@ -510,4 +518,49 @@ func getStr(m map[string]any, key, def string) string {
 		}
 	}
 	return def
+}
+
+// fgBuiltinServices are the predefined FortiOS services. They are not listed under
+// `firewall service custom` in a `show`-style export, so without this table a rule
+// using HTTPS has unknown ports and every port-based check is blind to it.
+// Only services whose definition is stable across FortiOS versions are listed.
+var fgBuiltinServices = map[string][]fwanalysis.Atom{
+	"HTTP":       {{Proto: "tcp", Lo: 80, Hi: 80}},
+	"HTTPS":      {{Proto: "tcp", Lo: 443, Hi: 443}},
+	"SSH":        {{Proto: "tcp", Lo: 22, Hi: 22}},
+	"TELNET":     {{Proto: "tcp", Lo: 23, Hi: 23}},
+	"FTP":        {{Proto: "tcp", Lo: 21, Hi: 21}},
+	"SMTP":       {{Proto: "tcp", Lo: 25, Hi: 25}},
+	"SMTPS":      {{Proto: "tcp", Lo: 465, Hi: 465}},
+	"POP3":       {{Proto: "tcp", Lo: 110, Hi: 110}},
+	"POP3S":      {{Proto: "tcp", Lo: 995, Hi: 995}},
+	"IMAP":       {{Proto: "tcp", Lo: 143, Hi: 143}},
+	"IMAPS":      {{Proto: "tcp", Lo: 993, Hi: 993}},
+	"DNS":        {{Proto: "tcp", Lo: 53, Hi: 53}, {Proto: "udp", Lo: 53, Hi: 53}},
+	"NTP":        {{Proto: "tcp", Lo: 123, Hi: 123}, {Proto: "udp", Lo: 123, Hi: 123}},
+	"SNMP":       {{Proto: "tcp", Lo: 161, Hi: 162}, {Proto: "udp", Lo: 161, Hi: 162}},
+	"SYSLOG":     {{Proto: "udp", Lo: 514, Hi: 514}},
+	"LDAP":       {{Proto: "tcp", Lo: 389, Hi: 389}},
+	"LDAP_UDP":   {{Proto: "udp", Lo: 389, Hi: 389}},
+	"MYSQL":      {{Proto: "tcp", Lo: 3306, Hi: 3306}},
+	"RDP":        {{Proto: "tcp", Lo: 3389, Hi: 3389}},
+	"SMB":        {{Proto: "tcp", Lo: 445, Hi: 445}},
+	"TFTP":       {{Proto: "udp", Lo: 69, Hi: 69}},
+	"DHCP":       {{Proto: "udp", Lo: 67, Hi: 67}},
+	"IKE":        {{Proto: "udp", Lo: 500, Hi: 500}, {Proto: "udp", Lo: 4500, Hi: 4500}},
+	"PING":       {{Proto: "icmp", Lo: 8, Hi: 8}},
+	"ALL_TCP":    {{Proto: "tcp", Lo: 1, Hi: 65535}},
+	"ALL_UDP":    {{Proto: "udp", Lo: 1, Hi: 65535}},
+	"ALL_ICMP":   {{Proto: "icmp", Lo: 0, Hi: 255}},
+	"GRE":        {{Proto: "ip", Lo: 47, Hi: 47}},
+	"ESP":        {{Proto: "ip", Lo: 50, Hi: 50}},
+	"AH":         {{Proto: "ip", Lo: 51, Hi: 51}},
+	"NNTP":       {{Proto: "tcp", Lo: 119, Hi: 119}},
+	"KERBEROS":   {{Proto: "tcp", Lo: 88, Hi: 88}, {Proto: "udp", Lo: 88, Hi: 88}},
+	"RADIUS":     {{Proto: "udp", Lo: 1812, Hi: 1813}},
+	"SQUID":      {{Proto: "tcp", Lo: 3128, Hi: 3128}},
+	"MS-SQL":     {{Proto: "tcp", Lo: 1433, Hi: 1434}},
+	"POSTGRESQL": {{Proto: "tcp", Lo: 5432, Hi: 5432}},
+	"VNC":        {{Proto: "tcp", Lo: 5900, Hi: 5900}},
+	"NFS":        {{Proto: "tcp", Lo: 111, Hi: 111}, {Proto: "tcp", Lo: 2049, Hi: 2049}, {Proto: "udp", Lo: 111, Hi: 111}, {Proto: "udp", Lo: 2049, Hi: 2049}},
 }

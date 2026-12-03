@@ -278,3 +278,74 @@ end
 		t.Errorf("warnings = %v", data.Meta.Warnings)
 	}
 }
+
+// FG-7..9: hostname from system global; zone kind from member interfaces / role.
+func TestFortigateHostnameAndZoneKinds(t *testing.T) {
+	const cfg = `config system global
+    set hostname "FGT-EDGE"
+end
+config system interface
+    edit "port1"
+        set ip 203.0.113.2 255.255.255.248
+        set role wan
+    next
+    edit "port2"
+        set ip 10.0.0.1 255.255.255.0
+    next
+end
+config system zone
+    edit "OUTSIDE"
+        set interface "port1"
+    next
+    edit "Z_SSL"
+        set interface "ssl.root"
+    next
+end
+config firewall policy
+    edit 1
+        set srcintf "OUTSIDE"
+        set dstintf "port2"
+        set srcaddr "all"
+        set dstaddr "all"
+        set action accept
+        set schedule "always"
+        set service "ALL"
+    next
+    edit 2
+        set srcintf "Z_SSL"
+        set dstintf "port2"
+        set srcaddr "all"
+        set dstaddr "all"
+        set action accept
+        set schedule "always"
+        set service "ALL"
+    next
+end
+`
+	_, data := fgBuildText(t, cfg)
+	if data.Meta.Hostname != "FGT-EDGE" {
+		t.Errorf("hostname = %q", data.Meta.Hostname)
+	}
+	kinds := map[string]string{}
+	for _, z := range data.Zones {
+		kinds[z.Name] = z.Kind
+	}
+	if kinds["OUTSIDE"] != "wan" || kinds["Z_SSL"] != "sslvpn" {
+		t.Errorf("kinds = %v", kinds)
+	}
+}
+
+// FG-10: predefined services resolve to ports even when the export does not define them.
+func TestFortigatePredefinedServices(t *testing.T) {
+	o := &fgObjects{svc: map[string]*fgNode{}, svcgrp: map[string]*fgNode{}}
+	a, ok := o.ServiceAtoms("HTTPS")
+	if !ok || len(a) != 1 || a[0].Proto != "tcp" || a[0].Lo != 443 {
+		t.Errorf("HTTPS = %v %v", a, ok)
+	}
+	if _, ok := o.ServiceAtoms("NO_SUCH_SERVICE"); ok {
+		t.Error("unknown service must stay unknown")
+	}
+	if k := o.DescribeService("HTTPS").Kind; k != "service" {
+		t.Errorf("kind = %s", k)
+	}
+}

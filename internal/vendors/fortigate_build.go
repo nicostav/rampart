@@ -285,17 +285,38 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	// ---- zones ----
 	var zoneOrder []string
 	zoneIdx := map[string]*zoneB{}
+	// zone members and interface roles decide the kind, not just the zone's name
+	zoneMembersOf := map[string][]string{}
+	for _, e := range tree.section("system zone").entriesInOrder() {
+		zoneMembersOf[e.Name] = e.Node.Settings["interface"]
+	}
+	wanRole := map[string]bool{}
+	for _, e := range tree.section("system interface").entriesInOrder() {
+		if fgFirst(e.Node.Settings, "role", "") == "wan" {
+			wanRole[e.Name] = true
+		}
+	}
 	getZone := func(name string) *zoneB {
 		if zb, ok := zoneIdx[name]; ok {
 			return zb
 		}
 		kind := "internal"
+		members := []string{name}
+		if m := zoneMembersOf[name]; len(m) > 0 {
+			members = append(members, m...)
+		}
+		isWan := false
+		for _, m := range members {
+			if wanRole[m] || strings.Contains(strings.ToLower(m), "wan") {
+				isWan = true
+			}
+		}
 		switch {
-		case strings.HasPrefix(name, "ssl."):
+		case slices.ContainsFunc(members, func(m string) bool { return strings.HasPrefix(m, "ssl.") }):
 			kind = "sslvpn"
 		case p1names[name], ipsecZone[name]:
 			kind = "ipsec"
-		case strings.Contains(strings.ToLower(name), "wan"):
+		case isWan:
 			kind = "wan"
 		}
 		zb := newZoneB(name, kind)
@@ -771,6 +792,12 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	}
 
 	hostname := meta["hostname"]
+	if hostname == "" {
+		hostname = fgFirst(tree.section("system global").Settings, "hostname", "")
+	}
+	if hostname == "" {
+		hostname = fgFirst(tree.section("system global").Settings, "alias", "")
+	}
 	if hostname == "" {
 		hostname = "FortiGate"
 	}
