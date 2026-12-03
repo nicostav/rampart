@@ -757,12 +757,21 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 					addrUsage[a][p.ID] = true
 					usageOrder[a] = append(usageOrder[a], p.ID)
 				}
+				// A rule on the shared ipsec/enc0 interface is expanded to every tunnel zone; the
+				// address only has to fit the union of those tunnels, not each one.
+				var tunZones []string
+				for _, z := range side.ifaces {
+					if zoneIdx[z].z.Kind == "ipsec" {
+						tunZones = append(tunZones, z)
+					}
+				}
+				groupTun := len(tunZones) > 1
 				for _, z := range side.ifaces {
 					zb := zoneIdx[z]
 					if a != "all" {
 						zb.addObject(a, p.ID)
 					}
-					if zoneMismatchExempt(zb.z.Kind) {
+					if zoneMismatchExempt(zb.z.Kind) || (groupTun && zb.z.Kind == "ipsec") {
 						continue
 					}
 					var znets []netip.Prefix
@@ -779,6 +788,26 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 						msg := fmt.Sprintf("%s %s is outside the known subnets of %s", side.label, a, z)
 						p.Flags = append(p.Flags, model.Flag{Key: "zone-mismatch", Text: msg})
 						zb.addMismatch(a, p.ID)
+					}
+				}
+				if groupTun {
+					var znets, anets []netip.Prefix
+					for _, z := range tunZones {
+						for _, sn := range zoneIdx[z].subnets {
+							znets = append(znets, sn.Nets...)
+						}
+					}
+					for _, n := range obj.Nets(a) {
+						if n.Bits() > 0 {
+							anets = append(anets, n)
+						}
+					}
+					if len(znets) > 0 && len(anets) > 0 && !fwanalysis.Overlaps(anets, znets) {
+						msg := fmt.Sprintf("%s %s is outside the known subnets of all IPsec tunnels", side.label, a)
+						p.Flags = append(p.Flags, model.Flag{Key: "zone-mismatch", Text: msg})
+						for _, z := range tunZones {
+							zoneIdx[z].addMismatch(a, p.ID)
+						}
 					}
 				}
 			}
