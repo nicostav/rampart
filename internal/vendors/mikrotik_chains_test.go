@@ -41,3 +41,29 @@ add action=accept chain=custom comment=in-custom
 		t.Errorf("no user-chain warning: %v", site.Meta.Warnings)
 	}
 }
+
+// MT-3: a second /ip address on one interface must not overwrite the first.
+func TestMikrotikSecondAddressOnInterface(t *testing.T) {
+	site := buildText(t, "mikrotik", `/interface list
+add name=LAN
+/interface list member
+add interface=bridge list=LAN
+/ip address
+add address=192.168.88.1/24 interface=bridge
+add address=192.168.99.1/24 interface=bridge
+/ip firewall filter
+add action=accept chain=forward in-interface-list=LAN comment=r
+`)
+	var subnets []string
+	for _, z := range site.Zones {
+		if z.Name == "LAN" {
+			for _, s := range z.Subnets {
+				subnets = append(subnets, s.Values...)
+			}
+		}
+	}
+	joined := strings.Join(subnets, " ")
+	if !strings.Contains(joined, "192.168.88.0/24") || !strings.Contains(joined, "192.168.99.0/24") {
+		t.Errorf("LAN subnets = %v, want both /24", subnets)
+	}
+}

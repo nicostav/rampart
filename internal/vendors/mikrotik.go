@@ -85,6 +85,10 @@ func newMtObjects(tree *mtNode) *mtObjects {
 		name := iface + "-subnet"
 		if iface == "" {
 			name = net.String()
+		} else if _, taken := o.addr[name]; taken {
+			// a further address on the same interface: keep the first under the
+			// plain name and give the others their own, instead of overwriting it
+			name = iface + "-subnet-" + net.String()
 		}
 		typ := "interface-subnet"
 		if iface == "" {
