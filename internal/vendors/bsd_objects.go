@@ -359,7 +359,12 @@ func (o *bsObjects) registerService(proto, ports, icmptypes string) string {
 			return o.mergeSvc(ports, bsPortAtoms(protos, pa))
 		}
 		name := strings.ToUpper(proto) + " " + ports
-		return o.setSvc(name, bsPortAtoms(protos, bsPortFields(ports)))
+		atoms := bsPortAtoms(protos, bsPortFields(ports))
+		if len(atoms) == 0 {
+			// not a number or range and no such alias: say so instead of an empty service
+			name = fmt.Sprintf("%s (port alias %s not defined or disabled)", strings.ToUpper(proto), ports)
+		}
+		return o.setSvc(name, atoms)
 	}
 	// protocol without ports
 	if len(protos) == 0 {

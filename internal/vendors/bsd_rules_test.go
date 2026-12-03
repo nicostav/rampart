@@ -125,3 +125,39 @@ func TestBsInterfaceAddressAndVirtualIP(t *testing.T) {
 		}
 	}
 }
+
+// BS-7/9/15/16/17: gateway uplink is WAN, disabled interfaces make no zone, undefined port
+// alias is named, Latin-1 exports parse, bsIsTrue spellings.
+func TestBsUplinkDisabledAliasCharset(t *testing.T) {
+	cfg := `<?xml version="1.0" encoding="ISO-8859-1"?>
+<pfsense><system><hostname>x</hostname></system>
+<interfaces>
+ <opt1><enable>1</enable><if>igb0</if><descr>Uplink</descr><ipaddr>198.51.100.2</ipaddr><subnet>29</subnet><gateway>GW</gateway></opt1>
+ <lan><enable>1</enable><if>igb1</if><descr>LAN</descr><ipaddr>10.10.0.1</ipaddr><subnet>24</subnet></lan>
+ <opt2><if>igb2</if><descr>Old</descr><ipaddr>10.50.0.1</ipaddr><subnet>24</subnet></opt2>
+</interfaces>
+<filter>
+ <rule><type>pass</type><interface>lan</interface><ipprotocol>inet</ipprotocol><protocol>tcp</protocol>
+  <source><any/></source><destination><any/><port>NOPORTS</port></destination><descr>pa</descr></rule>
+</filter></pfsense>`
+	site := buildText(t, "pfsense", cfg)
+	kinds := map[string]string{}
+	for _, z := range site.Zones {
+		kinds[z.Name] = z.Kind
+	}
+	if kinds["Uplink"] != "wan" {
+		t.Errorf("kinds = %v", kinds)
+	}
+	if _, ok := kinds["Old"]; ok {
+		t.Errorf("disabled interface made a zone: %v", kinds)
+	}
+	if p := bsPolicy(t, site, "pa"); !strings.Contains(p.Service[0], "not defined") {
+		t.Errorf("service = %v", p.Service)
+	}
+	for text, want := range map[string]bool{"0": false, "no": false, "false": false, "yes": true, "1": true} {
+		n := &bsNode{Children: []*bsNode{{Name: "enable", Text: text}}}
+		if bsIsTrue(n, "enable") != want {
+			t.Errorf("bsIsTrue(%q) != %v", text, want)
+		}
+	}
+}

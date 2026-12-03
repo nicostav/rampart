@@ -64,6 +64,7 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 	wanIfaces := map[string]bool{}
 	wgIfaces := map[string]bool{}
 	ifaceSet := map[string]bool{}
+	ifaceEnabled := map[string]bool{}
 	ifaceIP := map[string]string{}
 	ifaceDescr := map[string]string{}
 	ifaceDev := map[string]string{}
@@ -81,8 +82,10 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 		if !bsIsTrue(c, "enable") {
 			continue
 		}
+		ifaceEnabled[name] = true
 		lname := strings.ToLower(name)
-		if strings.Contains(lname, "wan") {
+		// the interface that carries a gateway (or a PPPoE uplink) is the uplink, whatever it is called
+		if strings.Contains(lname, "wan") || c.val("gateway") != "" || strings.EqualFold(c.val("ipaddr"), "pppoe") {
 			wanIfaces[name] = true
 		}
 		if strings.HasPrefix(lname, "wg") || strings.EqualFold(c.val("type"), "wireguard") {
@@ -526,8 +529,10 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 		zoneOrder = append(zoneOrder, name)
 		return zb
 	}
-	for _, name := range ifaceOrder { // every interface is a zone
-		getZone(name)
+	for _, name := range ifaceOrder { // every enabled interface is a zone (a disabled one only if a rule names it)
+		if ifaceEnabled[name] {
+			getZone(name)
+		}
 	}
 	for _, p := range policies {
 		for _, z := range append(slices.Clone(p.Srcintf), p.Dstintf...) {
