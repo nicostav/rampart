@@ -762,6 +762,9 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 					if a != "all" {
 						zb.addObject(a, p.ID)
 					}
+					if zoneMismatchExempt(zb.z.Kind) {
+						continue
+					}
 					var znets []netip.Prefix
 					for _, sn := range zb.subnets {
 						znets = append(znets, sn.Nets...)

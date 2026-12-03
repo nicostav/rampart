@@ -37,3 +37,11 @@ func inheritedZoneObjects(zoneOrder []string, zoneIdx map[string]*zoneB, describ
 	}
 	return out
 }
+
+// zoneMismatchExempt reports whether a zone kind has no meaningful "known
+// subnets" for the zone-mismatch check: the uplink subnet of a WAN says nothing
+// about which internet addresses are reachable through it, and WireGuard
+// interfaces route whatever AllowedIPs list. Checking them only yields false flags.
+func zoneMismatchExempt(kind string) bool {
+	return kind == "wan" || kind == "wireguard"
+}

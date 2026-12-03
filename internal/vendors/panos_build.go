@@ -878,7 +878,7 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 					if a != "all" {
 						zb.addObject(a, p.ID)
 					}
-					if negated || preNAT {
+					if negated || preNAT || zoneMismatchExempt(zb.z.Kind) {
 						continue // inverted / pre-NAT matches are by definition outside the zone
 					}
 					var znets, anets []netip.Prefix
