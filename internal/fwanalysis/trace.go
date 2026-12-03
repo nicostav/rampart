@@ -263,6 +263,25 @@ func zoneFor(c *Ctx, a netip.Addr) (zone string, bits int) {
 	return zone, bits
 }
 
+// tieNote names the other zones that hold a equally specifically (a range owned by two zones,
+// e.g. FortiGate secondaryip): the pick is alphabetical, so say so.
+func tieNote(c *Ctx, a netip.Addr, zone string, bits int) string {
+	var others []string
+	for n := range c.Zones {
+		if n == zone {
+			continue
+		}
+		if p, ok := longestMatch(ZoneNets(c, n), a); ok && p.Bits() == bits {
+			others = append(others, n)
+		}
+	}
+	if len(others) == 0 {
+		return ""
+	}
+	sort.Strings(others)
+	return fmt.Sprintf(" (ambiguous: %s also holds it, picked alphabetically; choose the zone to be sure)", strings.Join(others, ", "))
+}
+
 func wanZones(c *Ctx) []string {
 	var out []string
 	for n, z := range c.Zones {
@@ -276,8 +295,8 @@ func wanZones(c *Ctx) []string {
 
 // ingressZone derives the arrival zone of the source address.
 func ingressZone(c *Ctx, src netip.Addr) (zone, how string, err error) {
-	if z, _ := zoneFor(c, src); z != "" {
-		return z, "source " + src.String() + " is in a subnet of this zone", nil
+	if z, b := zoneFor(c, src); z != "" {
+		return z, "source " + src.String() + " is in a subnet of this zone" + tieNote(c, src, z, b), nil
 	}
 	// zones without subnets in the export (FortiGate): the policies that name
 	// the address as their source say where it lives
@@ -368,7 +387,7 @@ func chooseEgress(c *Ctx, ingress string, f traceFlow, forced string) egressChoi
 		return egressChoice{zone: tun.Name, tun: tun,
 			how: fmt.Sprintf("destination %s is in the remote selectors of tunnel %s", f.dst, tun.Name)}
 	case zone != "":
-		return egressChoice{zone: zone, how: fmt.Sprintf("destination %s is in a subnet of this zone", f.dst)}
+		return egressChoice{zone: zone, how: fmt.Sprintf("destination %s is in a subnet of this zone", f.dst) + tieNote(c, f.dst, zone, zoneBits)}
 	}
 	if forced != "" && c.Zones[forced] != nil {
 		return egressChoice{zone: forced, how: "destination zone chosen by the user"}
@@ -503,7 +522,10 @@ func evaluateHop(c *Ctx, hop *TraceHop, ingress, egress string, f traceFlow) {
 		// nothing matched, not even an implicit rule of the export
 		d := TracePolicy{ID: "", Name: "Implicit deny", Action: "deny", Status: TraceDecisive, Implicit: true,
 			Reason: "no policy matches, the firewall drops the packet"}
-		if c.Data != nil && c.Data.Meta.Vendor == "mikrotik" {
+		if zc := c.Zones[ingress]; ingress == egress && zc != nil && zc.Zone != nil && zc.Zone.IntrazoneAllow {
+			d = TracePolicy{Name: "Intrazone allow", Action: "accept", Status: TraceDecisive, Implicit: true,
+				Reason: "the zone allows traffic between its own members (set intrazone allow)"}
+		} else if c.Data != nil && c.Data.Meta.Vendor == "mikrotik" {
 			d = TracePolicy{Name: "Default accept", Action: "accept", Status: TraceDecisive, Implicit: true,
 				Reason: "RouterOS forwards what no filter rule matches"}
 		}

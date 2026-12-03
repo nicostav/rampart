@@ -246,3 +246,41 @@ config firewall policy`, 1)
 		t.Errorf("mixed zone must not be classified as ipsec")
 	}
 }
+
+func TestFortigateZoneIntrazoneAllow(t *testing.T) {
+	_, site := fgBuildText(t, `config system interface
+    edit "port1"
+        set ip 10.0.0.1 255.255.255.0
+    next
+    edit "port2"
+        set ip 10.0.1.1 255.255.255.0
+    next
+end
+config system zone
+    edit "OPEN"
+        set intrazone allow
+        set interface "port1" "port2"
+    next
+    edit "CLOSED"
+        set interface "port3"
+    next
+end
+config firewall policy
+    edit 1
+        set srcintf "OPEN"
+        set dstintf "CLOSED"
+        set srcaddr "all"
+        set dstaddr "all"
+        set action accept
+        set service "ALL"
+    next
+end
+`)
+	got := map[string]bool{}
+	for _, z := range site.Zones {
+		got[z.Name] = z.IntrazoneAllow
+	}
+	if !got["OPEN"] || got["CLOSED"] {
+		t.Errorf("zones = %v", got)
+	}
+}

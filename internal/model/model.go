@@ -57,6 +57,9 @@ type Zone struct {
 	Subnets      []ZoneSubnet   `json:"subnets"`
 	Objects      []string       `json:"objects"`
 	Mismatch     map[string]any `json:"mismatch"`
+	// IntrazoneAllow: traffic between members of this zone is allowed without a policy
+	// (FortiGate `set intrazone allow`).
+	IntrazoneAllow bool `json:"intrazone_allow,omitempty"`
 }
 
 // ZoneSubnet is a subnet entry in the serialized zone ("nets" exists only in

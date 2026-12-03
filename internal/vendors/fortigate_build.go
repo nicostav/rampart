@@ -287,8 +287,10 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	zoneIdx := map[string]*zoneB{}
 	// zone members and interface roles decide the kind, not just the zone's name
 	zoneMembersOf := map[string][]string{}
+	intrazoneAllow := map[string]bool{}
 	for _, e := range tree.section("system zone").entriesInOrder() {
 		zoneMembersOf[e.Name] = e.Node.Settings["interface"]
+		intrazoneAllow[e.Name] = fgFirst(e.Node.Settings, "intrazone", "deny") == "allow"
 	}
 	wanRole := map[string]bool{}
 	for _, e := range tree.section("system interface").entriesInOrder() {
@@ -320,6 +322,7 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			kind = "wan"
 		}
 		zb := newZoneB(name, kind)
+		zb.z.IntrazoneAllow = intrazoneAllow[name]
 		zoneIdx[name] = zb
 		zoneOrder = append(zoneOrder, name)
 		return zb

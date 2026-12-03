@@ -255,3 +255,28 @@ func TestTraceZoneScope(t *testing.T) {
 		t.Fatalf("same-zone: %+v", res.Hops[0])
 	}
 }
+
+// AN-5/FG-16: a zone with `intrazone allow` passes traffic between its own members.
+func TestTraceIntrazoneAllow(t *testing.T) {
+	c := traceCtx("10.1.0.0/24", nil, nil, "10.1.0.0/24")
+	q := TraceQuery{FromSite: "A", Src: "10.1.0.5", Dst: "10.1.0.9", Proto: "tcp", Port: 22}
+	res, err := Trace([]SiteCtx{{"A", c}}, q)
+	if err != nil || res.Verdict != VerdictDenied {
+		t.Fatalf("default zone: %+v %v", res, err)
+	}
+	c.Zones["LAN"].Zone.IntrazoneAllow = true
+	res, err = Trace([]SiteCtx{{"A", c}}, q)
+	if err != nil || res.Verdict != VerdictReachable || res.Hops[0].Decisive.Name != "Intrazone allow" {
+		t.Fatalf("intrazone allow: %+v %v", res, err)
+	}
+}
+
+// AN-6: a range owned by two zones is reported as ambiguous.
+func TestTraceZoneTieIsNoted(t *testing.T) {
+	c := traceCtx("10.1.0.0/24", nil, nil, "10.1.0.0/24")
+	c.Zones["DMZ"] = &ZoneCtx{Zone: &model.Zone{Name: "DMZ"}, Subnets: []SubnetNets{{Name: "x", Nets: []netip.Prefix{pfx("10.1.0.0/24")}}}}
+	res, err := Trace([]SiteCtx{{"A", c}}, TraceQuery{FromSite: "A", Src: "10.1.0.5", Dst: "8.8.8.8", Proto: "tcp", Port: 1})
+	if err != nil || !strings.Contains(res.Hops[0].IngressHow, "ambiguous: LAN") {
+		t.Fatalf("how = %q err %v", res.Hops[0].IngressHow, err)
+	}
+}
