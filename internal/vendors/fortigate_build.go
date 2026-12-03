@@ -66,6 +66,7 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		}
 		sources = append(sources, filepath.Base(f))
 	}
+	warnings = append(warnings, fgFlattenVdoms(tree)...)
 	obj := newFgObjects(tree)
 	warnings = append(warnings, obj.problems()...)
 

@@ -1,6 +1,7 @@
 package vendors
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -289,4 +290,68 @@ func fgSettingsDeep(n *fgNode) map[string]any {
 		}
 	}
 	return out
+}
+
+// fgFlattenVdoms makes a multi-VDOM export readable: its sections sit under
+// `config global` (shared: interfaces, admin settings) and `config vdom` /
+// `edit <name>` (firewall policies, objects, VPN, routes), so the builder, which
+// reads top-level sections, would otherwise see nothing. One firewall entry is one
+// site, so a single VDOM is analysed - the one with the most firewall policies
+// (root on a tie) - and the warning names every other VDOM that was left out.
+// Top-level sections that already exist are never replaced.
+func fgFlattenVdoms(tree *fgTree) []string {
+	var warnings []string
+	if g, ok := tree.nodes["global"]; ok {
+		for _, path := range g.subOrder {
+			if _, exists := tree.nodes[path]; !exists {
+				tree.nodes[path] = g.sub[path]
+			}
+		}
+	}
+	v, ok := tree.nodes["vdom"]
+	if !ok {
+		return warnings
+	}
+	type cand struct {
+		name     string
+		policies int
+	}
+	var cands []cand
+	for _, e := range v.entriesInOrder() {
+		n := 0
+		if p := e.Node.sub["firewall policy"]; p != nil {
+			n = len(p.entryOrder)
+		}
+		if len(e.Node.sub) > 0 {
+			cands = append(cands, cand{e.Name, n})
+		}
+	}
+	if len(cands) == 0 {
+		return warnings
+	}
+	best := 0
+	for i, c := range cands {
+		if c.policies > cands[best].policies || (c.policies == cands[best].policies && c.name == "root" && cands[best].name != "root") {
+			best = i
+		}
+	}
+	chosen := v.entries[cands[best].name]
+	for _, path := range chosen.subOrder {
+		if _, exists := tree.nodes[path]; !exists {
+			tree.nodes[path] = chosen.sub[path]
+		}
+	}
+	if len(cands) > 1 {
+		var others []string
+		for i, c := range cands {
+			if i != best {
+				others = append(others, fmt.Sprintf("%s (%d policies)", c.name, c.policies))
+			}
+		}
+		warnings = append(warnings, fmt.Sprintf("Multi-VDOM export: analysed VDOM %q (%d policies); not analysed: %s. Add each VDOM as its own firewall by exporting it separately.",
+			cands[best].name, cands[best].policies, strings.Join(others, ", ")))
+	} else {
+		warnings = append(warnings, fmt.Sprintf("VDOM export: analysed VDOM %q (%d policies).", cands[best].name, cands[best].policies))
+	}
+	return warnings
 }

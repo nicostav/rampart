@@ -1,7 +1,9 @@
 package vendors
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"fwreview/internal/model"
@@ -81,5 +83,63 @@ end
 	}
 	if n != len(want) {
 		t.Fatalf("found %d of %d policies", n, len(want))
+	}
+}
+
+// FG-1: multi-VDOM exports keep policies under `config vdom` / `edit <name>`.
+func TestFortigateMultiVdom(t *testing.T) {
+	const pol = `            config firewall policy
+                edit 1
+                    set name "%s-p"
+                    set srcintf "lan"
+                    set dstintf "wan1"
+                    set srcaddr "all"
+                    set dstaddr "all"
+                    set action accept
+                    set schedule "always"
+                    set service "HTTPS"
+                next
+%s            end
+`
+	cfg := `config vdom
+edit root
+next
+edit tenant
+next
+end
+config global
+config system global
+    set hostname "FGT-MV"
+end
+end
+config vdom
+edit root
+` + fmt.Sprintf(pol, "root", "") + `next
+edit tenant
+` + fmt.Sprintf(pol, "tenant1", `                edit 2
+                    set name "tenant-p2"
+                    set srcintf "lan"
+                    set dstintf "wan1"
+                    set srcaddr "all"
+                    set dstaddr "all"
+                    set action accept
+                    set schedule "always"
+                    set service "HTTPS"
+                next
+`) + `next
+end
+`
+	_, data := fgBuildText(t, cfg)
+	if len(data.Policies) != 2 {
+		t.Fatalf("policies = %d, want the 2 of vdom tenant", len(data.Policies))
+	}
+	found := false
+	for _, w := range data.Meta.Warnings {
+		if strings.Contains(w, `analysed VDOM "tenant"`) && strings.Contains(w, "root (1 policies)") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("warnings = %v", data.Meta.Warnings)
 	}
 }
