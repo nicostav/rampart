@@ -113,11 +113,32 @@ go run ./cmd/fwreview trace -s HQ samples/mt_hq.rsc -s BR samples/mt_branch.rsc 
 `fwreview` without arguments lists all flags. Audit rules are YAML and can be
 overridden at runtime; see [docs/audit.md](docs/audit.md).
 
+## Limits of the review
+
+Rampart is a heuristic aid for reading configs, not a compliance certification
+or a substitute for testing on the device. Know what it does not model:
+
+- **IPv4 only.** Paths and the flow tester ignore IPv6; IPv6-only rules are marked.
+- **No NAT simulation.** Source and destination NAT are shown where the config
+  states them, but the tracer does not rewrite addresses between hops.
+- **Negated matches** (`!`, `<not/>`) are kept as conditions; paths skip such
+  rules and the tracer marks them undecidable.
+- **Routing** is derived from zone subnets and VPN selectors, not from the
+  routing table. Rules that depend on users, schedules or unknown services show as "maybe".
+- **Palo Alto PAN-OS is experimental.** The parser was written from the documented
+  schema and a hand-made sample; there is no Panorama support and no hit counters.
+- **FortiGate** shows one VDOM per site; pfSense/OPNsense outbound NAT is a
+  heuristic; MikroTik rule IDs are positions in the export.
+
+Each parse also lists warnings for anything it skipped or guessed; read them
+before trusting a result. More in [docs/how-it-works.md](docs/how-it-works.md).
+
 ## Documentation
 
 - [docs/operations.md](docs/operations.md): networking, TLS, users and tenants, recovery, backup/reset, CI
 - [docs/audit.md](docs/audit.md): rule set and overrides
 - [docs/how-it-works.md](docs/how-it-works.md): how zones, tunnels and paths are derived, vendor notes
+- [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), [RELEASING.md](RELEASING.md)
 
 To add a vendor, create `internal/vendors/<name>.go` with `Build(files, counters)`
 and `Sniff(text)` and register it with `vendors.Register` in `init()`. See
