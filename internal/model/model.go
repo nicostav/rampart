@@ -181,6 +181,24 @@ func (p Policy) NewConnections() bool {
 // rule must not be counted as an IPv4 allow.
 func (p Policy) IPv6Only() bool { return slices.Contains(p.Conditions, "ipprotocol=inet6") }
 
+// Terminal reports whether the rule's action decides the packet (accept or
+// deny). RouterOS jump, passthrough, log, fasttrack-connection, ... do not.
+func (p Policy) Terminal() bool { return p.Action == "accept" || p.Action == "deny" }
+
+// UserChain reports whether the rule lives in a user-defined chain (RouterOS
+// chain=<custom>); such rules only run for packets a jump rule sends there, which
+// the analysis does not follow.
+func (p Policy) UserChain() bool {
+	if p.Tunnel {
+		return false // synthesized tunnel policies carry chain "ipsec"
+	}
+	switch p.Chain {
+	case "", "forward", "input", "output", "ipsec":
+		return false
+	}
+	return true
+}
+
 type Flow struct {
 	From       string   `json:"from"`
 	To         string   `json:"to"`

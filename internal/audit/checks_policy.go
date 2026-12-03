@@ -47,7 +47,7 @@ func checkPolicyAllService(site *model.Site, _ *fwanalysis.Ctx, _ any) []model.F
 	var out []model.Finding
 	for _, p := range site.Policies {
 		// synthesized tunnel policies must stay broad — not a finding
-		if p.Implicit || p.Tunnel || p.Action != "accept" || !containsAllSvc(p.Service) || !p.NewConnections() || p.IPv6Only() {
+		if p.Implicit || p.Tunnel || p.Action != "accept" || !containsAllSvc(p.Service) || !p.NewConnections() || p.IPv6Only() || p.UserChain() {
 			continue
 		}
 		out = append(out, fmtFinding(polRef(p), "accept rule allows ALL services"))
@@ -68,7 +68,7 @@ func checkPolicyAnySourceWAN(site *model.Site, _ *fwanalysis.Ctx, _ any) []model
 	}
 	var out []model.Finding
 	for _, p := range site.Policies {
-		if p.Implicit || p.Tunnel || p.Action != "accept" || !containsAll(p.Srcaddr) || !p.NewConnections() || p.IPv6Only() {
+		if p.Implicit || p.Tunnel || p.Action != "accept" || !containsAll(p.Srcaddr) || !p.NewConnections() || p.IPv6Only() || p.UserChain() {
 			continue
 		}
 		// explicit WAN zone, or "(any)"/"any" which includes the WAN zone
@@ -175,7 +175,7 @@ func checkPolicyShadowed(site *model.Site, ctx *fwanalysis.Ctx, _ any) []model.F
 		}
 		pi := newPolicyInfo(ctx, sub)
 		for _, cover := range byChain[sub.Chain] {
-			if cover.covers(pi) {
+			if cover.pol.Terminal() && cover.covers(pi) {
 				verb := "shadowed: all its traffic is already matched by earlier policy " + cover.pol.ID
 				if cover.pol.Action == sub.Action {
 					verb = "redundant: fully covered by earlier policy " + cover.pol.ID + " (same action)"

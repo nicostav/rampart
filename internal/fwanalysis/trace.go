@@ -424,7 +424,7 @@ func findPeer(sites []SiteCtx, from string, t *Tunnel, f traceFlow) (string, *Tu
 // the forwarding path, then the vendor's implicit rules.
 func hopPolicies(c *Ctx) (rules, implicit []model.Policy, ignored int) {
 	for _, p := range c.Policies {
-		if p.Chain == "input" || p.Chain == "output" {
+		if p.Chain == "input" || p.Chain == "output" || p.UserChain() {
 			ignored++
 			continue
 		}
@@ -443,7 +443,7 @@ func hopPolicies(c *Ctx) (rules, implicit []model.Policy, ignored int) {
 func evaluateHop(c *Ctx, hop *TraceHop, ingress, egress string, f traceFlow) {
 	rules, implicit, ignored := hopPolicies(c)
 	if ignored > 0 {
-		hop.Notes = append(hop.Notes, fmt.Sprintf("%d input/output chain rules ignored (traffic to or from the router itself)", ignored))
+		hop.Notes = append(hop.Notes, fmt.Sprintf("%d input/output/user-chain rules ignored (traffic to or from the router itself, or reached only by a jump)", ignored))
 	}
 	var cat AddrCatalog
 	if c.Obj != nil {

@@ -136,13 +136,13 @@ func computePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string, co
 	selDst := Intersect(ta.Remote, tb.Local)
 	var outs, ins []model.Policy
 	for _, p := range cx.Policies {
-		if p.Action == "accept" && p.Status != "disable" && p.ZoneScope != "same" && p.NewConnections() && !p.IPv6Only() && reachesTunnel(p.Dstintf, p.Srcintf, tx) &&
+		if p.Action == "accept" && p.Status != "disable" && p.ZoneScope != "same" && p.NewConnections() && !p.IPv6Only() && !p.UserChain() && reachesTunnel(p.Dstintf, p.Srcintf, tx) &&
 			!belongsToOtherTunnel(cx, p, p.Dstintf, tx, true) {
 			outs = append(outs, p)
 		}
 	}
 	for _, p := range cy.Policies {
-		if p.Action == "accept" && p.Status != "disable" && p.ZoneScope != "same" && p.NewConnections() && !p.IPv6Only() && reachesTunnel(p.Srcintf, p.Dstintf, ty) &&
+		if p.Action == "accept" && p.Status != "disable" && p.ZoneScope != "same" && p.NewConnections() && !p.IPv6Only() && !p.UserChain() && reachesTunnel(p.Srcintf, p.Dstintf, ty) &&
 			!belongsToOtherTunnel(cy, p, p.Srcintf, ty, false) {
 			ins = append(ins, p)
 		}
@@ -416,8 +416,11 @@ func Summarize(p model.Policy) string {
 		dst = "any address"
 	}
 	verb := "Deny"
-	if p.Action == "accept" {
+	switch {
+	case p.Action == "accept":
 		verb = "Allow"
+	case !p.Terminal():
+		verb = "Match (action " + p.Action + ", does not decide) for"
 	}
 	text := fmt.Sprintf("%s %s in %s to reach %s in %s on %s",
 		verb, src, strings.Join(p.Srcintf, ", "), dst, strings.Join(p.Dstintf, ", "), svc)

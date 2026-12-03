@@ -470,6 +470,20 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		})
 	}
 
+	userChains := map[string]int{}
+	var chainOrder []string
+	for _, p := range policies {
+		if p.UserChain() {
+			if userChains[p.Chain] == 0 {
+				chainOrder = append(chainOrder, p.Chain)
+			}
+			userChains[p.Chain]++
+		}
+	}
+	for _, c := range chainOrder {
+		warnings = append(warnings, fmt.Sprintf("Filter chain %q (%d rules) is reached only via jump rules; its rules are listed but not included in paths, trace or accept-based audit checks.", c, userChains[c]))
+	}
+
 	policies = append(policies, tunnelPolicies...)
 	for i := range policies {
 		policies[i].Seq = i + 1
