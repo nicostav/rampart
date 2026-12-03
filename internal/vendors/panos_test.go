@@ -422,3 +422,41 @@ func TestPanosCountersIgnoredWithWarning(t *testing.T) {
 		t.Errorf("meta = %+v", s.Meta)
 	}
 }
+
+// PA-2/3/6: conditions the model has no field for, ignored rulebases, missing IKE gateway.
+func TestPanosConditionsAndIgnoredTables(t *testing.T) {
+	src := `<config version="10.2.0" urldb="x"><devices><entry name="localhost.localdomain">
+<network><tunnel><ipsec><entry name="tun1"><auto-key><ike-gateway><entry name="gone"/></ike-gateway></auto-key></entry></ipsec></tunnel></network>
+<vsys><entry name="vsys1"><zone><entry name="trust"/><entry name="untrust"/></zone>
+<rulebase>
+ <security><rules>
+  <entry name="web"><from><member>trust</member></from><to><member>untrust</member></to>
+   <source><member>any</member></source><destination><member>any</member></destination>
+   <application><member>any</member></application><service><member>any</member></service>
+   <category><member>social-networking</member></category><schedule>work</schedule><action>allow</action></entry>
+  <entry name="plain"><from><member>trust</member></from><to><member>untrust</member></to>
+   <source><member>any</member></source><destination><member>any</member></destination>
+   <application><member>any</member></application><service><member>any</member></service>
+   <category><member>any</member></category><action>allow</action></entry>
+ </rules></security>
+ <pbf><rules><entry name="p1"/><entry name="p2"/></rules></pbf>
+ <decryption><rules><entry name="d1"/></rules></decryption>
+</rulebase></entry></vsys></entry></devices></config>`
+	v := registry[panosVendor]
+	s, _, err := v.Build([]string{writeTemp(t, "x.xml", src)}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := panPolicy(t, s, "web").Conditions; !slices.Contains(c, "category=social-networking") || !slices.Contains(c, "schedule=work") {
+		t.Errorf("web conditions = %v", c)
+	}
+	if panPolicy(t, s, "plain").Narrowed() {
+		t.Error("category any must not narrow the rule")
+	}
+	all := strings.Join(s.Meta.Warnings, "|")
+	for _, want := range []string{"2 policy-based forwarding rules", "1 decryption rules", `IKE gateway "gone"`} {
+		if !strings.Contains(all, want) {
+			t.Errorf("missing warning %q in %v", want, s.Meta.Warnings)
+		}
+	}
+}

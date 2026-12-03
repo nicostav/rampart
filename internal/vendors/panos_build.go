@@ -142,6 +142,16 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 		}
 		warnings = append(warnings, fmt.Sprintf("Multiple virtual systems: showing %s only (ignored: %s).", panName(vs), strings.Join(others, ", ")))
 	}
+	// rulebases the analysis does not read but that change the effective result
+	for _, t := range []struct{ name, what string }{
+		{"application-override", "application-override rules"}, {"pbf", "policy-based forwarding rules"},
+		{"decryption", "decryption rules"}, {"qos", "QoS rules"}, {"dos", "DoS protection rules"},
+		{"authentication", "authentication rules"}, {"tunnel-inspect", "tunnel inspection rules"},
+	} {
+		if n := len(panEntries(vs, "rulebase", t.name, "rules")); n > 0 {
+			warnings = append(warnings, fmt.Sprintf("%d %s are not analysed.", n, t.what))
+		}
+	}
 	if countersFile != "" {
 		if _, err := os.Stat(countersFile); err == nil {
 			warnings = append(warnings, "Hit counters are not supported for PAN-OS yet – counter file ignored.")
@@ -312,6 +322,9 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 			ip.peer = gw.val("peer-address", "fqdn")
 		default:
 			ip.peer = "dynamic peer"
+			if ip.gateway == "" || gw == nil {
+				warnings = append(warnings, fmt.Sprintf("IPsec tunnel %q: IKE gateway %q is not in the export, peer unknown.", name, ip.gateway))
+			}
 		}
 
 		// phase 1 settings: gateway as exported + resolved IKE crypto profile
@@ -670,6 +683,22 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 			Logtraffic: logtraffic, UTMStatus: &utm, Profiles: &model.Maybe{Val: prof},
 			Comments: r.val("description"),
 		})
+		// match conditions the model has no field for: the rule matches less than its zones,
+		// addresses and services say
+		{
+			pp := &policies[len(policies)-1]
+			for _, k := range []string{"category", "source-hip", "destination-hip"} {
+				if m := panMembers(r, k); len(m) > 0 && !panIsAny(m) {
+					pp.Conditions = append(pp.Conditions, k+"="+strings.Join(m, ","))
+				}
+			}
+			if len(users) > 0 {
+				pp.Conditions = append(pp.Conditions, "source-user="+strings.Join(users, ","))
+			}
+			if sched != "" {
+				pp.Conditions = append(pp.Conditions, "schedule="+sched)
+			}
+		}
 		if negSrc {
 			policies[len(policies)-1].Conditions = append(policies[len(policies)-1].Conditions, model.NegatedCond("source"))
 		}
