@@ -199,6 +199,23 @@ func (p Policy) UserChain() bool {
 	return true
 }
 
+// NegatedCond builds the Conditions entry for an inverted match side
+// ("source", "destination", "service"): the rule matches everything except
+// what its fields list, which the normalized fields cannot express.
+func NegatedCond(side string) string { return "negated=" + side }
+
+// Negated reports whether any match side of the rule is inverted. The analysis
+// cannot evaluate an inverted match, so paths and the accept-based audit checks
+// leave such rules out and trace reports them as undecidable.
+func (p Policy) Negated() bool {
+	for _, c := range p.Conditions {
+		if strings.HasPrefix(c, "negated=") {
+			return true
+		}
+	}
+	return false
+}
+
 type Flow struct {
 	From       string   `json:"from"`
 	To         string   `json:"to"`

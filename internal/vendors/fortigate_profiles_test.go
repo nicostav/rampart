@@ -181,3 +181,50 @@ end
 	}
 	_ = data
 }
+
+// FG-4: srcaddr-negate / dstaddr-negate / service-negate invert the match; the rule is
+// marked, gets no zone-mismatch, and is not reported as an any-source / ALL-service allow.
+func TestFortigateNegatedPolicy(t *testing.T) {
+	const cfg = `FGT #
+config system interface
+    edit "lan"
+        set ip 10.10.0.1 255.255.255.0
+    next
+    edit "wan1"
+        set ip 198.51.100.2 255.255.255.248
+        set role wan
+    next
+end
+config firewall address
+    edit "N_OTHER"
+        set subnet 172.16.0.0 255.255.0.0
+    next
+end
+config firewall policy
+    edit 1
+        set name "neg"
+        set srcintf "lan"
+        set dstintf "wan1"
+        set srcaddr "N_OTHER"
+        set srcaddr-negate enable
+        set dstaddr "all"
+        set action accept
+        set schedule "always"
+        set service "ALL"
+    next
+end
+`
+	_, data := fgBuildText(t, cfg)
+	p := data.Policies[0]
+	if !p.Negated() {
+		t.Fatalf("not negated: %+v", p.Conditions)
+	}
+	for _, f := range p.Flags {
+		if f.Key == "zone-mismatch" || f.Key == "all-service" {
+			t.Errorf("unexpected flag %s: %s", f.Key, f.Text)
+		}
+	}
+	if !slices.ContainsFunc(p.Flags, func(f model.Flag) bool { return f.Key == "negated" }) {
+		t.Error("negated flag missing")
+	}
+}

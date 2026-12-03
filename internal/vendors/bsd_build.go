@@ -425,6 +425,12 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 		if r.ipproto == "inet6" {
 			p.Conditions = []string{"ipprotocol=inet6"}
 		}
+		if r.notSrc {
+			p.Conditions = append(p.Conditions, model.NegatedCond("source"))
+		}
+		if r.notDst {
+			p.Conditions = append(p.Conditions, model.NegatedCond("destination"))
+		}
 		policies = append(policies, p)
 	}
 

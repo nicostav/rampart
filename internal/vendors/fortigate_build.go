@@ -98,6 +98,11 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		} else {
 			p.Poolname = []string{}
 		}
+		for _, n := range []struct{ key, side string }{{"srcaddr-negate", "source"}, {"dstaddr-negate", "destination"}, {"service-negate", "service"}} {
+			if fgFirst(s, n.key, "disable") == "enable" {
+				p.Conditions = append(p.Conditions, model.NegatedCond(n.side))
+			}
+		}
 		// FortiOS enforces security profiles when any of them is attached
 		// (profile-group, or the individual sensors); utm-status alone is not
 		// reliable across versions.
@@ -493,6 +498,9 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 					if a != "all" {
 						zb.addObject(a, p.ID)
 					}
+					if slices.Contains(p.Conditions, model.NegatedCond(strings.ToLower(side.label))) {
+						continue // an inverted match is by definition outside the zone
+					}
 					var znets []netip.Prefix
 					for _, sn := range zb.subnets {
 						znets = append(znets, sn.Nets...)
@@ -516,7 +524,10 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	// ---- flags & summary ----
 	for i := range policies {
 		p := &policies[i]
-		if p.Action == "accept" {
+		if p.Negated() {
+			p.Flags = append(p.Flags, model.Flag{Key: "negated", Text: "Inverted match (" + strings.Join(fgNegatedSides(p), ", ") + ") – analysis treats it as undecidable"})
+		}
+		if p.Action == "accept" && !p.Negated() {
 			if slices.Contains(p.Service, "ALL") {
 				p.Flags = append(p.Flags, model.Flag{Key: "all-service", Text: "Allows ALL services"})
 			}
@@ -966,6 +977,17 @@ func fgPhase2Side(obj *fgObjects, s map[string]any, side string) []fgSelAddr {
 			if nets, ok := fwanalysis.RangeNets(a, b); ok {
 				out = append(out, fgSelAddr{fgPhase2Label(s, side), []string{fgPhase2Label(s, side)}, nets})
 			}
+		}
+	}
+	return out
+}
+
+// fgNegatedSides lists the inverted match sides of a policy ("source", ...).
+func fgNegatedSides(p *model.Policy) []string {
+	var out []string
+	for _, c := range p.Conditions {
+		if s, ok := strings.CutPrefix(c, "negated="); ok {
+			out = append(out, s)
 		}
 	}
 	return out

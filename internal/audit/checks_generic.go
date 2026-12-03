@@ -208,7 +208,7 @@ func checkPolicyCleartext(site *model.Site, ctx *fwanalysis.Ctx, p any) []model.
 	lowSpecs := parsePortSpecs(params.LowPorts)
 	var out []model.Finding
 	for _, pol := range site.Policies {
-		if pol.Implicit || pol.Tunnel || pol.Action != "accept" || !enabledPolicy(pol) || !pol.NewConnections() || pol.IPv6Only() || pol.UserChain() {
+		if pol.Implicit || pol.Tunnel || pol.Action != "accept" || !enabledPolicy(pol) || !pol.NewConnections() || pol.IPv6Only() || pol.UserChain() || pol.Negated() {
 			continue
 		}
 		atoms := fwanalysis.PolicyAtoms(ctx, pol)

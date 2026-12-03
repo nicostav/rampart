@@ -47,7 +47,7 @@ func checkPolicyAllService(site *model.Site, _ *fwanalysis.Ctx, _ any) []model.F
 	var out []model.Finding
 	for _, p := range site.Policies {
 		// synthesized tunnel policies must stay broad — not a finding
-		if p.Implicit || p.Tunnel || p.Action != "accept" || !containsAllSvc(p.Service) || !p.NewConnections() || p.IPv6Only() || p.UserChain() {
+		if p.Implicit || p.Tunnel || p.Action != "accept" || !containsAllSvc(p.Service) || !p.NewConnections() || p.IPv6Only() || p.UserChain() || p.Negated() {
 			continue
 		}
 		out = append(out, fmtFinding(polRef(p), "accept rule allows ALL services"))
@@ -68,7 +68,7 @@ func checkPolicyAnySourceWAN(site *model.Site, _ *fwanalysis.Ctx, _ any) []model
 	}
 	var out []model.Finding
 	for _, p := range site.Policies {
-		if p.Implicit || p.Tunnel || p.Action != "accept" || !containsAll(p.Srcaddr) || !p.NewConnections() || p.IPv6Only() || p.UserChain() {
+		if p.Implicit || p.Tunnel || p.Action != "accept" || !containsAll(p.Srcaddr) || !p.NewConnections() || p.IPv6Only() || p.UserChain() || p.Negated() {
 			continue
 		}
 		// explicit WAN zone, or "(any)"/"any" which includes the WAN zone

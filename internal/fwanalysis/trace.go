@@ -569,6 +569,11 @@ func matchPolicy(c *Ctx, cat AddrCatalog, p model.Policy, ingress, egress string
 	if !intfMatch(p.Dstintf, egress) {
 		return mNo, fmt.Sprintf("destination interface %s is not %s", strings.Join(p.Dstintf, ", "), egress)
 	}
+	if p.Negated() {
+		// the fields list what is excluded, not what matches: neither "in the list" nor
+		// "not in the list" says whether the packet matches
+		return mMaybe, "inverted match (" + strings.Join(slices.DeleteFunc(slices.Clone(p.Conditions), func(c string) bool { return !strings.HasPrefix(c, "negated=") }), ", ") + ") cannot be evaluated"
+	}
 	var maybe []string
 	for _, side := range []struct {
 		label string

@@ -670,6 +670,12 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 			Logtraffic: logtraffic, UTMStatus: &utm, Profiles: &model.Maybe{Val: prof},
 			Comments: r.val("description"),
 		})
+		if negSrc {
+			policies[len(policies)-1].Conditions = append(policies[len(policies)-1].Conditions, model.NegatedCond("source"))
+		}
+		if negDst {
+			policies[len(policies)-1].Conditions = append(policies[len(policies)-1].Conditions, model.NegatedCond("destination"))
+		}
 		infos = append(infos, ruleInfo{origFrom: from, origTo: to, negSrc: negSrc, negDst: negDst, hasProfiles: hasProf})
 	}
 
