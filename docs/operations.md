@@ -199,6 +199,26 @@ docker stop rampart && docker run --rm -v rampart_data:/data -v "$PWD":/backup a
 docker rm -f rampart && docker volume rm rampart_data
 ```
 
+Back up before every update: the database is migrated on start and there is no
+automatic copy. Backups hold uploaded configs and password hashes; keep them
+as protected as the configs themselves.
+
+### Restore
+
+```bash
+docker rm -f rampart
+docker volume rm rampart_data              # only if you want to replace the current data
+docker volume create rampart_data
+docker run --rm -v rampart_data:/data -v "$PWD":/backup alpine \
+  sh -c 'cd / && tar xzf /backup/fw-data.tgz'   # the archive stores the paths as data/...
+```
+
+Then start the image with the same options as before and check that you can log
+in and that the firewalls list is complete. If the restored data came from a newer
+Rampart version than the one you start, use the newer image (an older one cannot
+read a migrated database). Restore into the same image tag you backed up from
+when in doubt.
+
 Logins, uploads, deletes and all user, tenant and membership changes are
 recorded in the `audit` table. System admins read it under **Audit log** (or
 `GET /api/audit`); tenant admins see the events of their own tenants. Rows are
