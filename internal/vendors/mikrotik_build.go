@@ -3,6 +3,7 @@ package vendors
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -346,6 +347,23 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		if chain == "" {
 			chain = "forward"
 		}
+		// "!" in address / address-list / protocol / dst-port inverts that match: strip it so the
+		// objects resolve, and record that the rule matches everything except what it lists
+		e = maps.Clone(e)
+		var negated []string
+		for _, n := range []struct {
+			side string
+			keys []string
+		}{{"source", []string{"src-address", "src-address-list"}}, {"destination", []string{"dst-address", "dst-address-list"}}, {"service", []string{"protocol", "dst-port"}}} {
+			for _, k := range n.keys {
+				if v, ok := strings.CutPrefix(e[k], "!"); ok {
+					e[k] = v
+					if !slices.Contains(negated, model.NegatedCond(n.side)) {
+						negated = append(negated, model.NegatedCond(n.side))
+					}
+				}
+			}
+		}
 		var srcintf, dstintf []string
 		switch chain {
 		case "input":
@@ -466,7 +484,7 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			Service: []string{svc}, Action: action, Status: status, Schedule: "",
 			Groups: []string{}, Users: users, Nat: nat, Poolname: nzS(poolname),
 			Logtraffic: logtraffic, Comments: e["comment"],
-			Conditions: mtUnmodelledConditions(e),
+			Conditions: append(mtUnmodelledConditions(e), negated...),
 		})
 	}
 
@@ -703,8 +721,8 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 					if a != "all" {
 						zb.addObject(a, p.ID)
 					}
-					if zoneMismatchExempt(zb.z.Kind) {
-						continue
+					if zoneMismatchExempt(zb.z.Kind) || p.Conditions != nil && slices.Contains(p.Conditions, model.NegatedCond(strings.ToLower(side.label))) {
+						continue // an inverted match is by definition outside the zone
 					}
 					var znets []netip.Prefix
 					for _, sn := range zb.subnets {
@@ -729,7 +747,11 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	// ---- flags & summary ----
 	for pi := range policies {
 		p := &policies[pi]
-		if p.Action == "accept" && !p.Tunnel {
+		if p.Negated() {
+			p.Flags = append(p.Flags, model.Flag{Key: "negated", Text: "Inverted match (" + strings.Join(fgNegatedSides(p), ", ") + ") – analysis treats it as undecidable"})
+		}
+		// rules that only pass replies (established/related) and inverted matches are no plain allow
+		if p.Action == "accept" && !p.Tunnel && p.NewConnections() && !p.Negated() {
 			if slices.Contains(p.Service, "ALL") {
 				p.Flags = append(p.Flags, model.Flag{Key: "all-service", Text: "Allows ALL services"})
 			}
@@ -1003,7 +1025,7 @@ var mtUnmodelledKeys = []string{
 	"layer7-protocol", "content", "tcp-flags", "icmp-options", "dscp", "time", "limit",
 	"random", "nth", "hotspot", "src-mac-address", "tls-host", "port", "src-port",
 	"in-bridge-port", "out-bridge-port", "in-bridge-port-list", "out-bridge-port-list",
-	"ipsec-policy", "packet-size", "ttl", "psd", "ingress-priority", "ipv4-options", "dst-address-type", "src-address-type",
+	"tcp-mss", "dst-limit", "per-connection-classifier", "ipsec-policy", "packet-size", "ttl", "psd", "ingress-priority", "ipv4-options", "dst-address-type", "src-address-type",
 }
 
 func mtUnmodelledConditions(e map[string]string) []string {

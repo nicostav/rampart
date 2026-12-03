@@ -1,0 +1,60 @@
+package vendors
+
+import (
+	"net/netip"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"fwreview/internal/fwanalysis"
+)
+
+const mtMatchCfg = `/ip address
+add address=10.0.0.1/24 interface=lan
+add address=203.0.113.2/29 interface=wan
+/ip firewall address-list
+add address=10.0.0.10-10.0.0.20 list=RANGE
+add address=10.0.0.50 disabled=yes list=OFF
+add address=10.0.0.60 list=ON
+/ip firewall filter
+add action=accept chain=forward src-address=!10.9.0.0/16 in-interface=lan out-interface=wan
+add action=accept chain=forward src-address-list=RANGE
+add action=accept chain=forward connection-state=established,related
+add action=accept chain=forward protocol=tcp dst-port=!22
+`
+
+// MT-5/6/7/9: negation, ranges, disabled list entries, reply-only rules.
+func TestMikrotikMatchForms(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "cfg.rsc")
+	if err := os.WriteFile(f, []byte(mtMatchCfg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	v, _ := Get("mikrotik")
+	site, ctx, err := v.Build([]string{f}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ps := site.Policies
+	if !ps[0].Negated() || ps[0].Srcaddr[0] != "10.9.0.0/16" {
+		t.Errorf("rule1 = %v %v", ps[0].Conditions, ps[0].Srcaddr)
+	}
+	if !ps[3].Negated() {
+		t.Errorf("rule4 conditions = %v", ps[3].Conditions)
+	}
+	nets := ctx.Obj.Nets("RANGE")
+	if !fwanalysis.Overlaps(nets, []netip.Prefix{netip.MustParsePrefix("10.0.0.15/32")}) ||
+		fwanalysis.Overlaps(nets, []netip.Prefix{netip.MustParsePrefix("10.0.0.30/32")}) {
+		t.Errorf("range nets = %v", nets)
+	}
+	if len(ctx.Obj.Nets("OFF")) != 0 {
+		t.Error("disabled address-list entry still resolves")
+	}
+	if len(ctx.Obj.Nets("ON")) != 1 {
+		t.Errorf("ON = %v", ctx.Obj.Nets("ON"))
+	}
+	for _, f := range ps[2].Flags {
+		if f.Key == "all-service" {
+			t.Error("reply-only rule flagged all-service")
+		}
+	}
+}

@@ -108,7 +108,7 @@ func newMtObjects(tree *mtNode) *mtObjects {
 
 	// address lists: list name = group, "list/address" = member
 	for _, e := range mtSec(tree, "ip", "firewall", "address-list").Entries {
-		if e["dynamic"] == "yes" {
+		if e["dynamic"] == "yes" || e["disabled"] == "yes" {
 			continue
 		}
 		lst, a := e["list"], e["address"]
@@ -127,6 +127,9 @@ func newMtObjects(tree *mtNode) *mtObjects {
 			}
 			o.setAddr(member, &addrDesc{Name: member, Kind: "address", Type: "ipmask",
 				Values: []string{val}, Nets: nets, Comment: ptrStr(e["comment"])})
+		} else if rn, ok := mtRangeNets(a); ok {
+			o.setAddr(member, &addrDesc{Name: member, Kind: "address", Type: "iprange",
+				Values: []string{a}, Nets: rn, Comment: ptrStr(e["comment"])})
 		} else {
 			o.setAddr(member, &addrDesc{Name: member, Kind: "address", Type: "fqdn",
 				Values: []string{a}, Comment: ptrStr(e["comment"])})
@@ -210,7 +213,27 @@ func (o *mtObjects) describeAddress(name string) *addrDesc {
 		o.lazySet(name, d)
 		return d
 	}
+	// literal range used directly in a rule (10.0.0.1-10.0.0.50)
+	if rn, ok := mtRangeNets(name); ok {
+		d := &addrDesc{Name: name, Kind: "address", Type: "iprange", Values: []string{name}, Nets: rn, Comment: ptrStr("")}
+		o.lazySet(name, d)
+		return d
+	}
 	return &addrDesc{Name: name, Kind: "unknown", Type: "unknown", Values: []string{"Not contained in the export"}}
+}
+
+// mtRangeNets parses "a.b.c.d-e.f.g.h" into covering prefixes.
+func mtRangeNets(s string) ([]netip.Prefix, bool) {
+	lo, hi, ok := strings.Cut(s, "-")
+	if !ok {
+		return nil, false
+	}
+	a, err1 := netip.ParseAddr(lo)
+	b, err2 := netip.ParseAddr(hi)
+	if err1 != nil || err2 != nil {
+		return nil, false
+	}
+	return fwanalysis.RangeNets(a, b)
 }
 
 func (o *mtObjects) Resolve(name string) []fwanalysis.Resolved {

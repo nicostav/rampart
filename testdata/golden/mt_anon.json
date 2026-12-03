@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-02T20:12:40",
+ "generated": "2026-12-03T13:46:33",
  "sites": [
   {
    "meta": {
@@ -8,7 +8,7 @@
     "sources": [
      "mikrotik-anon.rsc"
     ],
-    "generated": "2026-12-02T20:12:40",
+    "generated": "2026-12-03T13:46:33",
     "config_date": "2026-11-23",
     "counters": false,
     "warnings": []
@@ -196,16 +196,7 @@
      "poolname": [],
      "logtraffic": "disable",
      "comments": "defconf: accept established,related,untracked",
-     "flags": [
-      {
-       "key": "all-service",
-       "text": "Allows ALL services"
-      },
-      {
-       "key": "log",
-       "text": "Rule does not log all sessions"
-      }
-     ],
+     "flags": [],
      "summary": "Allow any address in (any) to reach any address in router on any service.",
      "conditions": [
       "connection-state=established,related,untracked"
@@ -281,16 +272,7 @@
      "poolname": [],
      "logtraffic": "disable",
      "comments": "ACCEPT Return Traffic",
-     "flags": [
-      {
-       "key": "all-service",
-       "text": "Allows ALL services"
-      },
-      {
-       "key": "log",
-       "text": "Rule does not log all sessions"
-      }
-     ],
+     "flags": [],
      "summary": "Allow any address in (any) to reach any address in (any) on any service.",
      "conditions": [
       "connection-state=established,related"
@@ -1912,16 +1894,7 @@
      "poolname": [],
      "logtraffic": "disable",
      "comments": "defconf: accept established,related, untracked",
-     "flags": [
-      {
-       "key": "all-service",
-       "text": "Allows ALL services"
-      },
-      {
-       "key": "log",
-       "text": "Rule does not log all sessions"
-      }
-     ],
+     "flags": [],
      "summary": "Allow any address in (any) to reach any address in (any) on any service.",
      "conditions": [
       "connection-state=established,related,untracked"
@@ -2705,31 +2678,6 @@
       "WAN"
      ]
     },
-    "chat.localdomain": {
-     "name": "chat.localdomain",
-     "kind": "group",
-     "type": "group",
-     "comment": "address-list",
-     "members": [
-      "chat.localdomain/10.0.10.55"
-     ],
-     "resolved": [
-      "chat.localdomain/10.0.10.55: 10.0.10.55/32 (host)"
-     ],
-     "used_in": [],
-     "zones": []
-    },
-    "chat.localdomain/10.0.10.55": {
-     "name": "chat.localdomain/10.0.10.55",
-     "kind": "address",
-     "type": "ipmask",
-     "values": [
-      "10.0.10.55/32 (host)"
-     ],
-     "comment": "Chat Server",
-     "used_in": [],
-     "zones": []
-    },
     "ci.internal": {
      "name": "ci.internal",
      "kind": "group",
@@ -3006,31 +2954,6 @@
       "10.0.30.51/32 (host)"
      ],
      "comment": "NAS 02",
-     "used_in": [],
-     "zones": []
-    },
-    "notes.localdomain": {
-     "name": "notes.localdomain",
-     "kind": "group",
-     "type": "group",
-     "comment": "address-list",
-     "members": [
-      "notes.localdomain/10.0.30.50"
-     ],
-     "resolved": [
-      "notes.localdomain/10.0.30.50: 10.0.30.50/32 (host)"
-     ],
-     "used_in": [],
-     "zones": []
-    },
-    "notes.localdomain/10.0.30.50": {
-     "name": "notes.localdomain/10.0.30.50",
-     "kind": "address",
-     "type": "ipmask",
-     "values": [
-      "10.0.30.50/32 (host)"
-     ],
-     "comment": "Notes Server",
      "used_in": [],
      "zones": []
     },
