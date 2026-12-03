@@ -269,6 +269,9 @@ func computePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string, co
 					})
 					if len(paths) >= MaxPaths {
 						log.Printf("[!] ComputePaths %s -> %s: path limit %d reached, further paths omitted", x, y, MaxPaths)
+						if z := cx.Zones[tx]; z != nil && z.Zone != nil {
+							z.Zone.Info = append(z.Zone.Info, fmt.Sprintf("Path list to %s truncated at %d paths: the result is incomplete", y, MaxPaths))
+						}
 						return paths, lonely
 					}
 				}

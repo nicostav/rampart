@@ -73,13 +73,11 @@ func Collapse(ps []netip.Prefix) []netip.Prefix {
 	})
 	var out []netip.Prefix
 	for _, p := range v4 {
+		if len(out) > 0 && out[len(out)-1].Bits() <= p.Bits() && out[len(out)-1].Contains(p.Addr()) {
+			continue // duplicate of, or contained in, the previous prefix
+		}
 		for len(out) > 0 {
 			last := out[len(out)-1]
-			if last == p { // duplicate
-				out = out[:len(out)-1]
-				p = last
-				break
-			}
 			if parent, ok := mergeable(last, p); ok {
 				out = out[:len(out)-1]
 				p = parent

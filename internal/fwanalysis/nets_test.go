@@ -162,3 +162,12 @@ func TestSummarize(t *testing.T) {
 		t.Errorf("Summarize = %q, want %q", got, want)
 	}
 }
+
+// P-2: a prefix contained in another is absorbed, duplicates collapse to one.
+func TestCollapseAbsorbsContained(t *testing.T) {
+	got := Collapse([]netip.Prefix{pfx("10.1.0.0/16"), pfx("10.0.0.0/8"), pfx("10.0.0.0/8"), pfx("10.2.3.4/32"), pfx("192.168.0.0/25"), pfx("192.168.0.128/25")})
+	want := []netip.Prefix{pfx("10.0.0.0/8"), pfx("192.168.0.0/24")}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("Collapse = %v, want %v", got, want)
+	}
+}
