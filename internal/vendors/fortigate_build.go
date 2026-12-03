@@ -89,13 +89,22 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			Users:      nzS(s["users"]),
 			Nat:        fgFirst(s, "nat", "disable"),
 			Logtraffic: fgFirst(s, "logtraffic", "utm"),
-			UTMStatus:  ptrStr(fgFirst(s, "utm_status", "disable")),
+			UTMStatus:  ptrStr(fgFirst(s, "utm-status", fgFirst(s, "utm_status", "disable"))),
 			Comments:   fgFirst(s, "comments", ""),
 		}
 		if fgFirst(s, "ippool") == "enable" {
 			p.Poolname = nzS(s["poolname"])
 		} else {
 			p.Poolname = []string{}
+		}
+		// FortiOS enforces security profiles when any of them is attached
+		// (profile-group, or the individual sensors); utm-status alone is not
+		// reliable across versions.
+		if prof := fgSecurityProfiles(s); prof != "" {
+			p.Profiles = &model.Maybe{Val: prof}
+			if *p.UTMStatus != "enable" {
+				p.UTMStatus = ptrStr("enable")
+			}
 		}
 		policies = append(policies, p)
 	}
@@ -873,4 +882,20 @@ func withoutAnyZones(zs []*model.Zone) []*model.Zone {
 		out = append(out, z)
 	}
 	return out
+}
+
+// fgSecurityProfiles lists the security profiles a FortiGate policy uses
+// ("av=default, ips=protect"), or "" when it has none.
+func fgSecurityProfiles(s map[string][]string) string {
+	var parts []string
+	if v := fgFirst(s, "profile-group", ""); v != "" && fgFirst(s, "profile-type", "single") == "group" {
+		parts = append(parts, "group="+v)
+	}
+	for _, k := range []string{"av-profile", "webfilter-profile", "dnsfilter-profile", "ips-sensor",
+		"application-list", "file-filter-profile", "emailfilter-profile", "dlp-profile", "voip-profile", "waf-profile"} {
+		if v := fgFirst(s, k, ""); v != "" {
+			parts = append(parts, k+"="+v)
+		}
+	}
+	return strings.Join(parts, ", ")
 }
