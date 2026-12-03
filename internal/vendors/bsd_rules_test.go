@@ -161,3 +161,16 @@ func TestBsUplinkDisabledAliasCharset(t *testing.T) {
 		}
 	}
 }
+
+// BS-8: a floating rule whose destination matches no interface subnet is assumed to go to the WAN, with a warning.
+func TestBsUnknownDestinationWarns(t *testing.T) {
+	site := buildText(t, "pfsense", bsRulesHead+`
+ <rule><type>pass</type><interface>lan,wan</interface><floating>yes</floating><quick>yes</quick><ipprotocol>inet</ipprotocol>
+  <source><any/></source><destination><address>172.30.0.0/16</address></destination><descr>far</descr></rule>
+</filter></pfsense>`)
+	if !slices.ContainsFunc(site.Meta.Warnings, func(w string) bool {
+		return strings.Contains(w, "assumed to be on the WAN side") && strings.Contains(w, "far")
+	}) {
+		t.Errorf("no WAN-guess warning: %v", site.Meta.Warnings)
+	}
+}

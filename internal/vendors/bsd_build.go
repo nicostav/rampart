@@ -594,6 +594,7 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 		}
 		return "WAN"
 	}
+	var wanGuess []string
 	for pi := range policies {
 		p := &policies[pi]
 		for _, side := range []struct {
@@ -637,8 +638,14 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 				*side.ifaces = []string{matches[0]}
 			} else if len(matches) == 0 {
 				*side.ifaces = []string{wanZone()}
+				wanGuess = append(wanGuess, fmt.Sprintf("%s (%s)", p.Name, strings.Join(side.addrs, ", ")))
 			}
 		}
+	}
+
+	if len(wanGuess) > 0 {
+		warnings = append(warnings, fmt.Sprintf("%d rule side(s) name addresses that match no interface subnet and were assumed to be on the WAN side: %s",
+			len(wanGuess), strings.Join(wanGuess[:min(5, len(wanGuess))], "; ")))
 	}
 
 	// ---- zone names: the interface description instead of its config key ----
