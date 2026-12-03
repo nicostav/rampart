@@ -216,6 +216,13 @@ func (p Policy) Negated() bool {
 	return false
 }
 
+// InternetService reports whether source or destination is a FortiGate
+// Internet Service Database entry. Those addresses are not in the export, so the
+// rule cannot be matched against an IP: paths skip it and trace calls it undecidable.
+func (p Policy) InternetService() bool {
+	return slices.Contains(p.Conditions, "internet-service=source") || slices.Contains(p.Conditions, "internet-service=destination")
+}
+
 type Flow struct {
 	From       string   `json:"from"`
 	To         string   `json:"to"`

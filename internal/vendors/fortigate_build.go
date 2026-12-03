@@ -67,6 +67,19 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		sources = append(sources, filepath.Base(f))
 	}
 	warnings = append(warnings, fgFlattenVdoms(tree)...)
+	// tables the analysis does not read: say so instead of silently dropping them
+	for _, t := range []struct{ path, what string }{
+		{"firewall policy6", "IPv6 firewall policies"},
+		{"firewall local-in-policy", "local-in policies (traffic to the firewall itself)"},
+		{"firewall local-in-policy6", "IPv6 local-in policies"},
+		{"firewall proxy-policy", "explicit proxy policies"},
+		{"firewall central-snat-map", "central SNAT rules"},
+		{"firewall DoS-policy", "DoS policies"},
+	} {
+		if n := len(tree.section(t.path).entryOrder); n > 0 {
+			warnings = append(warnings, fmt.Sprintf("%d %s (config %s) are not analysed.", n, t.what, t.path))
+		}
+	}
 	obj := newFgObjects(tree)
 	warnings = append(warnings, obj.problems()...)
 
@@ -97,6 +110,27 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			p.Poolname = nzS(s["poolname"])
 		} else {
 			p.Poolname = []string{}
+		}
+		for _, is := range []struct{ flag, side, prefix string }{{"internet-service", "destination", "internet-service"}, {"internet-service-src", "source", "internet-service-src"}} {
+			if fgFirst(s, is.flag, "disable") != "enable" {
+				continue
+			}
+			var names []string
+			for _, k := range []string{is.prefix + "-name", is.prefix + "-group", is.prefix + "-custom", is.prefix + "-custom-group"} {
+				for _, n := range s[k] {
+					names = append(names, "internet-service:"+n)
+				}
+			}
+			if len(names) == 0 {
+				names = []string{"internet-service:(unspecified)"}
+			}
+			if is.side == "destination" {
+				p.Dstaddr = names
+				p.Service = []string{"internet-service"}
+			} else {
+				p.Srcaddr = names
+			}
+			p.Conditions = append(p.Conditions, "internet-service="+is.side)
 		}
 		for _, n := range []struct{ key, side string }{{"srcaddr-negate", "source"}, {"dstaddr-negate", "destination"}, {"service-negate", "service"}} {
 			if fgFirst(s, n.key, "disable") == "enable" {

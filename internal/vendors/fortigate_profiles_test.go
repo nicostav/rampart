@@ -228,3 +228,53 @@ end
 		t.Error("negated flag missing")
 	}
 }
+
+// FG-5 / FG-6: internet-service policies show what they match; ignored tables are reported.
+func TestFortigateInternetServiceAndIgnoredTables(t *testing.T) {
+	const cfg = `FGT #
+config firewall policy
+    edit 1
+        set name "isdb"
+        set srcintf "lan"
+        set dstintf "wan1"
+        set srcaddr "all"
+        set internet-service enable
+        set internet-service-name "Google-Google.Search"
+        set action accept
+        set schedule "always"
+    next
+end
+config firewall policy6
+    edit 1
+        set name "v6"
+    next
+end
+config firewall local-in-policy
+    edit 1
+        set intf "wan1"
+    next
+    edit 2
+        set intf "wan1"
+    next
+end
+`
+	_, data := fgBuildText(t, cfg)
+	p := data.Policies[0]
+	if !p.InternetService() || len(p.Dstaddr) != 1 || p.Dstaddr[0] != "internet-service:Google-Google.Search" {
+		t.Errorf("dstaddr = %v, conditions = %v", p.Dstaddr, p.Conditions)
+	}
+	if strings.Contains(p.Summary, "reach  in") {
+		t.Errorf("summary still empty: %q", p.Summary)
+	}
+	if _, ok := data.Addresses["internet-service:Google-Google.Search"]; !ok {
+		t.Error("internet-service object missing from the address catalogue")
+	}
+	var v6, localIn bool
+	for _, w := range data.Meta.Warnings {
+		v6 = v6 || strings.Contains(w, "1 IPv6 firewall policies")
+		localIn = localIn || strings.Contains(w, "2 local-in policies")
+	}
+	if !v6 || !localIn {
+		t.Errorf("warnings = %v", data.Meta.Warnings)
+	}
+}

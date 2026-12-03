@@ -41,3 +41,15 @@ func TestTraceNegatedRuleIsUndecidable(t *testing.T) {
 		t.Errorf("state = %v (%s), want maybe", st, why)
 	}
 }
+
+func TestInternetServiceRuleCreatesNoPath(t *testing.T) {
+	hq, br := twoSiteCtx()
+	hq.Policies[0].Conditions = []string{"internet-service=destination"}
+	_, paths, _, err := LinkSites([]SiteCtx{{"HQ", hq}, {"BR", br}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(paths) != 0 {
+		t.Errorf("paths = %+v, want none", paths)
+	}
+}

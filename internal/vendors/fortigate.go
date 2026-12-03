@@ -279,6 +279,10 @@ func (o *fgObjects) describeAddress(name string) *addrDesc {
 		return &addrDesc{Name: name, Kind: "ippool", Type: "ippool",
 			Values: []string{fmt.Sprintf("%s – %s", fgFirst(s, "startip", "?"), fgFirst(s, "endip", "?"))}}
 	}
+	if isn, ok := strings.CutPrefix(name, "internet-service:"); ok {
+		return &addrDesc{Name: name, Kind: "builtin", Type: "internet-service",
+			Values: []string{"Internet Service Database: " + isn}}
+	}
 	if name == "all" {
 		return &addrDesc{Name: "all", Kind: "builtin", Type: "any",
 			Values: []string{"0.0.0.0/0 (any)"}, Nets: []netip.Prefix{netip.MustParsePrefix("0.0.0.0/0")}}
@@ -393,6 +397,10 @@ func (o *fgObjects) DescribeService(name string) model.Service {
 }
 
 func (o *fgObjects) describeService(name string) model.Service {
+	if name == "internet-service" {
+		return model.Service{Name: name, Kind: "service", Category: ptrStr("Internet Service"),
+			Values: []string{"Defined by the Internet Service Database entry of the rule (ports not in the export)"}}
+	}
 	if n, ok := o.svc[name]; ok {
 		s := n.Settings
 		proto := fgFirst(s, "protocol", "TCP/UDP/SCTP")

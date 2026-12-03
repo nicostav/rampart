@@ -569,6 +569,9 @@ func matchPolicy(c *Ctx, cat AddrCatalog, p model.Policy, ingress, egress string
 	if !intfMatch(p.Dstintf, egress) {
 		return mNo, fmt.Sprintf("destination interface %s is not %s", strings.Join(p.Dstintf, ", "), egress)
 	}
+	if p.InternetService() {
+		return mMaybe, "internet-service match (addresses of the Internet Service Database are not in the export)"
+	}
 	if p.Negated() {
 		// the fields list what is excluded, not what matches: neither "in the list" nor
 		// "not in the list" says whether the packet matches
