@@ -71,6 +71,11 @@ func LinkSitesCross(sites []SiteCtx) (links []model.Link, paths []model.Path, on
 			for _, ta := range xa.Ctx.Tunnels {
 				for _, tb := range xb.Ctx.Tunnels {
 					sa, sb := &ta, &tb
+					// a catch-all (0.0.0.0/0 both ways, the FortiOS default selector) overlaps every
+					// other tunnel without saying they belong together: pair it only with another one
+					if catchAll(sa) != catchAll(sb) {
+						continue
+					}
 					if !(len(Intersect(sa.Local, sb.Remote)) > 0 && len(Intersect(sa.Remote, sb.Local)) > 0) {
 						continue
 					}
@@ -135,15 +140,15 @@ func computePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string, co
 	selSrc := Intersect(ta.Local, tb.Remote)
 	selDst := Intersect(ta.Remote, tb.Local)
 	var outs, ins []model.Policy
-	for _, p := range cx.Policies {
+	for i, p := range cx.Policies {
 		if p.Action == "accept" && p.Status != "disable" && p.ZoneScope != "same" && p.NewConnections() && !p.IPv6Only() && !p.UserChain() && !p.Negated() && !p.InternetService() && reachesTunnel(p.Dstintf, p.Srcintf, tx) &&
-			!belongsToOtherTunnel(cx, p, p.Dstintf, tx, true) {
+			!belongsToOtherTunnel(cx, p, p.Dstintf, tx, true) && !deniedEarlier(cx, i, p) {
 			outs = append(outs, p)
 		}
 	}
-	for _, p := range cy.Policies {
+	for j, p := range cy.Policies {
 		if p.Action == "accept" && p.Status != "disable" && p.ZoneScope != "same" && p.NewConnections() && !p.IPv6Only() && !p.UserChain() && !p.Negated() && !p.InternetService() && reachesTunnel(p.Srcintf, p.Dstintf, ty) &&
-			!belongsToOtherTunnel(cy, p, p.Srcintf, ty, false) {
+			!belongsToOtherTunnel(cy, p, p.Srcintf, ty, false) && !deniedEarlier(cy, j, p) {
 			ins = append(ins, p)
 		}
 	}
@@ -436,4 +441,72 @@ func Summarize(p model.Policy) string {
 		}
 	}
 	return text + "."
+}
+
+// deniedEarlier reports whether an earlier plain deny rule (same chain, no extra
+// match conditions) covers everything the accept rule at index i matches: its
+// interfaces, addresses and services are all supersets, so the packet never
+// reaches the accept. Partial overlaps are not subtracted (the accept stays).
+func deniedEarlier(c *Ctx, i int, acc model.Policy) bool {
+	var accSrc, accDst []netip.Prefix
+	var accSvc []Atom
+	loaded := false
+	for _, d := range c.Policies[:i] {
+		if d.Action != "deny" || d.Status == "disable" || d.Narrowed() || d.UserChain() || d.Chain != acc.Chain || d.ZoneScope != "" {
+			continue
+		}
+		if !intfCovers(d.Srcintf, acc.Srcintf) || !intfCovers(d.Dstintf, acc.Dstintf) {
+			continue
+		}
+		if !loaded {
+			accSrc, accDst, accSvc = PolicyNets(c, acc.Srcaddr), PolicyNets(c, acc.Dstaddr), PolicyAtoms(c, acc)
+			loaded = true
+		}
+		if accSvc == nil || len(accSrc) == 0 || len(accDst) == 0 {
+			return false
+		}
+		if !netsCover(PolicyNets(c, d.Srcaddr), accSrc) || !netsCover(PolicyNets(c, d.Dstaddr), accDst) {
+			continue
+		}
+		dSvc := PolicyAtoms(c, d)
+		if dSvc == nil {
+			continue
+		}
+		if len(SubtractAtoms(accSvc, dSvc)) == 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// intfCovers: every interface of inner is matched by outer.
+func intfCovers(outer, inner []string) bool {
+	if isAnyIntf(outer) {
+		return true
+	}
+	if len(inner) == 0 || isAnyIntf(inner) {
+		return false
+	}
+	for _, z := range inner {
+		if !contains(outer, z) {
+			return false
+		}
+	}
+	return true
+}
+
+// netsCover: inner is entirely inside outer (empty outer = matches nothing).
+func netsCover(outer, inner []netip.Prefix) bool {
+	if len(outer) == 0 {
+		return false
+	}
+	return equalPrefixes(Collapse(Intersect(outer, inner)), Collapse(inner))
+}
+
+// catchAll reports a tunnel whose selectors are 0.0.0.0/0 on both sides.
+func catchAll(t *Tunnel) bool {
+	has0 := func(ps []netip.Prefix) bool {
+		return slices.ContainsFunc(ps, func(p netip.Prefix) bool { return p.Addr().Is4() && p.Bits() == 0 })
+	}
+	return has0(t.Local) && has0(t.Remote)
 }
