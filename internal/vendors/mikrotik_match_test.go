@@ -122,3 +122,45 @@ add action=accept chain=forward in-interface-list=UPLINK
 		t.Errorf("warnings = %v", site.Meta.Warnings)
 	}
 }
+
+// MT-14/15/11: static routes feed zone subnets, `set [ find ]` leaves no junk keys, and a
+// masquerade limited to some destinations does not mark every rule as NATed.
+func TestMikrotikRoutesFindAndPartialMasquerade(t *testing.T) {
+	const cfg = `/ip address
+add address=10.0.0.1/24 interface=lan
+add address=203.0.113.2/29 interface=wan
+/ip route
+add dst-address=172.16.5.0/24 gateway=10.0.0.254
+add dst-address=0.0.0.0/0 gateway=203.0.113.1
+/ip firewall nat
+add action=masquerade chain=srcnat dst-address=8.8.8.0/24 out-interface=wan
+/ip firewall filter
+add action=accept chain=forward in-interface=lan out-interface=wan
+`
+	f := filepath.Join(t.TempDir(), "c.rsc")
+	if err := os.WriteFile(f, []byte(cfg+"/ip service\nset [ find default=yes ] port=8022\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	v, _ := Get("mikrotik")
+	site, _, err := v.Build([]string{f}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, z := range site.Zones {
+		if z.Name == "lan" {
+			found := false
+			for _, s := range z.Subnets {
+				found = found || strings.Contains(strings.Join(s.Values, " "), "172.16.5.0/24")
+			}
+			if !found {
+				t.Errorf("lan subnets = %+v", z.Subnets)
+			}
+		}
+	}
+	if site.Policies[0].Nat == "enable" {
+		t.Error("partial masquerade claimed as NAT")
+	}
+	if got := mtKV([]string{"[", "find", "default=yes", "]", "port=1"}); len(got) != 2 {
+		t.Errorf("mtKV = %v", got)
+	}
+}

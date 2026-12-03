@@ -87,6 +87,9 @@ func mtTokens(line string) []string {
 func mtKV(tokens []string) map[string]string {
 	d := map[string]string{}
 	for _, t := range tokens {
+		if t == "[" || t == "]" || t == "find" {
+			continue // `set [ find default=yes ]` selector syntax, not settings
+		}
 		k, v, _ := strings.Cut(t, "=")
 		d[k] = v
 	}

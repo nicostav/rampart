@@ -466,6 +466,11 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		nat := "disable"
 		var poolname []string
 		for _, m := range masq {
+			// a masquerade that only applies to some destinations or to non-IPsec traffic says
+			// nothing about this rule as a whole: do not claim NAT from it
+			if m["dst-address"] != "" || m["dst-address-list"] != "" || m["ipsec-policy"] != "" {
+				continue
+			}
 			mOut := map[string]bool{}
 			for _, x := range mtSplitList(m["out-interface-list"]) {
 				mOut[x] = true
@@ -689,6 +694,45 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 				if a.Type == "interface-subnet" && a.Interface != nil && *a.Interface == iface && len(a.Nets) > 0 {
 					zb.subnets = append(zb.subnets, fwanalysis.SubnetNets{Name: a.Name, Values: a.Values, Nets: a.Nets})
 					zb.z.SubnetSource = "/ip address on " + iface
+				}
+			}
+		}
+		// static routes reached through one of the zone's interfaces: networks behind it. WAN and
+		// VPN zones are skipped (a default route says nothing about the internet's addresses)
+		if !zoneMismatchExempt(zb.z.Kind) {
+			var added bool
+			for _, e := range mtSec(tree, "ip", "route").Entries {
+				dst, ok := toNet(e["dst-address"])
+				if !ok || dst.Bits() == 0 || e["disabled"] == "yes" || e["blackhole"] != "" && e["gateway"] == "" {
+					continue
+				}
+				gw, viaIf, _ := strings.Cut(e["gateway"], "%")
+				via := ""
+				if slices.Contains(ifaces, gw) {
+					via = gw
+				} else if slices.Contains(ifaces, viaIf) && viaIf != "" {
+					via = viaIf
+				} else if ga, err := netip.ParseAddr(gw); err == nil {
+					for _, iface := range ifaces {
+						for _, name := range obj.order {
+							a := obj.addr[name]
+							if a.Type == "interface-subnet" && a.Interface != nil && *a.Interface == iface && fwanalysis.Overlaps(a.Nets, []netip.Prefix{netip.PrefixFrom(ga, ga.BitLen())}) {
+								via = iface
+							}
+						}
+					}
+				}
+				if via == "" || slices.ContainsFunc(zb.subnets, func(sn fwanalysis.SubnetNets) bool { return slices.Contains(sn.Nets, dst) }) {
+					continue
+				}
+				zb.subnets = append(zb.subnets, fwanalysis.SubnetNets{Name: "route via " + via, Values: []string{dst.String()}, Nets: []netip.Prefix{dst}})
+				added = true
+			}
+			if added {
+				if zb.z.SubnetSource != "" {
+					zb.z.SubnetSource += " + static routes"
+				} else {
+					zb.z.SubnetSource = "static routes"
 				}
 			}
 		}
