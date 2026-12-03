@@ -318,6 +318,7 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 		src, dst                            []string
 		dstPort, icmpTypes                  string
 		disabled, log, notSrc, notDst       bool
+		ipproto                             string
 	}
 	var rules []bsRule
 	for i, r := range tree.at("filter").kids("rule") { // classic pfSense
@@ -335,6 +336,9 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 			icmpTypes: r.val("icmptype"),
 			disabled:  bsIsTrue(r, "disabled"),
 			log:       r.has("log"),
+			notSrc:    r.has("source", "not"),
+			notDst:    r.has("destination", "not"),
+			ipproto:   strings.ToLower(r.val("ipprotocol")),
 		})
 	}
 	for i, r := range tree.at("OPNsense", "Firewall", "Filter", "rules").kids("rule") { // OPNsense MVC
@@ -356,6 +360,7 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 			log:      r.val("log") == "1",
 			notSrc:   r.val("source_not") == "1",
 			notDst:   r.val("destination_not") == "1",
+			ipproto:  strings.ToLower(r.val("ipprotocol")),
 		})
 	}
 
@@ -416,6 +421,9 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 			Service: []string{svc}, Action: action, Status: status, Schedule: "",
 			Groups: []string{}, Users: []string{}, Nat: "disable", Poolname: []string{},
 			Logtraffic: logtraffic, Comments: r.descr,
+		}
+		if r.ipproto == "inet6" {
+			p.Conditions = []string{"ipprotocol=inet6"}
 		}
 		policies = append(policies, p)
 	}

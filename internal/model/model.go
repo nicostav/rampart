@@ -176,6 +176,11 @@ func (p Policy) NewConnections() bool {
 	return true
 }
 
+// IPv6Only reports whether the rule matches IPv6 traffic only (pfSense/OPNsense
+// ipprotocol=inet6). The analysis (paths, trace, audit) is IPv4 only, so such a
+// rule must not be counted as an IPv4 allow.
+func (p Policy) IPv6Only() bool { return slices.Contains(p.Conditions, "ipprotocol=inet6") }
+
 type Flow struct {
 	From       string   `json:"from"`
 	To         string   `json:"to"`

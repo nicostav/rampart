@@ -550,6 +550,9 @@ func matchPolicy(c *Ctx, cat AddrCatalog, p model.Policy, ingress, egress string
 	if p.Status == "disable" {
 		return mNo, "rule is disabled"
 	}
+	if p.IPv6Only() {
+		return mNo, "IPv6-only rule (the trace is IPv4)"
+	}
 	if !p.NewConnections() {
 		return mNo, "only matches established/related traffic, not the first packet"
 	}
