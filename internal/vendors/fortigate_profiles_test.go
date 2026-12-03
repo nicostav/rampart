@@ -2,10 +2,12 @@ package vendors
 
 import (
 	"fmt"
+	"net/netip"
 	"slices"
 	"strings"
 	"testing"
 
+	"fwreview/internal/fwanalysis"
 	"fwreview/internal/model"
 )
 
@@ -142,4 +144,40 @@ end
 	if !found {
 		t.Errorf("warnings = %v", data.Meta.Warnings)
 	}
+}
+
+// FG-3: phase-2 selectors given as subnet / range instead of address objects.
+func TestFortigatePhase2LiteralSelectors(t *testing.T) {
+	const cfg = `FGT #
+config vpn ipsec phase1-interface
+    edit "VPN_A"
+        set interface "wan1"
+        set remote-gw 198.51.100.20
+        set proposal aes256-sha256
+    next
+end
+config vpn ipsec phase2-interface
+    edit "A_P2"
+        set phase1name "VPN_A"
+        set src-addr-type subnet
+        set src-subnet 10.10.0.0 255.255.0.0
+        set dst-addr-type range
+        set dst-start-ip 10.20.0.10
+        set dst-end-ip 10.20.0.20
+    next
+end
+`
+	ctx, data := fgBuildText(t, cfg)
+	if len(ctx.Tunnels) != 1 {
+		t.Fatalf("tunnels = %+v", ctx.Tunnels)
+	}
+	tu := ctx.Tunnels[0]
+	if len(tu.Local) != 1 || tu.Local[0].String() != "10.10.0.0/16" {
+		t.Errorf("local = %v", tu.Local)
+	}
+	if !fwanalysis.Overlaps(tu.Remote, []netip.Prefix{netip.MustParsePrefix("10.20.0.15/32")}) ||
+		fwanalysis.Overlaps(tu.Remote, []netip.Prefix{netip.MustParsePrefix("10.20.0.30/32")}) {
+		t.Errorf("remote range = %v", tu.Remote)
+	}
+	_ = data
 }

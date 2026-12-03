@@ -381,17 +381,9 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 				dst *[]netip.Prefix
 				nam *[]model.Selector
 			}{{"src-name", &sel.Local, &sel.LocalNames}, {"dst-name", &sel.Remote, &sel.RemoteNames}} {
-				grp := fgFirstAny(ph.Settings, side.key)
-				if grp == "" {
-					continue
-				}
-				for _, r := range obj.Resolve(grp) {
-					d, ok := r.Data.(*addrDesc)
-					if !ok || len(d.Nets) == 0 {
-						continue
-					}
-					*side.dst = append(*side.dst, d.Nets...)
-					*side.nam = append(*side.nam, model.Selector{Name: r.Name, Values: d.Values})
+				for _, r := range fgPhase2Side(obj, ph.Settings, strings.TrimSuffix(side.key, "-name")) {
+					*side.dst = append(*side.dst, r.nets...)
+					*side.nam = append(*side.nam, model.Selector{Name: r.name, Values: r.values})
 				}
 			}
 		}
@@ -419,18 +411,14 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			fmt.Sprintf("Phase 1 proposals: %s", strings.Join(fgAnyList(s1["proposal"]), " ")),
 			fmt.Sprintf("IKE version: %s", fgFirstAnyDefault(s1, "ike-version", "1 (default)")))
 		for _, ph := range t.Phase2 {
-			dst := fgFirstAny(ph.Settings, "dst-name")
-			src := fgFirstAny(ph.Settings, "src-name")
-			if src != "" {
+			dstSel := fgPhase2Side(obj, ph.Settings, "dst")
+			if src := fgPhase2Label(ph.Settings, "src"); src != "" {
 				zb.z.Info = append(zb.z.Info, "Local selector: "+src)
 			}
-			if dst != "" {
-				for _, r := range obj.Resolve(dst) {
-					d, ok := r.Data.(*addrDesc)
-					if ok && len(d.Nets) > 0 {
-						zb.subnets = append(zb.subnets, fwanalysis.SubnetNets{Name: r.Name, Values: d.Values, Nets: d.Nets})
-					}
-				}
+			for _, r := range dstSel {
+				zb.subnets = append(zb.subnets, fwanalysis.SubnetNets{Name: r.name, Values: r.values, Nets: r.nets})
+			}
+			if dst := fgPhase2Label(ph.Settings, "dst"); dst != "" && len(dstSel) > 0 {
 				zb.z.SubnetSource = "phase 2 remote selector " + dst
 			}
 		}
@@ -899,4 +887,86 @@ func fgSecurityProfiles(s map[string][]string) string {
 		}
 	}
 	return strings.Join(parts, ", ")
+}
+
+type fgSelAddr struct {
+	name   string
+	values []string
+	nets   []netip.Prefix
+}
+
+// fgPhase2Type is the selector type of one phase-2 side ("src" / "dst"): FortiOS
+// stores it in <side>-addr-type (name | subnet | range | ip); the key is omitted for
+// the default (subnet), so fall back to whichever value is present.
+func fgPhase2Type(s map[string]any, side string) string {
+	if t := fgFirstAny(s, side+"-addr-type"); t != "" {
+		return t
+	}
+	switch {
+	case fgFirstAny(s, side+"-name") != "":
+		return "name"
+	case fgFirstAny(s, side+"-start-ip") != "":
+		return "range"
+	case len(fgAnyList(s[side+"-subnet"])) > 0:
+		return "subnet"
+	}
+	return ""
+}
+
+// fgPhase2Label is a printable form of a phase-2 selector side ("" when unset).
+func fgPhase2Label(s map[string]any, side string) string {
+	switch fgPhase2Type(s, side) {
+	case "name":
+		return fgFirstAny(s, side+"-name")
+	case "subnet":
+		return strings.Join(fgAnyList(s[side+"-subnet"]), " ")
+	case "range", "ip":
+		a, b := fgFirstAny(s, side+"-start-ip"), fgFirstAny(s, side+"-end-ip")
+		if b == "" || b == a {
+			return a
+		}
+		return a + "-" + b
+	}
+	return ""
+}
+
+// fgPhase2Side resolves one side of a phase-2 selector to networks, whichever way
+// the export spells it (address object / group, subnet, IP range, single IP).
+func fgPhase2Side(obj *fgObjects, s map[string]any, side string) []fgSelAddr {
+	var out []fgSelAddr
+	switch fgPhase2Type(s, side) {
+	case "name":
+		for _, r := range obj.Resolve(fgFirstAny(s, side+"-name")) {
+			if d, ok := r.Data.(*addrDesc); ok && len(d.Nets) > 0 {
+				out = append(out, fgSelAddr{r.Name, d.Values, d.Nets})
+			}
+		}
+	case "subnet":
+		v := fgAnyList(s[side+"-subnet"])
+		if len(v) >= 2 {
+			if n, ok := parseFortiCIDR(v[0], v[1]); ok {
+				out = append(out, fgSelAddr{n.String(), []string{n.String()}, []netip.Prefix{n}})
+			}
+		} else if len(v) == 1 {
+			if n, ok := toNet(v[0]); ok {
+				out = append(out, fgSelAddr{n.String(), []string{n.String()}, []netip.Prefix{n}})
+			}
+		}
+	case "range", "ip":
+		a, errA := netip.ParseAddr(fgFirstAny(s, side+"-start-ip"))
+		b := a
+		if e := fgFirstAny(s, side+"-end-ip"); e != "" {
+			var errB error
+			b, errB = netip.ParseAddr(e)
+			if errB != nil {
+				return nil
+			}
+		}
+		if errA == nil {
+			if nets, ok := fwanalysis.RangeNets(a, b); ok {
+				out = append(out, fgSelAddr{fgPhase2Label(s, side), []string{fgPhase2Label(s, side)}, nets})
+			}
+		}
+	}
+	return out
 }
