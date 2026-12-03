@@ -51,6 +51,45 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		}
 		ifLists[e["list"]] = append(ifLists[e["list"]], e["interface"])
 	}
+	// `/interface list add name=X include=A,B exclude=C`: composed lists. Resolve recursively;
+	// the built-in lists (all, dynamic, static, none) have no members in an export.
+	{
+		incl := map[string][]string{}
+		excl := map[string][]string{}
+		for _, e := range mtSec(tree, "interface", "list").Entries {
+			incl[e["name"]] = mtSplitList(e["include"])
+			excl[e["name"]] = mtSplitList(e["exclude"])
+		}
+		var resolve func(name string, seen map[string]bool) []string
+		resolve = func(name string, seen map[string]bool) []string {
+			if seen[name] {
+				return nil
+			}
+			seen[name] = true
+			out := slices.Clone(ifLists[name])
+			for _, i := range incl[name] {
+				if _, ok := ifLists[i]; ok {
+					out = append(out, resolve(i, seen)...)
+				} else if i != "" {
+					warnings = append(warnings, fmt.Sprintf("interface list %q includes built-in list %q, whose members are not in the export", name, i))
+				}
+			}
+			for _, x := range excl[name] {
+				ex := resolve(x, map[string]bool{})
+				out = slices.DeleteFunc(out, func(m string) bool { return slices.Contains(ex, m) })
+			}
+			return out
+		}
+		resolved := map[string][]string{}
+		for n := range ifLists {
+			if len(incl[n]) > 0 || len(excl[n]) > 0 {
+				resolved[n] = slices.Compact(resolve(n, map[string]bool{}))
+			}
+		}
+		for n, m := range resolved {
+			ifLists[n] = m
+		}
+	}
 	wanLists := map[string]bool{}
 	for n := range ifLists {
 		if strings.Contains(strings.ToLower(n), "wan") {

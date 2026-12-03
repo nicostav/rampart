@@ -58,3 +58,27 @@ func TestMikrotikMatchForms(t *testing.T) {
 		}
 	}
 }
+
+// MT-4: interface lists composed with include= / exclude=.
+func TestMikrotikIncludeInterfaceLists(t *testing.T) {
+	const cfg = `/interface list
+add name=USERS
+add name=MGMT
+add exclude=MGMT include=USERS,MGMT name=TRUSTED
+/interface list member
+add interface=vlan10 list=USERS
+add interface=vlan99 list=MGMT
+/ip address
+add address=10.10.0.1/24 interface=vlan10
+add address=10.99.0.1/24 interface=vlan99
+/ip firewall filter
+add action=accept chain=forward in-interface-list=TRUSTED out-interface=vlan99
+add action=accept chain=forward in-interface-list=USERS out-interface=vlan99
+`
+	site := buildText(t, "mikrotik", cfg)
+	for _, z := range site.Zones {
+		if z.Name == "TRUSTED" && len(z.Subnets) != 1 {
+			t.Errorf("TRUSTED subnets = %v", z.Subnets)
+		}
+	}
+}
