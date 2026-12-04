@@ -96,10 +96,6 @@ depend on users, schedules or unknown services are shown as "maybe".
 
 ![Flow tester following a packet from a branch through the tunnel to the HQ file server](assets/rampart-trace.png)
 
-![Policy table with plain-language summaries and findings](assets/rampart-policies.png)
-
-![Config audit findings by severity](assets/rampart-audit-issues.png)
-
 ### CLI
 
 The CLI parses and audits exports without the server:
