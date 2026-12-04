@@ -298,8 +298,8 @@ func TestPolicyShadowed(t *testing.T) {
 	if len(fs) != 1 || fs[0].Ref != "policy:2" {
 		t.Fatalf("expected exactly policy:2 shadowed, got %v", keysOf(fs))
 	}
-	if !strings.Contains(fs[0].Text, "redundant") {
-		t.Errorf("same-action cover should say redundant: %q", fs[0].Text)
+	if !strings.HasPrefix(fs[0].Text, "shadowed:") {
+		t.Errorf("same-action cover must say shadowed, not redundant: %q", fs[0].Text)
 	}
 	// different action -> "shadowed"
 	denyCover := cover
