@@ -153,7 +153,29 @@ type Policy struct {
 	// packet-mark, …), as "key=value". Such a rule matches a subset of what its
 	// normalized fields say, so it must not be treated as covering other rules.
 	Conditions []string `json:"conditions,omitempty"`
+	// JumpTarget is the chain a RouterOS raw `jump` rule sends matching packets to.
+	JumpTarget string `json:"jump_target,omitempty"`
 }
+
+// Chain names of the RouterOS raw table (/ip firewall raw). Raw rules run before
+// connection tracking and before the filter chains; a raw drop decides the packet,
+// a raw accept only leaves the raw table (the filter chains still apply).
+const (
+	ChainRawPrerouting = "raw/prerouting"
+	ChainRawOutput     = "raw/output"
+	RawChainPrefix     = "raw/"
+	// ActionRawAccept is a raw `accept`/`notrack`: it ends the raw table but does not
+	// allow anything, so it must never count as an accept rule.
+	ActionRawAccept = "raw-accept"
+	// ActionRawNotrack: the packet skips connection tracking (filter state "untracked").
+	ActionRawNotrack = "raw-notrack"
+)
+
+// Raw reports whether the rule belongs to the RouterOS raw table.
+func (p Policy) Raw() bool { return strings.HasPrefix(p.Chain, RawChainPrefix) }
+
+// RawChain is the raw chain name of a raw rule ("prerouting", "output" or a user chain).
+func (p Policy) RawChain() string { return strings.TrimPrefix(p.Chain, RawChainPrefix) }
 
 // Narrowed reports whether the rule has match conditions beyond the
 // normalized fields (it matches less than interface/address/service say).
@@ -196,7 +218,7 @@ func (p Policy) UserChain() bool {
 		return false // synthesized tunnel policies carry chain "ipsec"
 	}
 	switch p.Chain {
-	case "", "forward", "input", "output", "ipsec":
+	case "", "forward", "input", "output", "ipsec", ChainRawPrerouting, ChainRawOutput:
 		return false
 	}
 	return true

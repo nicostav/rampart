@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-03T14:06:11",
+ "generated": "2026-12-03T17:32:14",
  "sites": [
   {
    "meta": {
@@ -8,11 +8,10 @@
     "sources": [
      "mikrotik-anon.rsc"
     ],
-    "generated": "2026-12-03T14:06:11",
+    "generated": "2026-12-03T17:32:14",
     "config_date": "2026-11-23",
     "counters": false,
     "warnings": [
-     "1 /ip firewall raw rules are not analysed.",
      "23 IPv6 firewall filter rules are not analysed."
     ]
    },
@@ -172,6 +171,46 @@
    "policies": [
     {
      "seq": 1,
+     "id": "raw-1",
+     "name": "CVE-2026-98432: drop IPv4 TCP with IP options",
+     "chain": "raw/prerouting",
+     "srcintf": [
+      "(any)"
+     ],
+     "dstintf": [
+      "(any)"
+     ],
+     "srcaddr": [
+      "all"
+     ],
+     "dstaddr": [
+      "all"
+     ],
+     "service": [
+      "ALL"
+     ],
+     "action": "deny",
+     "status": "disable",
+     "schedule": "",
+     "groups": [],
+     "users": [],
+     "nat": "disable",
+     "poolname": [],
+     "logtraffic": "all",
+     "comments": "CVE-2026-98432: drop IPv4 TCP with IP options",
+     "flags": [
+      {
+       "key": "disabled",
+       "text": "Rule is disabled"
+      }
+     ],
+     "summary": "Drop any address to any address on any service before connection tracking and the filter rules.",
+     "conditions": [
+      "ipv4-options=any"
+     ]
+    },
+    {
+     "seq": 2,
      "id": "1",
      "name": "defconf: accept established,related,untracked",
      "chain": "input",
@@ -206,7 +245,7 @@
      ]
     },
     {
-     "seq": 2,
+     "seq": 3,
      "id": "2",
      "name": "defconf: accept to local loopback (for CAPsMAN)",
      "chain": "input",
@@ -247,7 +286,7 @@
      "summary": "Allow any address in (any) to reach 127.0.0.1 in router on any service."
     },
     {
-     "seq": 3,
+     "seq": 4,
      "id": "3",
      "name": "ACCEPT Return Traffic",
      "chain": "forward",
@@ -282,7 +321,7 @@
      ]
     },
     {
-     "seq": 4,
+     "seq": 5,
      "id": "4",
      "name": "DROP Invalid Traffic",
      "chain": "forward",
@@ -317,7 +356,7 @@
      ]
     },
     {
-     "seq": 5,
+     "seq": 6,
      "id": "5",
      "name": "WAN - Allow Reverse Proxy Port",
      "chain": "input",
@@ -358,7 +397,7 @@
      "summary": "Allow any address in WAN to reach any address in router on TCP 80,443."
     },
     {
-     "seq": 6,
+     "seq": 7,
      "id": "6",
      "name": "WAN - Allow Wireguard Connection",
      "chain": "input",
@@ -399,7 +438,7 @@
      "summary": "Allow any address in WAN to reach any address in router on UDP 51820."
     },
     {
-     "seq": 7,
+     "seq": 8,
      "id": "7",
      "name": "WAN - Drop Rest",
      "chain": "input",
@@ -431,7 +470,7 @@
      "summary": "Deny any address in WAN to reach any address in router on any service."
     },
     {
-     "seq": 8,
+     "seq": 9,
      "id": "8",
      "name": "FW - accept ICMP",
      "chain": "input",
@@ -477,7 +516,7 @@
      ]
     },
     {
-     "seq": 9,
+     "seq": 10,
      "id": "9",
      "name": "FW - DHCP and Services",
      "chain": "input",
@@ -523,7 +562,7 @@
      ]
     },
     {
-     "seq": 10,
+     "seq": 11,
      "id": "10",
      "name": "FW - Allow Management from VPN",
      "chain": "input",
@@ -560,7 +599,7 @@
      "summary": "Allow any address in VPN to reach any address in router on TCP 222,444."
     },
     {
-     "seq": 11,
+     "seq": 12,
      "id": "11",
      "name": "FW - Drop All Not Client",
      "chain": "input",
@@ -601,7 +640,7 @@
      ]
     },
     {
-     "seq": 12,
+     "seq": 13,
      "id": "12",
      "name": "MIXED - ICMP Everywhere",
      "chain": "forward",
@@ -647,7 +686,7 @@
      ]
     },
     {
-     "seq": 13,
+     "seq": 14,
      "id": "13",
      "name": "SRV - Backup to Storage",
      "chain": "forward",
@@ -684,7 +723,7 @@
      "summary": "Allow backup.internal in SRV to reach nas01.internal in DMZ on TCP 2049."
     },
     {
-     "seq": 14,
+     "seq": 15,
      "id": "14",
      "name": "SRV - OS Updates",
      "chain": "forward",
@@ -721,7 +760,7 @@
      "summary": "Allow any address in SRV to reach os-updates in WAN on TCP."
     },
     {
-     "seq": 15,
+     "seq": 16,
      "id": "15",
      "name": "SRV - Registry Required",
      "chain": "forward",
@@ -758,7 +797,7 @@
      "summary": "Allow any address in SRV to reach registry in WAN on TCP."
     },
     {
-     "seq": 16,
+     "seq": 17,
      "id": "16",
      "name": "SRV - CA Tools Required",
      "chain": "forward",
@@ -799,7 +838,7 @@
      "summary": "Allow any address in SRV to reach ca-tools in WAN on any service."
     },
     {
-     "seq": 17,
+     "seq": 18,
      "id": "17",
      "name": "SRV - Python Pip",
      "chain": "forward",
@@ -840,7 +879,7 @@
      "summary": "Allow any address in SRV to reach pip in WAN on any service."
     },
     {
-     "seq": 18,
+     "seq": 19,
      "id": "18",
      "name": "SRV - IPAM to Internet",
      "chain": "forward",
@@ -881,7 +920,7 @@
      "summary": "Allow ipam.internal in SRV to reach ipam_internet in WAN on any service."
     },
     {
-     "seq": 19,
+     "seq": 20,
      "id": "19",
      "name": "SRV - Drop Rest",
      "chain": "forward",
@@ -913,7 +952,7 @@
      "summary": "Deny any address in SRV to reach any address in (any) on any service."
     },
     {
-     "seq": 20,
+     "seq": 21,
      "id": "20",
      "name": "DMZ - Storage to Syslog",
      "chain": "forward",
@@ -950,7 +989,7 @@
      "summary": "Allow List_Storage in DMZ to reach logserver.internal in SRV on UDP 5140."
     },
     {
-     "seq": 21,
+     "seq": 22,
      "id": "21",
      "name": "DMZ - To DNS",
      "chain": "forward",
@@ -987,7 +1026,7 @@
      "summary": "Allow any address in DMZ to reach any address in (any) on UDP 67."
     },
     {
-     "seq": 22,
+     "seq": 23,
      "id": "22",
      "name": "DMZ - Storage to Internet",
      "chain": "forward",
@@ -1024,7 +1063,7 @@
      "summary": "Allow List_Storage in DMZ to reach any address in WAN on TCP."
     },
     {
-     "seq": 23,
+     "seq": 24,
      "id": "23",
      "name": "DMZ - CI to Internet",
      "chain": "forward",
@@ -1061,7 +1100,7 @@
      "summary": "Allow ci.internal in DMZ to reach any address in WAN on TCP."
     },
     {
-     "seq": 24,
+     "seq": 25,
      "id": "24",
      "name": "DMZ - Drop Rest",
      "chain": "forward",
@@ -1093,7 +1132,7 @@
      "summary": "Deny any address in DMZ to reach any address in (any) on any service."
     },
     {
-     "seq": 25,
+     "seq": 26,
      "id": "25",
      "name": "CLIENT - Allow to Storage",
      "chain": "forward",
@@ -1125,7 +1164,7 @@
      "summary": "Allow any address in CLIENT to reach any address in DMZ on TCP 5011,6002,6690,8001."
     },
     {
-     "seq": 26,
+     "seq": 27,
      "id": "26",
      "name": "CLIENT - SSH to Server",
      "chain": "forward",
@@ -1162,7 +1201,7 @@
      "summary": "Allow any address in CLIENT to reach any address in SRV on TCP 22."
     },
     {
-     "seq": 27,
+     "seq": 28,
      "id": "27",
      "name": "CLIENT - SSH to DMZ",
      "chain": "forward",
@@ -1199,7 +1238,7 @@
      "summary": "Allow any address in CLIENT to reach any address in DMZ on TCP 22."
     },
     {
-     "seq": 28,
+     "seq": 29,
      "id": "28",
      "name": "CLIENT - Hypervisor Access",
      "chain": "forward",
@@ -1236,7 +1275,7 @@
      "summary": "Allow any address in CLIENT to reach hypervisor.internal in SRV on TCP 8006,8007."
     },
     {
-     "seq": 29,
+     "seq": 30,
      "id": "29",
      "name": "CLIENT - SSH to Crypto",
      "chain": "forward",
@@ -1273,7 +1312,7 @@
      "summary": "Allow any address in CLIENT to reach any address in CRYPTO on TCP 22."
     },
     {
-     "seq": 30,
+     "seq": 31,
      "id": "30",
      "name": "CLIENT - PKI Access",
      "chain": "forward",
@@ -1310,7 +1349,7 @@
      "summary": "Allow any address in CLIENT to reach pki.internal in SRV on TCP 80,443,9000."
     },
     {
-     "seq": 31,
+     "seq": 32,
      "id": "31",
      "name": "CLIENT - Document Server Access",
      "chain": "forward",
@@ -1347,7 +1386,7 @@
      "summary": "Allow any address in CLIENT to reach docs.internal in SRV on TCP 443."
     },
     {
-     "seq": 32,
+     "seq": 33,
      "id": "32",
      "name": "CLIENT - IPAM Access",
      "chain": "forward",
@@ -1384,7 +1423,7 @@
      "summary": "Allow any address in CLIENT to reach ipam.internal in SRV on TCP."
     },
     {
-     "seq": 33,
+     "seq": 34,
      "id": "33",
      "name": "CLIENT - Storage MGMT Access",
      "chain": "forward",
@@ -1421,7 +1460,7 @@
      "summary": "Allow any address in CLIENT to reach List_Storage in DMZ on TCP 5011,6002."
     },
     {
-     "seq": 34,
+     "seq": 35,
      "id": "34",
      "name": "CLIENT - FW MGMT Access",
      "chain": "input",
@@ -1462,7 +1501,7 @@
      "summary": "Allow any address in CLIENT to reach any address in router on any service."
     },
     {
-     "seq": 35,
+     "seq": 36,
      "id": "35",
      "name": "CLIENT - Internet Access",
      "chain": "forward",
@@ -1503,7 +1542,7 @@
      "summary": "Allow any address in CLIENT to reach any address in WAN on any service."
     },
     {
-     "seq": 36,
+     "seq": 37,
      "id": "36",
      "name": "CLIENT - Drop Rest",
      "chain": "forward",
@@ -1535,7 +1574,7 @@
      "summary": "Deny any address in CLIENT to reach any address in (any) on any service."
     },
     {
-     "seq": 37,
+     "seq": 38,
      "id": "37",
      "name": "PENTEST - Internet Access",
      "chain": "forward",
@@ -1576,7 +1615,7 @@
      "summary": "Allow any address in PENTEST to reach any address in WAN on any service."
     },
     {
-     "seq": 38,
+     "seq": 39,
      "id": "38",
      "name": "PENTEST - Drop Rest",
      "chain": "forward",
@@ -1608,7 +1647,7 @@
      "summary": "Deny any address in PENTEST to reach any address in (any) on any service."
     },
     {
-     "seq": 39,
+     "seq": 40,
      "id": "39",
      "name": "STORAGE - Internet Access",
      "chain": "forward",
@@ -1649,7 +1688,7 @@
      "summary": "Allow any address in STORAGE to reach any address in WAN on any service."
     },
     {
-     "seq": 40,
+     "seq": 41,
      "id": "40",
      "name": "STORAGE - Drop Rest",
      "chain": "forward",
@@ -1681,7 +1720,7 @@
      "summary": "Deny any address in STORAGE to reach any address in (any) on any service."
     },
     {
-     "seq": 41,
+     "seq": 42,
      "id": "41",
      "name": "VPN - SSH to SRV",
      "chain": "forward",
@@ -1718,7 +1757,7 @@
      "summary": "Allow any address in VPN to reach any address in SRV on TCP 22."
     },
     {
-     "seq": 42,
+     "seq": 43,
      "id": "42",
      "name": "VPN - To SRV",
      "chain": "forward",
@@ -1759,7 +1798,7 @@
      "summary": "Allow any address in VPN to reach any address in SRV on any service."
     },
     {
-     "seq": 43,
+     "seq": 44,
      "id": "43",
      "name": "VPN - To DMZ",
      "chain": "forward",
@@ -1800,7 +1839,7 @@
      "summary": "Allow any address in VPN to reach any address in DMZ on any service."
     },
     {
-     "seq": 44,
+     "seq": 45,
      "id": "44",
      "name": "VPN - VPN to Internet",
      "chain": "forward",
@@ -1837,7 +1876,7 @@
      "summary": "Allow any address in VPN to reach any address in WAN on TCP."
     },
     {
-     "seq": 45,
+     "seq": 46,
      "id": "45",
      "name": "VPN - Drop Rest",
      "chain": "forward",
@@ -1869,7 +1908,7 @@
      "summary": "Deny any address in VPN to reach any address in (any) on any service."
     },
     {
-     "seq": 46,
+     "seq": 47,
      "id": "46",
      "name": "defconf: accept established,related, untracked",
      "chain": "forward",
@@ -1904,7 +1943,7 @@
      ]
     },
     {
-     "seq": 47,
+     "seq": 48,
      "id": "47",
      "name": "defconf: drop invalid",
      "chain": "input",
@@ -1939,7 +1978,7 @@
      ]
     },
     {
-     "seq": 48,
+     "seq": 49,
      "id": "48",
      "name": "defconf: drop invalid",
      "chain": "forward",
@@ -2559,6 +2598,7 @@
       "0.0.0.0/0 (any)"
      ],
      "used_in": [
+      "raw-1",
       "1",
       "2",
       "3",
@@ -3290,6 +3330,7 @@
      ],
      "category": "",
      "used_in": [
+      "raw-1",
       "1",
       "2",
       "3",

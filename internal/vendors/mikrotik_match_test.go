@@ -4,10 +4,12 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"fwreview/internal/fwanalysis"
+	"fwreview/internal/model"
 )
 
 const mtMatchCfg = `/ip address
@@ -162,5 +164,115 @@ add action=accept chain=forward in-interface=lan out-interface=wan
 	}
 	if got := mtKV([]string{"[", "find", "default=yes", "]", "port=1"}); len(got) != 2 {
 		t.Errorf("mtKV = %v", got)
+	}
+}
+
+const rawTestConfig = `/interface list
+add name=WAN
+/ip address
+add address=10.0.0.1/24 interface=ether2
+/ip firewall address-list
+add address=203.0.113.0/24 list=BAD
+/ip firewall raw
+add action=drop chain=prerouting comment="bad sources" in-interface-list=WAN src-address-list=BAD
+add action=drop chain=prerouting src-address-list=!BAD dst-port=23 protocol=tcp
+add action=accept chain=prerouting src-address=198.51.100.1
+add action=notrack chain=prerouting protocol=udp dst-port=5060
+add action=drop chain=prerouting disabled=yes src-address=192.0.2.1
+add action=jump chain=prerouting jump-target=bl
+add action=drop chain=bl src-address=192.0.2.2
+add action=drop chain=output dst-address=192.0.2.3
+/ip firewall filter
+add action=accept chain=forward comment=ok
+`
+
+func rawSite(t *testing.T) *model.Site {
+	t.Helper()
+	return buildText(t, "mikrotik", rawTestConfig)
+}
+
+// Raw rules come first, in their own chains; only drop is a deny, accept/notrack never count as accept.
+func TestMikrotikRawPolicies(t *testing.T) {
+	s := rawSite(t)
+	var raw []model.Policy
+	for _, p := range s.Policies {
+		if p.Raw() {
+			raw = append(raw, p)
+		}
+	}
+	if len(raw) != 8 {
+		t.Fatalf("%d raw policies, want 8", len(raw))
+	}
+	for i, p := range s.Policies[:8] {
+		if !p.Raw() || p.Seq != i+1 {
+			t.Fatalf("policy %d: raw %v seq %d (raw rules must come first, seq renumbered)", i, p.Raw(), p.Seq)
+		}
+	}
+	want := []struct{ id, chain, action string }{
+		{"raw-1", model.ChainRawPrerouting, "deny"},
+		{"raw-2", model.ChainRawPrerouting, "deny"},
+		{"raw-3", model.ChainRawPrerouting, model.ActionRawAccept},
+		{"raw-4", model.ChainRawPrerouting, model.ActionRawNotrack},
+		{"raw-5", model.ChainRawPrerouting, "deny"},
+		{"raw-6", model.ChainRawPrerouting, "jump"},
+		{"raw-7", "raw/bl", "deny"},
+		{"raw-8", model.ChainRawOutput, "deny"},
+	}
+	for i, w := range want {
+		p := raw[i]
+		if p.ID != w.id || p.Chain != w.chain || p.Action != w.action {
+			t.Errorf("rule %d = %s %s %s, want %+v", i, p.ID, p.Chain, p.Action, w)
+		}
+	}
+	if raw[4].Status != "disable" {
+		t.Errorf("disabled raw rule has status %q", raw[4].Status)
+	}
+	if raw[5].JumpTarget != "bl" {
+		t.Errorf("jump target = %q", raw[5].JumpTarget)
+	}
+	if !raw[1].Negated() || raw[1].Srcaddr[0] != "BAD" {
+		t.Errorf("negated source not kept: %v %v", raw[1].Srcaddr, raw[1].Conditions)
+	}
+	if raw[0].Srcintf[0] != "WAN" || raw[0].Dstintf[0] != "(any)" {
+		t.Errorf("interfaces %v → %v", raw[0].Srcintf, raw[0].Dstintf)
+	}
+	if raw[7].Srcintf[0] != "router" {
+		t.Errorf("raw output source = %v", raw[7].Srcintf)
+	}
+	if raw[6].UserChain() == false || raw[0].UserChain() || raw[7].UserChain() {
+		t.Error("UserChain: only custom raw chains are user chains")
+	}
+}
+
+// The raw table is no longer reported as unanalysed, and a custom raw chain gets its own warning.
+func TestMikrotikRawWarnings(t *testing.T) {
+	w := strings.Join(rawSite(t).Meta.Warnings, "|")
+	if strings.Contains(w, "firewall raw rules are not analysed") {
+		t.Errorf("raw still reported as not analysed: %s", w)
+	}
+	if !strings.Contains(w, `Raw chain "bl"`) {
+		t.Errorf("no warning for the custom raw chain: %s", w)
+	}
+}
+
+// Raw rules match before routing: they get no inferred destination zone and create no flows.
+func TestMikrotikRawDoesNotChangeZonesOrFlows(t *testing.T) {
+	with := rawSite(t)
+	without := buildText(t, "mikrotik", strings.Split(rawTestConfig, "/ip firewall raw")[0]+"/ip firewall filter\nadd action=accept chain=forward comment=ok\n")
+	if len(with.Flows) != len(without.Flows) {
+		t.Errorf("flows %d/%d: raw rules must not create flows", len(with.Flows), len(without.Flows))
+	}
+	for _, p := range with.Policies {
+		if p.Raw() && p.Dstintf[0] != "(any)" && p.Chain != model.ChainRawOutput {
+			t.Errorf("%s got an inferred destination zone %v", p.ID, p.Dstintf)
+		}
+	}
+}
+
+// An address list that only a raw rule uses is in use (the audit's object-unused reads used_in).
+func TestMikrotikRawCountsAsUsage(t *testing.T) {
+	s := rawSite(t)
+	if a, ok := s.Addresses["BAD"]; !ok || !slices.Contains(a.UsedIn, "raw-1") {
+		t.Errorf("BAD used_in = %v", s.Addresses["BAD"].UsedIn)
 	}
 }

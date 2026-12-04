@@ -441,8 +441,18 @@ func findPeer(sites []SiteCtx, from string, t *Tunnel, f traceFlow) (string, *Tu
 
 // hopPolicies is the ordered rule list a hop evaluates: the exported rules of
 // the forwarding path, then the vendor's implicit rules.
-func hopPolicies(c *Ctx) (rules, implicit []model.Policy, ignored int) {
+func hopPolicies(c *Ctx) (raw, rules, implicit []model.Policy, ignored int) {
 	for _, p := range c.Policies {
+		if p.Raw() {
+			// prerouting and custom (jump target) chains are evaluated first; raw output
+			// is traffic from the router itself
+			if p.Chain == model.ChainRawOutput {
+				ignored++
+			} else {
+				raw = append(raw, p)
+			}
+			continue
+		}
 		if p.Chain == "input" || p.Chain == "output" || p.UserChain() {
 			ignored++
 			continue
@@ -456,11 +466,14 @@ func hopPolicies(c *Ctx) (rules, implicit []model.Policy, ignored int) {
 			}
 		}
 	}
-	return rules, implicit, ignored
+	return raw, rules, implicit, ignored
 }
 
+// maxRawJumpDepth bounds jump chains in the raw table (RouterOS allows loops to be written).
+const maxRawJumpDepth = 8
+
 func evaluateHop(c *Ctx, hop *TraceHop, ingress, egress string, f traceFlow) {
-	rules, implicit, ignored := hopPolicies(c)
+	rawRules, rules, implicit, ignored := hopPolicies(c)
 	if ignored > 0 {
 		hop.Notes = append(hop.Notes, fmt.Sprintf("%d input/output/user-chain rules ignored (traffic to or from the router itself, or reached only by a jump)", ignored))
 	}
@@ -470,7 +483,7 @@ func evaluateHop(c *Ctx, hop *TraceHop, ingress, egress string, f traceFlow) {
 	}
 	var decisive *TracePolicy
 	var uncertainBefore []string
-	add := func(p model.Policy, isImplicit bool) {
+	add := func(p model.Policy, isImplicit bool) matchState {
 		st, why := matchPolicy(c, cat, p, ingress, egress, f)
 		tp := TracePolicy{ID: p.ID, Seq: p.Seq, Name: p.Name, Action: p.Action, Reason: why,
 			Synthesized: p.Tunnel, Implicit: isImplicit, Summary: p.Summary}
@@ -493,6 +506,9 @@ func evaluateHop(c *Ctx, hop *TraceHop, ingress, egress string, f traceFlow) {
 		case verdictOf(p.Action) == "":
 			tp.Status = TracePass
 			tp.Reason = "matches, action " + p.Action + " does not decide the packet"
+			if p.Action == model.ActionRawAccept || p.Action == model.ActionRawNotrack {
+				tp.Reason = "matches, leaves the raw table; the filter chains still apply"
+			}
 		default:
 			tp.Status = TraceDecisive
 			cp := tp
@@ -511,6 +527,47 @@ func evaluateHop(c *Ctx, hop *TraceHop, ingress, egress string, f traceFlow) {
 			}
 		}
 		hop.Policies = append(hop.Policies, tp)
+		return st
+	}
+	// RouterOS raw table: runs before connection tracking and the filter chains. A drop decides
+	// the packet; accept and notrack only leave the raw table.
+	if len(rawRules) > 0 {
+		if zc := c.Zones[ingress]; zc != nil && zc.Zone != nil && zc.Zone.Kind == "ipsec" {
+			hop.Notes = append(hop.Notes, "raw rules not evaluated: the packet arrives decrypted from a tunnel, and it is not certain that raw prerouting sees it again")
+		} else {
+			var runRaw func(chain string, depth int) bool // true: the raw stage is over
+			runRaw = func(chain string, depth int) bool {
+				for _, p := range rawRules {
+					if p.RawChain() != chain {
+						continue
+					}
+					if add(p, false) != mYes {
+						continue
+					}
+					switch {
+					case decisive != nil, p.Action == model.ActionRawAccept:
+						return true
+					case p.Action == model.ActionRawNotrack:
+						hop.Uncertain = true
+						hop.Notes = append(hop.Notes, fmt.Sprintf("raw rule #%s disables connection tracking for this packet: filter rules that match connection-state=new will not see it", p.ID))
+						return true
+					case p.Action == "return":
+						return false
+					case p.Action == "jump" && p.JumpTarget != "":
+						if depth >= maxRawJumpDepth {
+							hop.Uncertain = true
+							hop.Notes = append(hop.Notes, "raw jump chain too deep, not followed further")
+							return true
+						}
+						if runRaw(p.JumpTarget, depth+1) {
+							return true
+						}
+					}
+				}
+				return false
+			}
+			runRaw("prerouting", 0)
+		}
 	}
 	for _, p := range rules {
 		add(p, false)
