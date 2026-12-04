@@ -12,11 +12,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 - Multi-site overview with site and tunnel graph, readable reachability rules, token-based policy filter, light theme.
 - FortiGate multi-VDOM exports (one VDOM per site, the rest named in a warning), predefined services, `intrazone allow` zones, subnet and range phase-2 selectors, interface-address and static-route zone subnets.
 - pfSense/OPNsense: zone names from interface descriptions, floating rules and extra match conditions, interface-address and virtual-IP aliases, Latin-1 exports.
-- New warnings for things the parsers ignore or guess: skipped VDOMs, ignored PAN-OS rulebases, MikroTik tables outside the filter chain, pfSense destinations assumed to be on the WAN side, truncated path lists.
+- MikroTik `/ip firewall raw` support: raw rules are listed first in the policy table, the flow tester evaluates the raw prerouting stage before the filter rules (drop decides, `jump` is followed, `notrack` makes the hop uncertain), and an earlier raw drop removes a path it fully covers.
+- New warnings for things the parsers ignore or guess: skipped VDOMs, ignored PAN-OS rulebases, MikroTik mangle and IPv6 tables, pfSense destinations assumed to be on the WAN side, truncated path lists.
 
 ### Changed
 - Negated rule matches (`!` in MikroTik, `<not/>` in pfSense/OPNsense, PAN-OS negate flags) are kept as `negated=…` conditions. Paths skip such rules and the tracer marks them undecidable instead of treating them as plain matches.
 - MikroTik: user chains and `jump` targets no longer decide packets in trace or paths; `!list` and include/exclude interface lists are expanded; a masquerade rule with a destination or IPsec match no longer counts as NAT (NAT can be under-reported).
+- A rule covered by an earlier rule is always reported as shadowed; the separate "redundant" wording for a covering rule with the same action is gone.
 - A tunnel whose selector is `0.0.0.0/0` links only to another catch-all tunnel. An earlier deny that fully covers an accept now removes the reported path.
 - Secret redaction no longer hides `tls-*` settings such as `tls-min-version`; a bare `tls` key (static key blob) is still redacted.
 - Parse limits tightened (XML node limit 300,000), registering a vendor twice is an error, concurrent parses are bounded.

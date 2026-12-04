@@ -85,12 +85,16 @@ with plain-language summaries, address objects, VPN details and the config
 audit. With two or more sites selected, the overview shows reachable zone
 pairs across tunnels.
 
+![Overview of three sites and their tunnels, with the zone pairs that can reach each other](assets/rampart-multi-firewall-overview.png)
+
 The **Trace** section is a flow tester: enter source, destination, protocol and
 port and it lists every policy on the way, in rule order. The deciding rule is
 highlighted and later rules that also match are marked as shadowed. In a review
 of several firewalls the packet is followed through the tunnels. Routing comes
 from zone subnets and VPN selectors; NAT is not simulated, and rules that
 depend on users, schedules or unknown services are shown as "maybe".
+
+![Flow tester following a packet from a branch through the tunnel to the HQ file server](assets/rampart-trace.png)
 
 ![Policy table with plain-language summaries and findings](assets/rampart-policies.png)
 
@@ -127,6 +131,9 @@ or a substitute for testing on the device. Know what it does not model:
   routing table. Rules that depend on users, schedules or unknown services show as "maybe".
 - **Palo Alto PAN-OS is experimental.** The parser was written from the documented
   schema and a hand-made sample; there is no Panorama support and no hit counters.
+- **MikroTik mangle and IPv6 rules** are not analysed (a warning names them). The
+  raw table is: a raw `drop` is evaluated before the filter rules, while raw
+  `accept` and `notrack` never count as allow rules.
 - **FortiGate** shows one VDOM per site; pfSense/OPNsense outbound NAT is a
   heuristic; MikroTik rule IDs are positions in the export.
 
