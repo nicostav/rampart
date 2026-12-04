@@ -9,7 +9,7 @@ release is announced.
 ## Reporting a vulnerability
 
 Please do not open a public issue for a security problem. Send a private report
-to disroot@nicostav.com with:
+to security@nicostav.com with:
 
 - the version or image tag and how you run it,
 - what you did, what you expected and what happened,
