@@ -409,6 +409,27 @@ func hasAnyAtom(atoms []Atom) bool {
 	return false
 }
 
+// summarizeRaw words a RouterOS raw rule: it acts before routing and connection
+// tracking, so there is no destination zone and accept does not allow anything.
+func summarizeRaw(p model.Policy, src, dst, svc string) string {
+	in := ""
+	if !isAnyIntf(p.Srcintf) {
+		in = " arriving on " + strings.Join(p.Srcintf, ", ")
+	}
+	what := fmt.Sprintf("%s to %s on %s%s", src, dst, svc, in)
+	switch p.Action {
+	case "deny":
+		return "Drop " + what + " before connection tracking and the filter rules."
+	case model.ActionRawAccept:
+		return "Skip the remaining raw rules for " + what + "; the filter rules still apply."
+	case model.ActionRawNotrack:
+		return "Do not track connections for " + what + "; the filter rules still apply."
+	case "jump":
+		return "Continue in raw chain " + p.JumpTarget + " for " + what + "."
+	}
+	return "Raw rule (action " + p.Action + ", does not decide) for " + what + "."
+}
+
 // Summarize is base.py summarize() — the plain-language policy summary.
 func Summarize(p model.Policy) string {
 	svc := strings.Join(p.Service, ", ")
@@ -422,6 +443,9 @@ func Summarize(p model.Policy) string {
 	dst := strings.Join(p.Dstaddr, ", ")
 	if slices.Equal(p.Dstaddr, []string{"all"}) {
 		dst = "any address"
+	}
+	if p.Raw() {
+		return summarizeRaw(p, src, dst, svc)
 	}
 	verb := "Deny"
 	switch {
@@ -455,7 +479,8 @@ func deniedEarlier(c *Ctx, i int, acc model.Policy) bool {
 	var accSvc []Atom
 	loaded := false
 	for _, d := range c.Policies[:i] {
-		if d.Action != "deny" || d.Status == "disable" || d.Narrowed() || d.UserChain() || d.Chain != acc.Chain || d.ZoneScope != "" {
+		// a raw prerouting drop sees the packet before every filter chain
+		if d.Action != "deny" || d.Status == "disable" || d.Narrowed() || d.UserChain() || (d.Chain != acc.Chain && d.Chain != model.ChainRawPrerouting) || d.ZoneScope != "" {
 			continue
 		}
 		if !intfCovers(d.Srcintf, acc.Srcintf) || !intfCovers(d.Dstintf, acc.Dstintf) {

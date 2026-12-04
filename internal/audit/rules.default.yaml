@@ -82,7 +82,7 @@ rules:
     vendor: any
     category: policy
     severity: medium
-    title: "Shadowed / redundant rule"
+    title: "Shadowed rule"
     cis: "CIS: no shadowed or duplicate rules (first-match)"
 
   # ---- object rules ----

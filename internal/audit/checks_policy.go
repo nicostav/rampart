@@ -157,7 +157,7 @@ func checkPolicyUnknownObject(site *model.Site, _ *fwanalysis.Ctx, _ any) []mode
 
 // checkPolicyShadowed implements first-match shadowing: policy i is reported
 // when an earlier enabled policy j (same chain) matches a superset of its
-// traffic — then i is unreachable (different action) or redundant (same).
+// traffic — then i is shadowed, whatever the actions are.
 func checkPolicyShadowed(site *model.Site, ctx *fwanalysis.Ctx, _ any) []model.Finding {
 	var out []model.Finding
 	if ctx == nil || ctx.Obj == nil {
@@ -176,11 +176,8 @@ func checkPolicyShadowed(site *model.Site, ctx *fwanalysis.Ctx, _ any) []model.F
 		pi := newPolicyInfo(ctx, sub)
 		for _, cover := range byChain[sub.Chain] {
 			if cover.pol.Terminal() && cover.covers(pi) {
-				verb := "shadowed: all its traffic is already matched by earlier policy " + cover.pol.ID
-				if cover.pol.Action == sub.Action {
-					verb = "redundant: fully covered by earlier policy " + cover.pol.ID + " (same action)"
-				}
-				f := fmtFinding(polRef(sub), "%s", verb)
+				// one wording whatever the action of the covering rule: the packet never reaches this rule
+				f := fmtFinding(polRef(sub), "shadowed: all its traffic is already matched by earlier policy %s", cover.pol.ID)
 				f.Related = polRef(cover.pol)
 				out = append(out, f)
 				break

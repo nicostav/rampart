@@ -409,23 +409,7 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		if chain == "" {
 			chain = "forward"
 		}
-		// "!" in address / address-list / protocol / dst-port inverts that match: strip it so the
-		// objects resolve, and record that the rule matches everything except what it lists
-		e = maps.Clone(e)
-		var negated []string
-		for _, n := range []struct {
-			side string
-			keys []string
-		}{{"source", []string{"src-address", "src-address-list"}}, {"destination", []string{"dst-address", "dst-address-list"}}, {"service", []string{"protocol", "dst-port"}}} {
-			for _, k := range n.keys {
-				if v, ok := strings.CutPrefix(e[k], "!"); ok {
-					e[k] = v
-					if !slices.Contains(negated, model.NegatedCond(n.side)) {
-						negated = append(negated, model.NegatedCond(n.side))
-					}
-				}
-			}
-		}
+		e, negated := mtStripNegation(e)
 		var srcintf, dstintf []string
 		switch chain {
 		case "input":
@@ -555,6 +539,21 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		})
 	}
 
+	rawPolicies := mtRawPolicies(tree, obj)
+	rawUser := map[string]int{}
+	var rawOrder []string
+	for _, p := range rawPolicies {
+		if p.UserChain() {
+			if rawUser[p.RawChain()] == 0 {
+				rawOrder = append(rawOrder, p.RawChain())
+			}
+			rawUser[p.RawChain()]++
+		}
+	}
+	for _, c := range rawOrder {
+		warnings = append(warnings, fmt.Sprintf("Raw chain %q (%d rules) is reached only via jump rules; the flow tester follows the jumps, paths and audit checks do not.", c, rawUser[c]))
+	}
+
 	userChains := map[string]int{}
 	var chainOrder []string
 	for _, p := range policies {
@@ -574,7 +573,6 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		path []string
 		what string
 	}{
-		{[]string{"ip", "firewall", "raw"}, "/ip firewall raw rules"},
 		{[]string{"ip", "firewall", "mangle"}, "/ip firewall mangle rules"},
 		{[]string{"ipv6", "firewall", "filter"}, "IPv6 firewall filter rules"},
 		{[]string{"ipv6", "firewall", "raw"}, "IPv6 firewall raw rules"},
@@ -662,6 +660,14 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			mtMatchCounters(nonTunnel, rows, &warnings)
 			// write back by seq (non-tunnel policies are the first len(nonTunnel))
 			copy(policies, nonTunnel)
+		}
+	}
+
+	// raw rules come first: they are evaluated before the filter chains
+	if len(rawPolicies) > 0 {
+		policies = append(slices.Clone(rawPolicies), policies...)
+		for i := range policies {
+			policies[i].Seq = i + 1
 		}
 	}
 
@@ -772,8 +778,8 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	}
 	for pi := range policies {
 		p := &policies[pi]
-		if p.Tunnel {
-			continue
+		if p.Tunnel || p.Raw() {
+			continue // raw rules match before routing: an unset interface really means any
 		}
 		for _, side := range []struct {
 			ifaces *[]string
@@ -914,7 +920,7 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	var flows []model.Flow
 	fwd, rtr := false, false
 	for _, p := range policies {
-		if p.Tunnel {
+		if p.Tunnel || p.Raw() {
 			continue
 		}
 		chain := p.Chain
@@ -1155,6 +1161,100 @@ func mtUnmodelledConditions(e map[string]string) []string {
 		if v := e[k]; v != "" {
 			out = append(out, k+"="+v)
 		}
+	}
+	return out
+}
+
+// mtStripNegation removes the "!" that inverts an address / address-list / protocol / dst-port
+// match, so the objects resolve, and records which sides the rule inverts (it matches
+// everything except what it lists).
+func mtStripNegation(e map[string]string) (map[string]string, []string) {
+	e = maps.Clone(e)
+	var negated []string
+	for _, n := range []struct {
+		side string
+		keys []string
+	}{{"source", []string{"src-address", "src-address-list"}}, {"destination", []string{"dst-address", "dst-address-list"}}, {"service", []string{"protocol", "dst-port"}}} {
+		for _, k := range n.keys {
+			if v, ok := strings.CutPrefix(e[k], "!"); ok {
+				e[k] = v
+				if !slices.Contains(negated, model.NegatedCond(n.side)) {
+					negated = append(negated, model.NegatedCond(n.side))
+				}
+			}
+		}
+	}
+	return e, negated
+}
+
+// rawActions maps a /ip firewall raw action to a policy action. Only drop decides the packet:
+// accept and notrack leave the raw table and the filter chains still apply, so they never
+// get the action "accept".
+var rawActions = map[string]string{"drop": "deny", "accept": model.ActionRawAccept, "notrack": model.ActionRawNotrack}
+
+// mtRawPolicies reads /ip firewall raw into policies of the raw chains, in export order. Raw
+// rules see the packet before routing, so they have no out-interface (prerouting) and match the
+// pre-NAT destination.
+func mtRawPolicies(tree *mtNode, obj *mtObjects) []model.Policy {
+	var out []model.Policy
+	for i, e := range mtSec(tree, "ip", "firewall", "raw").Entries {
+		e, negated := mtStripNegation(e)
+		chain := e["chain"]
+		if chain == "" {
+			chain = "prerouting"
+		}
+		action := rawActions[e["action"]]
+		if action == "" {
+			action = e["action"] // jump, return, log, passthrough, add-*-to-address-list: do not decide
+		}
+		srcintf := orDefault(mtSplitList(e["in-interface-list"]), mtSplitList(e["in-interface"]), []string{"(any)"})
+		dstintf := []string{"(any)"}
+		if chain == "output" {
+			srcintf = []string{"router"}
+			dstintf = orDefault(mtSplitList(e["out-interface-list"]), mtSplitList(e["out-interface"]), []string{"(any)"})
+		}
+		var srcaddr, dstaddr []string
+		if a := e["src-address"]; a != "" {
+			srcaddr = append(srcaddr, a)
+		}
+		srcaddr = append(srcaddr, mtSplitList(e["src-address-list"])...)
+		if a := e["dst-address"]; a != "" {
+			dstaddr = append(dstaddr, a)
+		}
+		dstaddr = append(dstaddr, mtSplitList(e["dst-address-list"])...)
+		for _, cidr := range []string{e["src-address"], e["dst-address"]} {
+			if cidr != "" {
+				obj.describeAddress(cidr)
+			}
+		}
+		if srcaddr == nil {
+			srcaddr = []string{"all"}
+		}
+		if dstaddr == nil {
+			dstaddr = []string{"all"}
+		}
+		svc := obj.serviceName(e)
+		obj.registerService(svc, e)
+		status := "enable"
+		if e["disabled"] == "yes" {
+			status = "disable"
+		}
+		logtraffic := "disable"
+		if e["log"] == "yes" {
+			logtraffic = "all"
+		}
+		cond := append(mtUnmodelledConditions(e), negated...)
+		pol := model.Policy{
+			ID: fmt.Sprintf("raw-%d", i+1), Name: e["comment"], Chain: model.RawChainPrefix + chain,
+			Srcintf: srcintf, Dstintf: dstintf, Srcaddr: srcaddr, Dstaddr: dstaddr,
+			Service: []string{svc}, Action: action, Status: status,
+			Groups: []string{}, Users: []string{}, Nat: "disable",
+			Logtraffic: logtraffic, Comments: e["comment"], Conditions: cond,
+		}
+		if e["action"] == "jump" {
+			pol.JumpTarget = e["jump-target"]
+		}
+		out = append(out, pol)
 	}
 	return out
 }

@@ -1358,8 +1358,7 @@ function shadowIndex() {
   return val;
 }
 function shadowChip(f) {
-  const redundant = f.text.startsWith("redundant");
-  const label = `${redundant ? "redundant, covered by" : "shadowed by"} #${f.by} · ${ruleLabel(f.by)}`;
+  const label = `shadowed by #${f.by} · ${ruleLabel(f.by)}`;
   const s = el("span", `flag link sev-${f.severity}`, label);
   s.dataset.flag = "policy-shadowed";
   s.tabIndex = 0;
