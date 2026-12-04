@@ -13,6 +13,20 @@ render under the SSL-VPN card, OPNsense WireGuard under WireGuard.
 synthesized from `protocol`/`dst-port`. An optional counters JSON (list of
 `{"comment"|"action", "bytes"}` rows) is matched by comment, else by rule order.
 
+The **raw table** (`/ip firewall raw`) runs before connection tracking and the
+filter chains, and is listed first in the policy table (chain `raw/prerouting`,
+`raw/output` or `raw/<custom>`, ids `raw-N`). A raw `drop` is a deny that sees
+the packet first: the flow tester evaluates it before the filter rules (which
+then show as shadowed), and an earlier raw drop that fully covers a forward
+accept removes the reported path. Raw `accept` and `notrack` only leave the raw
+table, so they never count as allow rules; a matching `notrack` marks the hop
+uncertain, because filter rules for new connections may not see the packet.
+`jump` into a custom raw chain is followed by the tester (depth-limited);
+paths and audit checks ignore custom raw chains. Raw output rules are about the
+router itself and not traced. Traffic arriving decrypted from a tunnel is not
+run through raw (it is unclear whether raw prerouting sees it again); the hop
+says so. Mangle and IPv6 tables are still not analysed (a warning names them).
+
 **PAN-OS** (`panos`): parse the XML configuration export of a single firewall
 (web UI *Export named configuration snapshot*, or
 `/api/?type=export&category=configuration`). One virtual system is shown
