@@ -44,6 +44,7 @@
   --series-5: #e07ba4; --series-6: #4ca64c; --series-7: #9085e9;
   --focus-neutral: rgba(255, 255, 255, 0.25);
   --scrim: rgba(0, 0, 0, 0.6);
+  --focus: var(--brand);
 }
 
 /* Light theme: same token names, values from design/tokens.css. Chartreuse is too light to read
@@ -58,6 +59,7 @@
   --success: #15803d; --warning: #b45309; --error: #c81e1e;
   --focus-neutral: rgba(0, 0, 0, 0.3);
   --scrim: rgba(0, 0, 0, 0.35);
+  --focus: var(--brand-ink);
 }
 
 * { box-sizing: border-box; }
@@ -128,29 +130,48 @@ a:hover { color: var(--brand-ink-hover); }
 
 #map, #policies, #objects, #vpn, #overview { scroll-margin-top: 72px; /* clears the 56px sticky top bar */ }
 
-/* ---------- controls (design system: pill primary, 6px secondary, hairline) ---------- */
+/* ---------- controls (v2: 2px radius, 32px tall, hairline strong edge, brand edge for focus) ---------- */
 button, select, input {
-  font: inherit; font-size: 14px; color: var(--text); background: var(--surface-1);
-  border: var(--border-w) solid var(--border-strong); border-radius: var(--radius-sm); padding: 5px 10px;
+  font: inherit; font-size: 14px; color: var(--text); background: transparent;
+  border: var(--border-w) solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 12px; height: 32px;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
 }
+input, select { background: var(--bg); }
 button { cursor: pointer; }
-button:hover { background: var(--surface-3); }
+button:hover { background: var(--surface-hover); }
 button.primary, .btn-primary {
-  background: var(--brand); border-color: var(--brand); color: var(--text-on-brand);
-  border-radius: var(--radius-pill); font-weight: 600; padding: 6px 16px;
+  background: var(--brand); border-color: var(--brand); color: var(--text-on-brand); font-weight: 500;
 }
-button.primary:hover, .btn-primary:hover { background: var(--brand-ink-hover); }
+button.primary:hover, .btn-primary:hover { background: var(--brand); filter: brightness(1.08); }
 button.ghost, .btn-ghost { background: transparent; border-color: transparent; color: var(--text-light); }
-button.ghost:hover, .btn-ghost:hover { background: var(--surface-2); color: var(--text-strong); }
+button.ghost:hover, .btn-ghost:hover { background: var(--surface-hover); color: var(--text-strong); }
 button.danger { color: var(--error); }
-button.danger:hover { background: var(--surface-hover); }
 button:disabled { opacity: 0.45; cursor: default; }
+/* buttons inside table rows are one step smaller; bare text buttons (below) opt out of the height */
+td button { height: 28px; padding: 0 10px; font-size: 13px; }
+.tabs button, .map-toggle button, .menu button, .select-menu button, .ftoken-x, .ftoken-copy, button.used-rule, button.used-toggle,
+.file-table .use, .file-table .del, .ref-link { height: auto; }
 #fw-table tr.row-disabled td:first-child, #fw-table tr.row-disabled .pname { opacity: 0.45; }
 #fw-table tr.row-disabled input[type=checkbox] { cursor: not-allowed; }
-:focus-visible { outline: 2px solid var(--brand-glow); outline-offset: 1px; border-color: var(--brand); }
-input:focus, select:focus { border-color: var(--brand); outline: 2px solid var(--brand-glow); }
-/* checkboxes keep the brand fill when checked, but no green ring when focused/hovered */
-input[type=checkbox]:focus, input[type=checkbox]:focus-visible { border-color: transparent; outline-color: var(--focus-neutral); }
+/* focus: solid brand edge plus a 1px inset ring on bordered controls, a 2px brand outline elsewhere; no glow.
+   --focus is the brand fill on dark; on light it is the brand ink, because chartreuse is under 3:1 on white. */
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+button:focus-visible, input:focus, select:focus, .select-btn[aria-expanded="true"] {
+  outline: none; border-color: var(--focus); box-shadow: inset 0 0 0 1px var(--focus);
+}
+/* checkbox: 14px, 2px radius, brand fill when checked */
+input[type=checkbox] {
+  appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 14px; height: 14px; padding: 0; margin: 0;
+  background: var(--bg); cursor: pointer;
+}
+input[type=checkbox]:checked { background: var(--brand); border-color: var(--brand); }
+input[type=checkbox]:checked::after {
+  content: ""; position: absolute; left: 4px; top: 0; width: 3px; height: 8px;
+  border: solid var(--text-on-brand); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+input[type=checkbox]:focus, input[type=checkbox]:focus-visible { box-shadow: none; outline: 2px solid var(--focus); outline-offset: 1px; }
+input[type=checkbox]:focus:not(:focus-visible) { outline: none; border-color: var(--border-strong); }
+input[type=checkbox]:checked:focus:not(:focus-visible) { border-color: var(--brand); }
 label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-light); }
 
 main { padding: var(--space-4); padding-bottom: var(--space-6); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-content: start; }
@@ -203,7 +224,6 @@ main { padding: var(--space-4); padding-bottom: var(--space-6); display: grid; g
 .chip .t { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: var(--letter-mono); }
 .chip.warn { border-color: var(--error); color: var(--error); }
 .chip.missing { border-style: dashed; color: var(--text-light); }
-.chip:focus-visible, .zone:focus-visible { outline: 2px solid var(--brand-glow); outline-offset: 1px; }
 
 .edge { fill: none; stroke: var(--edge); stroke-width: 2; opacity: .75; pointer-events: stroke; cursor: pointer; }
 .edge.all { stroke: var(--error); }
@@ -223,12 +243,12 @@ marker path { fill: context-stroke; }
 .filters input[type=search] { min-width: 280px; }
 .filterbox {
   position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 420px; max-width: 760px;
-  min-height: 38px; padding: 4px 10px; border: var(--border-w) solid var(--border-strong); border-radius: var(--radius-sm);
-  background: var(--surface-1); font-size: 14px; cursor: text;
+  min-height: 32px; padding: 1px 10px; border: var(--border-w) solid var(--border-strong); border-radius: var(--radius-sm);
+  background: var(--bg); font-size: 14px; cursor: text;
 }
 .filterbox::before { content: "⌕"; color: var(--muted); font-size: 18px; line-height: 1; margin-right: 2px; }
-.filterbox:focus-within { outline: 2px solid var(--brand-glow); outline-offset: 1px; border-color: var(--brand); }
-.filterbox input { flex: 1 1 160px; min-width: 160px; border: 0; outline: 0; box-shadow: none; background: transparent; padding: 4px 2px; font-size: 14px; }
+.filterbox:focus-within { border-color: var(--focus); box-shadow: inset 0 0 0 1px var(--focus); }
+.filterbox input { flex: 1 1 160px; min-width: 160px; height: 28px; border: 0; outline: 0; box-shadow: none; background: transparent; padding: 0 2px; font-size: 14px; }
 .filter-tokens { display: contents; }
 .ftoken-copy { margin-left: auto; padding: 2px 10px; font-size: 12px; color: var(--text-light); background: var(--surface-2); border: var(--border-w) solid var(--border-strong); border-radius: var(--radius-sm); cursor: pointer; }
 .ftoken-copy:hover { color: var(--text); }
@@ -442,7 +462,7 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 #matrix table.matrix { width: auto; }
 #matrix th.zone-h { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; height: 110px; font-weight: 600; }
 #matrix td.mx { min-width: 46px; text-align: center; cursor: pointer; font-variant-numeric: tabular-nums; border-radius: var(--radius-sm); }
-#matrix td.mx:hover { outline: 2px solid var(--brand-glow); }
+#matrix td.mx:hover { outline: 2px solid var(--focus); outline-offset: -2px; }
 #matrix td.mx.empty { color: var(--muted); cursor: default; }
 #matrix td.mx.empty:hover { outline: none; }
 #matrix th.row-h { white-space: nowrap; font-weight: 600; }
@@ -456,7 +476,7 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 .login-card h1 { font: 600 15px/20px var(--font-sans); text-align: center; }
 .login-card form { display: grid; gap: 12px; }
 .login-card label { display: grid; gap: 6px; font-size: 13px; }
-.login-card input { width: 100%; padding: 8px 12px; }
+.login-card input { width: 100%; }
 .login-error { color: var(--error); font-size: 13px; min-height: 1.2em; font-family: var(--font-mono); }
 
 .dash-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); justify-content: space-between; }
@@ -470,7 +490,7 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 .dialog h3 { margin: 0 0 12px; color: var(--text-strong); font: 500 20px/26px var(--font-serif); }
 .dialog form, .dialog .dialog-body { display: grid; gap: 12px; }
 .dialog label { display: grid; gap: 6px; font-size: 13px; }
-.dialog input, .dialog select { width: 100%; padding: 8px 12px; }
+.dialog input, .dialog select { width: 100%; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .fw-table input[type=checkbox] { accent-color: var(--brand); }
 /* uniform row height: fixed column layout, no wrapping — long names ellipsize, controls stay one line */
@@ -491,9 +511,8 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 .menu button.danger { color: var(--error); }
 .menu button.danger:hover { background: var(--surface-hover); }
 /* custom select dropdown (select.js replaces the native <select>, whose popup highlight can't be recolored) */
-.select-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 110px; text-align: left; }
+.select-btn { background: var(--bg); display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 110px; text-align: left; }
 .select-btn::after { content: "▾"; font-size: 10px; color: var(--text-light); }
-.select-btn[aria-expanded="true"] { border-color: var(--brand); outline: 2px solid var(--brand-glow); }
 .select-btn:disabled { opacity: 0.45; cursor: default; }
 /* own class, not .menu: dashboard.js hides all ".menu" elements on outside clicks
    z-index above .dialog-overlay (100) so the dropdown stays clickable inside dialogs */
