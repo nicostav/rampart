@@ -351,6 +351,8 @@ function selectView(v) {
     $("#subtitle").textContent = parts.join(" · ");
     $("#subtitle").title = `${m.vendor || "?"} · sources: ${m.sources.join(", ")} · generated ${m.generated}` +
       (m.counters ? " · hit counters attached" : "");
+    $("#side-name").textContent = m.hostname || v;
+    $("#side-meta").textContent = m.vendor || "";
     $("#map-title").textContent = `Network derived from policies (${DATA.zones.length} zones)`;
     selectSection(state.section);
   }

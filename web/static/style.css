@@ -85,15 +85,15 @@ a:hover { color: var(--brand-ink-hover); }
    the same four section links (only the active state changes). */
 .app-shell { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); min-height: 100vh; }
 .topbar {
-  position: sticky; top: 0; z-index: 10; height: 56px;
+  position: sticky; top: 0; z-index: 10; height: 48px;
   display: flex; align-items: stretch; gap: var(--space-4);
   padding: 0 var(--space-4); background: var(--surface-1); border-bottom: var(--border-w) solid var(--border);
 }
 .topbar .brand { display: flex; align-items: center; gap: 10px; }
-.topbar .brand img { height: 26px; width: 26px; display: block; }
+.topbar .brand img { height: 22px; width: 22px; display: block; }
 .topbar a.brand { color: var(--text-strong); text-decoration: none; }
 .topbar .brand h1 { font: 600 15px/20px var(--font-sans); }
-/* The bar is a fixed 56px, so nothing in it may wrap: labels stay on one line, the tab strip
+/* The bar is a fixed 48px, so nothing in it may wrap: labels stay on one line, the tab strip
    scrolls sideways when many sites do not fit (selectView keeps the active tab in view), and the
    subtitle is the first thing to give way (flex-shrink 100, ellipsis). */
 .topbar > * { flex: none; }
@@ -104,31 +104,34 @@ a:hover { color: var(--brand-ink-hover); }
 .topbar .tabs button { height: 100%; }
 .topbar .ghost { white-space: nowrap; }
 /* link inside a tab bar (e.g. the always-first "Firewalls" tab) shares the tab look */
-.tabs a { display: inline-flex; align-items: center; padding: 6px 12px; color: var(--text-light); font-size: 14px; border-bottom: 2px solid transparent; }
+.tabs a { display: inline-flex; align-items: center; padding: 0 12px; color: var(--text-light); font: 500 13px/18px var(--font-sans); border-bottom: 2px solid transparent; }
 .tabs a:hover { color: var(--text-strong); }
 .topbar .tabs a { height: 100%; }
 .topbar-side { margin-left: auto; display: flex; align-items: center; gap: var(--space-3); flex: 0 100 auto; min-width: 90px; /* = Log out button + gap: the subtitle collapses to nothing before anything else gives way */ }
 .topbar-side .muted { font-size: 12px; max-width: 360px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
 .topbar-side > :not(.muted) { white-space: nowrap; flex: none; }
-.topbar-side a { color: var(--text-light); font-size: 14px; padding: 7px 10px; border-radius: var(--radius-sm); text-decoration: none; }
+.topbar-side a { color: var(--text-light); font-size: 14px; padding: 7px 10px; border-radius: var(--radius-none); text-decoration: none; }
 .topbar-side a:hover { background: var(--surface-2); color: var(--text-strong); }
 .topbar-side .ghost { text-align: left; }
-.app-body { display: grid; grid-template-columns: 250px minmax(0, 1fr); min-height: 0; }
+.app-body { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 0; }
 .app-body.no-sidebar { grid-template-columns: minmax(0, 1fr); }
 .sidebar {
-  position: sticky; top: 56px; height: calc(100vh - 56px); display: flex; flex-direction: column; gap: var(--space-4);
-  padding: var(--space-4) var(--space-3); background: var(--surface-1); border-right: var(--border-w) solid var(--border);
+  position: sticky; top: 48px; height: calc(100vh - 48px); display: flex; flex-direction: column;
+  padding: 0; overflow-y: auto; background: var(--surface-1); border-right: var(--border-w) solid var(--border);
 }
-.side-nav { display: grid; gap: 2px; }
+.side-site { padding: 16px 20px; border-bottom: var(--border-w) solid var(--border); }
+.side-name { font: 500 15px/20px var(--font-serif); color: var(--text-strong); overflow-wrap: anywhere; }
+.side-meta { margin-top: 2px; font: 400 11px/16px var(--font-mono); color: var(--text-muted); overflow-wrap: anywhere; }
+.side-nav { display: grid; gap: 0; padding: 8px 0; }
 .side-nav a {
-  padding: 7px 10px; border-radius: var(--radius-sm); color: var(--text-light);
-  font-size: 14px; text-decoration: none;
+  padding: 7px 20px 7px 18px; border-left: 2px solid transparent; color: var(--text-light);
+  font-size: 13px; text-decoration: none;
 }
-.side-nav a:hover { background: var(--surface-2); color: var(--text-strong); }
-.side-nav a.active { color: var(--brand-ink); background: var(--brand-subtle); font-weight: 600; }
+.side-nav a:hover { background: var(--surface-hover); color: var(--text-strong); }
+.side-nav a.active { color: var(--brand-ink); border-left-color: var(--brand); font-weight: 500; }
 .content { min-width: 0; }
 
-#map, #policies, #objects, #vpn, #overview { scroll-margin-top: 72px; /* clears the 56px sticky top bar */ }
+#map, #policies, #objects, #vpn, #overview { scroll-margin-top: 64px; /* clears the 48px sticky top bar */ }
 
 /* ---------- controls (v2: 2px radius, 32px tall, hairline strong edge, brand edge for focus) ---------- */
 button, select, input {
@@ -382,9 +385,9 @@ button.used-toggle:hover { background: transparent; text-decoration: underline; 
 
 /* ---------- view tabs (underline tabs, chartreuse active indicator) ---------- */
 .tabs { display: inline-flex; gap: 2px; border-bottom: var(--border-w) solid var(--border); }
-.tabs button { border: 0; border-radius: 0; padding: 6px 12px; background: transparent; color: var(--text-light); border-bottom: 2px solid transparent; }
+.tabs button { border: 0; border-radius: 0; padding: 0 12px; font: 500 13px/18px var(--font-sans); background: transparent; color: var(--text-light); border-bottom: 2px solid transparent; }
 .tabs button:hover { color: var(--text-strong); background: transparent; }
-.tabs button[aria-selected="true"] { color: var(--brand-ink); border-bottom-color: var(--brand); font-weight: 600; background: transparent; }
+.tabs button[aria-selected="true"] { color: var(--text-strong); border-bottom-color: var(--brand); background: transparent; }
 .site-nav { display: inline-flex; gap: var(--space-3); }
 .site-nav a { color: var(--text-light); font-size: 14px; }
 .note { font-size: 12px; margin: 8px 2px 0; color: var(--text-light); }
@@ -577,7 +580,7 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 
 /* ---------- admin pages: tenants / users / audit log ---------- */
 /* link tabs (multi-page nav) share the button-tab look */
-.tabs a[aria-selected="true"] { color: var(--brand-ink); border-bottom-color: var(--brand); font-weight: 600; }
+.tabs a[aria-selected="true"] { color: var(--text-strong); border-bottom-color: var(--brand); }
 .admin-table tbody td { vertical-align: middle; }
 .admin-table.no-counts .c-count { display: none; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 4px; }
