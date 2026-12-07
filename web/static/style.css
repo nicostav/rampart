@@ -1,33 +1,35 @@
-/* fw-reviewer UI — Nodath design system, dark-only.
-   Tokens inlined from design/tokens/ (see design/README.md); fonts self-hosted
-   in fonts.css. All rendering class names used by app.js/dashboard.js are kept. */
+/* Rampart UI — Nodath design system v2 (see design/README.md and design/v2-migration/MIGRATION.md).
+   Tokens mirror design/tokens.css; fonts are self-hosted in fonts.css. The app keeps its own
+   semantic aliases (--page, --surface-*, --muted …) and points them at the v2 tokens.
+   All rendering class names used by app.js/dashboard.js/admin.js are kept. */
 
 :root {
   color-scheme: dark;
-  /* surfaces */
-  --bg: #121212; --bg-elev-1: #171717; --bg-elev-2: #1c1c1c; --bg-elev-3: #242424; --bg-elev-4: #2e2e2e;
-  /* brand accent */
-  --brand: #95c623; --brand-link: #95c623; --brand-link-hover: #aed84d;
-  --brand-glow: rgba(149, 198, 35, 0.3); --brand-subtle: #1c1f14;
+  /* two planes + one state: page ground, raised surface, hover */
+  --bg: #121212; --surface: #1a1a1a; --surface-hover: #222222;
+  /* brand accent: --brand fills, --brand-ink is the text form */
+  --brand: #95c623; --brand-ink: #95c623; --brand-ink-hover: #aed84d; --brand-subtle: #1c1f14;
   /* text */
-  --text-strong: #ffffff; --text: #fafafa; --text-light: #b4b4b4; --text-muted: #6a6a6a; --text-on-brand: #121212;
-  /* lines */
-  --border: rgba(255, 255, 255, 0.09); --border-strong: #262626; --border-w: 1px;
-  /* status */
-  --success: #22c55e; --warning: #f59e0b; --error: #ef4444;
+  --text-strong: #ffffff; --text: #ececec; --text-light: #b4b4b4; --text-muted: #8f8f8f; --text-on-brand: #121212;
+  /* lines: hairline for structure, strong edge for controls only */
+  --border: rgba(255, 255, 255, 0.10); --border-strong: #6b6b6b; --border-w: 1px; --border-w-accent: 2px;
+  /* status: state only, always paired with a word */
+  --success: #22c55e; --warning: #f59e0b; --error: #f05252;
   /* type */
-  --font-display: 'Space Grotesk', Inter, system-ui, sans-serif;
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-serif: 'Source Serif 4', Georgia, serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
-  --text-body: 16px; --text-label: 13px; --lh-body: 1.5; --letter-mono: 0.06em;
-  /* spacing / radius */
-  --space-1: 4px; --space-2: 8px; --space-3: 16px; --space-4: 24px; --space-5: 32px;
-  --radius-pill: 9999px; --radius-sm: 6px; --radius-md: 10px; --radius-lg: 16px;
+  --letter-mono: 0.06em;
+  /* spacing: the app's own scale (v2's 4/8/12/16/24/32/48 are used as literals where the spec asks) */
+  --space-1: 4px; --space-2: 8px; --space-3: 16px; --space-4: 24px; --space-5: 32px; --space-6: 32px; --space-7: 48px;
+  /* radius: containers are square, controls 2px, radios stay round */
+  --radius-none: 0; --radius-sm: 2px;
 
   /* semantic aliases used by the app */
   --page: var(--bg);
-  --surface-1: var(--bg-elev-1);
-  --surface-2: var(--bg-elev-2);
-  --surface-3: var(--bg-elev-3);
+  --surface-1: var(--surface);
+  --surface-2: var(--surface);
+  --surface-3: var(--surface-hover);
   --text-primary: var(--text);
   --text-secondary: var(--text-light);
   --muted: var(--text-muted);
@@ -44,19 +46,16 @@
   --scrim: rgba(0, 0, 0, 0.6);
 }
 
-/* Light theme: same token names, so no component rule changes. Rules of the dark system carry
-   over — achromatic surface ladder (hover/pressed step one rung along it), hairline borders,
-   no shadows, a single chartreuse accent. Chartreuse is too light to read as text on white, so
-   --brand-link (text, links, active labels) is a dark olive of the same hue, while --brand
-   stays the fill/underline colour (dark --text-on-brand text on it is 9:1). */
+/* Light theme: same token names, values from design/tokens.css. Chartreuse is too light to read
+   as text on white, so --brand-ink (text, links, active labels) is a dark olive of the same hue
+   while --brand stays the fill/underline colour. */
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #f3f3f3; --bg-elev-1: #f8f8f8; --bg-elev-2: #ffffff; --bg-elev-3: #ececec; --bg-elev-4: #e0e0e0;
-  --brand-link: #4d6b0a; --brand-link-hover: #384f06;
-  --brand-glow: rgba(110, 150, 20, 0.4); --brand-subtle: #eaf2d3;
-  --text-strong: #000000; --text: #171717; --text-light: #4a4a4a; --text-muted: #6b6b6b;
-  --border: rgba(0, 0, 0, 0.12); --border-strong: #d2d2d2;
-  --success: #15803d; --warning: #b45309; --error: #dc2626;
+  --bg: #f5f5f4; --surface: #ffffff; --surface-hover: #ececea;
+  --brand-ink: #4d6b0a; --brand-ink-hover: #384f06; --brand-subtle: #eaf2d3;
+  --text-strong: #000000; --text: #171717; --text-light: #474745; --text-muted: #646462;
+  --border: rgba(0, 0, 0, 0.11); --border-strong: #858583;
+  --success: #15803d; --warning: #b45309; --error: #c81e1e;
   --focus-neutral: rgba(0, 0, 0, 0.3);
   --scrim: rgba(0, 0, 0, 0.35);
 }
@@ -64,14 +63,14 @@
 * { box-sizing: border-box; }
 body {
   margin: 0; background: var(--page); color: var(--text-primary);
-  font: var(--text-body)/var(--lh-body) var(--font-display);
+  font: var(--text-body)/var(--lh-body) var(--font-sans);
 }
 h1 { font-size: 20px; margin: 0; font-weight: 600; letter-spacing: -0.01em; }
 h2 { font-size: 16px; margin: 0; font-weight: 600; }
 h3 { font-weight: 600; }
 code, .mono { font-family: var(--font-mono); font-size: 12px; }
-a { color: var(--brand-link); text-decoration: none; }
-a:hover { color: var(--brand-link-hover); }
+a { color: var(--brand-ink); text-decoration: none; }
+a:hover { color: var(--brand-ink-hover); }
 .muted { color: var(--text-secondary); }
 [hidden] { display: none !important; }
 
@@ -121,7 +120,7 @@ a:hover { color: var(--brand-link-hover); }
   font-size: 14px; text-decoration: none;
 }
 .side-nav a:hover { background: var(--surface-2); color: var(--text-strong); }
-.side-nav a.active { color: var(--brand-link); background: var(--brand-subtle); font-weight: 600; }
+.side-nav a.active { color: var(--brand-ink); background: var(--brand-subtle); font-weight: 600; }
 .content { min-width: 0; }
 
 #map, #policies, #objects, #vpn, #overview { scroll-margin-top: 72px; /* clears the 56px sticky top bar */ }
@@ -137,11 +136,11 @@ button.primary, .btn-primary {
   background: var(--brand); border-color: var(--brand); color: var(--text-on-brand);
   border-radius: var(--radius-pill); font-weight: 600; padding: 6px 16px;
 }
-button.primary:hover, .btn-primary:hover { background: var(--brand-link-hover); }
+button.primary:hover, .btn-primary:hover { background: var(--brand-ink-hover); }
 button.ghost, .btn-ghost { background: transparent; border-color: transparent; color: var(--text-light); }
 button.ghost:hover, .btn-ghost:hover { background: var(--surface-2); color: var(--text-strong); }
 button.danger { color: var(--error); }
-button.danger:hover { background: var(--bg-elev-3); }
+button.danger:hover { background: var(--surface-hover); }
 button:disabled { opacity: 0.45; cursor: default; }
 #fw-table tr.row-disabled td:first-child, #fw-table tr.row-disabled .pname { opacity: 0.45; }
 #fw-table tr.row-disabled input[type=checkbox] { cursor: not-allowed; }
@@ -157,7 +156,7 @@ main { padding: var(--space-4); padding-bottom: var(--space-6); display: grid; g
 #warnings .warn-box {
   margin: var(--space-3) var(--space-4) 0; padding: 8px 12px; border-radius: var(--radius-sm);
   border: var(--border-w) solid var(--warning); border-left: 3px solid var(--warning);
-  color: var(--text); font-size: 13px; background: var(--bg-elev-1);
+  color: var(--text); font-size: 13px; background: var(--surface);
 }
 #warnings .warn-box::before { content: "WARNING"; font-family: var(--font-mono); font-size: 10px; letter-spacing: var(--letter-mono); color: var(--warning); margin-right: 8px; }
 
@@ -207,7 +206,7 @@ main { padding: var(--space-4); padding-bottom: var(--space-6); display: grid; g
 .edge.all { stroke: var(--error); }
 .edge-hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
 .flow-hover .edge-group:not(.flow-on) .edge, .flow-hover .edge-group:not(.flow-on) .pill { opacity: .08; }
-.flow-hover .edge-group.flow-on .edge { stroke-width: 4; opacity: 1; stroke: var(--brand-link); }
+.flow-hover .edge-group.flow-on .edge { stroke-width: 4; opacity: 1; stroke: var(--brand-ink); }
 .flow-hover .sankey-links { opacity: .12; }
 .pill rect { fill: var(--surface-1); stroke: var(--border-strong); }
 .pill text { font-size: 11px; fill: var(--text); font-variant-numeric: tabular-nums; }
@@ -327,7 +326,7 @@ button.used-toggle:hover { background: transparent; text-decoration: underline; 
 /* ---------- tooltip (hairline border, no shadow) ---------- */
 #tooltip {
   position: fixed; z-index: 100; max-width: 420px; pointer-events: none;
-  background: var(--bg-elev-3); color: var(--text); border: var(--border-w) solid var(--border-strong);
+  background: var(--surface-hover); color: var(--text); border: var(--border-w) solid var(--border-strong);
   border-radius: var(--radius-sm); padding: 8px 10px; font-size: 12px;
 }
 #tooltip .tt-title { font-weight: 600; font-size: 13px; }
@@ -344,7 +343,7 @@ button.used-toggle:hover { background: transparent; text-decoration: underline; 
 .tabs { display: inline-flex; gap: 2px; border-bottom: var(--border-w) solid var(--border); }
 .tabs button { border: 0; border-radius: 0; padding: 6px 12px; background: transparent; color: var(--text-light); border-bottom: 2px solid transparent; }
 .tabs button:hover { color: var(--text-strong); background: transparent; }
-.tabs button[aria-selected="true"] { color: var(--brand-link); border-bottom-color: var(--brand); font-weight: 600; background: transparent; }
+.tabs button[aria-selected="true"] { color: var(--brand-ink); border-bottom-color: var(--brand); font-weight: 600; background: transparent; }
 .site-nav { display: inline-flex; gap: var(--space-3); }
 .site-nav a { color: var(--text-light); font-size: 14px; }
 .note { font-size: 12px; margin: 8px 2px 0; color: var(--text-light); }
@@ -426,7 +425,7 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 .map-toggle { display: inline-flex; border: var(--border-w) solid var(--border-strong); border-radius: var(--radius-sm); overflow: hidden; }
 .map-toggle button { border: 0; border-radius: 0; padding: 3px 10px; background: transparent; color: var(--text-light); font-size: 12px; }
 .map-toggle button + button { border-left: var(--border-w) solid var(--border-strong); }
-.map-toggle button.on { background: var(--surface-2); color: var(--brand-link); font-weight: 600; }
+.map-toggle button.on { background: var(--surface-2); color: var(--brand-ink); font-weight: 600; }
 #sankey { position: relative; z-index: 1; overflow-x: auto; } /* wide Sankey scrolls inside the card instead of overflowing it */
 #sankey svg { display: block; }
 .sankey-link { cursor: pointer; }
@@ -463,7 +462,7 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 
 /* ---------- dialog (design system: dark scrim, elev-2 panel, 16px radius, hairline border, no shadow) ---------- */
 .dialog-overlay { position: fixed; inset: 0; background: var(--scrim); display: flex; align-items: center; justify-content: center; z-index: 100; }
-.dialog { background: var(--bg-elev-2); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); padding: var(--space-4); width: 360px; max-width: calc(100vw - 32px); max-height: calc(100vh - 64px); overflow: auto; }
+.dialog { background: var(--surface); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); padding: var(--space-4); width: 360px; max-width: calc(100vw - 32px); max-height: calc(100vh - 64px); overflow: auto; }
 .dialog.dialog-wide { width: 480px; } /* content-heavy dialogs */
 .dialog.dialog-xwide { width: 720px; } /* Manage configs: file table fits without a horizontal scrollbar */
 .dialog h3 { margin: 0 0 12px; color: var(--text-strong); font-size: 18px; font-weight: 600; }
@@ -483,12 +482,12 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 /* "⋯" overflow menu — fixed-positioned by JS so the table's overflow:auto can't clip it */
 .menu {
   position: fixed; z-index: 60; min-width: 160px; display: grid; gap: 2px; padding: 4px;
-  background: var(--bg-elev-2); border: var(--border-w) solid var(--border-strong); border-radius: var(--radius-sm);
+  background: var(--surface); border: var(--border-w) solid var(--border-strong); border-radius: var(--radius-sm);
 }
 .menu button { display: block; width: 100%; text-align: left; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); padding: 6px 10px; font-size: 13px; }
 .menu button:hover { background: var(--surface-3); color: var(--text-strong); }
 .menu button.danger { color: var(--error); }
-.menu button.danger:hover { background: var(--bg-elev-3); }
+.menu button.danger:hover { background: var(--surface-hover); }
 /* custom select dropdown (select.js replaces the native <select>, whose popup highlight can't be recolored) */
 .select-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 110px; text-align: left; }
 .select-btn::after { content: "▾"; font-size: 10px; color: var(--text-light); }
@@ -498,12 +497,12 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
    z-index above .dialog-overlay (100) so the dropdown stays clickable inside dialogs */
 .select-menu {
   position: fixed; z-index: 110; min-width: 160px; display: grid; gap: 2px; padding: 4px;
-  background: var(--bg-elev-2); border: var(--border-w) solid var(--border-strong); border-radius: var(--radius-sm);
+  background: var(--surface); border: var(--border-w) solid var(--border-strong); border-radius: var(--radius-sm);
 }
 .select-menu button { display: block; width: 100%; text-align: left; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); padding: 6px 10px; font-size: 13px; }
 .select-menu button:hover { background: var(--surface-3); color: var(--text-strong); }
 .select-opt.current { background: var(--brand); color: var(--text-on-brand); font-weight: 600; }
-.select-opt.current:hover { background: var(--brand-link-hover); color: var(--text-on-brand); }
+.select-opt.current:hover { background: var(--brand-ink-hover); color: var(--text-on-brand); }
 /* Manage configs: files as a sortable table, active row highlighted */
 .file-list { margin-top: 6px; overflow-x: auto; }
 .file-table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -513,7 +512,7 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 .file-table th.num, .file-table td.num { text-align: right; }
 .file-table td.name { font-family: var(--font-mono); font-size: 12px; }
 .file-table tr.active-row td { background: var(--brand-subtle); }
-.file-table .use { border: 0; background: transparent; color: var(--brand-link); border-radius: var(--radius-sm); padding: 2px 8px; font-size: 12px; white-space: nowrap; }
+.file-table .use { border: 0; background: transparent; color: var(--brand-ink); border-radius: var(--radius-sm); padding: 2px 8px; font-size: 12px; white-space: nowrap; }
 .file-table .use:hover { background: var(--surface-3); color: var(--text-strong); }
 .file-table .use[disabled], .file-table .use[disabled]:hover { color: var(--brand); background: transparent; cursor: default; }
 .file-table .del { border: 0; background: transparent; color: var(--text-muted); padding: 2px 6px; border-radius: var(--radius-sm); }
@@ -530,7 +529,7 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 .upload-status .err { color: var(--error); }
 .toast {
   position: fixed; right: var(--space-4); bottom: var(--space-4); z-index: 200;
-  background: var(--bg-elev-3); border: var(--border-w) solid var(--border-strong); border-radius: var(--radius-sm);
+  background: var(--surface-hover); border: var(--border-w) solid var(--border-strong); border-radius: var(--radius-sm);
   padding: 10px 14px; font-size: 13px; max-width: 420px;
 }
 .toast.err { border-color: var(--error); color: var(--error); }
@@ -539,14 +538,14 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 
 /* ---------- admin pages: tenants / users / audit log ---------- */
 /* link tabs (multi-page nav) share the button-tab look */
-.tabs a[aria-selected="true"] { color: var(--brand-link); border-bottom-color: var(--brand); font-weight: 600; }
+.tabs a[aria-selected="true"] { color: var(--brand-ink); border-bottom-color: var(--brand); font-weight: 600; }
 /* Badge (design system): monospace uppercase pill; tone = neutral | brand | success | warning | error */
 .badge {
   display: inline-flex; align-items: center; font-family: var(--font-mono); font-size: 10px; line-height: 1.6;
   text-transform: uppercase; letter-spacing: var(--letter-mono); padding: 0 8px; border-radius: var(--radius-pill);
   border: var(--border-w) solid var(--border-strong); color: var(--text-light); white-space: nowrap; vertical-align: middle;
 }
-.badge.brand { border-color: var(--brand); color: var(--brand-link); }
+.badge.brand { border-color: var(--brand); color: var(--brand-ink); }
 .badge.success { border-color: var(--success); color: var(--success); }
 .badge.warning { border-color: var(--warning); color: var(--warning); }
 .badge.error { border-color: var(--error); color: var(--error); }
@@ -618,7 +617,7 @@ a.btn-primary, a.btn-primary:hover { color: var(--text-on-brand); text-decoratio
 .trace-table { margin-top: 8px; max-height: 50vh; }
 .trace-row.shadowed td { color: var(--muted); }
 .trace-row.decisive td { background: var(--surface-2); font-weight: 600; }
-.trace-row.decisive td:first-child { box-shadow: inset 4px 0 0 var(--brand-link); }
+.trace-row.decisive td:first-child { box-shadow: inset 4px 0 0 var(--brand-ink); }
 .flag.trace-decisive-chip { border-color: var(--success); color: var(--success); }
 .trace-row.skipped td { color: var(--muted); }
 .trace-row .ref-link { padding: 0; }
