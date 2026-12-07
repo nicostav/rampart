@@ -37,7 +37,7 @@
       <div id="warnings"></div>
       <main>
         <div class="dash-toolbar">
-          <h2>Firewall entries</h2>
+          <h2>Firewalls <span id="dash-count" class="dash-count"></span></h2>
           <div class="dash-actions">
             <span id="tenant-filter-wrap" hidden>
               <select id="tenant-filter" aria-label="Filter by tenant"></select>
@@ -48,12 +48,12 @@
         </div>
         <p id="empty-note" class="note" hidden></p>
 
-        <section class="card">
+        <section>
           <div class="table-wrap">
             <table id="fw-table" class="fw-table">
               <thead><tr>
                 <th><input type="checkbox" id="select-all" aria-label="select all"></th>
-                <th>Name</th><th class="c-tenant" hidden>Tenant</th><th>Vendor</th><th>Created by</th><th class="num">Files</th><th>Created</th><th>Actions</th>
+                <th>Name</th><th class="c-tenant" hidden>Tenant</th><th>Vendor</th><th>Created by</th><th class="num">Files</th><th class="c-created">Created</th><th>Actions</th>
               </tr></thead>
               <tbody></tbody>
             </table>

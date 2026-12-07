@@ -65,7 +65,12 @@ function renderTable() {
   tb.replaceChildren();
   const showTenant = multiTenant();
   $$("#fw-table .c-tenant").forEach(th => { th.hidden = !showTenant; });
-  for (const fw of visibleFWS()) {
+  const shown = visibleFWS();
+  const tenants = new Set(shown.map(f => f.tenant_id)).size;
+  $("#dash-count").textContent = shown.length
+    ? `${shown.length} ${shown.length === 1 ? "entry" : "entries"}` + (showTenant ? ` in ${tenants} ${tenants === 1 ? "tenant" : "tenants"}` : "")
+    : "";
+  for (const fw of shown) {
     const canWrite = roleAtLeast(fw.role, "editor");
     const canDelete = roleAtLeast(fw.role, "tenant_admin");
     const tr = el("tr");
@@ -125,7 +130,7 @@ function renderTable() {
 
     tr.append(el("td", null, fw.owner));
     tr.append(el("td", "num", String(fw.file_count))); // number only — stable column width
-    tr.append(el("td", null, (fw.created || "").slice(0, 19).replace("T", " ")));
+    tr.append(el("td", "c-created", (fw.created || "").slice(0, 19).replace("T", " ")));
 
     const act = el("td");
     const actions = el("span", "row-actions");
