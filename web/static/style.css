@@ -63,12 +63,15 @@
 * { box-sizing: border-box; }
 body {
   margin: 0; background: var(--page); color: var(--text-primary);
-  font: var(--text-body)/var(--lh-body) var(--font-sans);
+  font: 400 14px/20px var(--font-sans); font-variant-numeric: tabular-nums;
 }
-h1 { font-size: 20px; margin: 0; font-weight: 600; letter-spacing: -0.01em; }
-h2 { font-size: 16px; margin: 0; font-weight: 600; }
+/* titles are the one place the system has a voice: Source Serif 4, weight 500 */
+h1 { font: 500 28px/34px var(--font-serif); margin: 0; }
+h2 { font: 500 20px/26px var(--font-serif); margin: 0; }
 h3 { font-weight: 600; }
-code, .mono { font-family: var(--font-mono); font-size: 12px; }
+/* in a site view each section is its own page, so its heading is the page title */
+.site-view > .section-head h2, .dash-toolbar h2 { font-size: 28px; line-height: 34px; }
+code, .mono { font-family: var(--font-mono); font-size: 13px; }
 a { color: var(--brand-ink); text-decoration: none; }
 a:hover { color: var(--brand-ink-hover); }
 .muted { color: var(--text-secondary); }
@@ -87,7 +90,7 @@ a:hover { color: var(--brand-ink-hover); }
 .topbar .brand { display: flex; align-items: center; gap: 10px; }
 .topbar .brand img { height: 26px; width: 26px; display: block; }
 .topbar a.brand { color: var(--text-strong); text-decoration: none; }
-.topbar .brand h1 { font-size: 17px; }
+.topbar .brand h1 { font: 600 15px/20px var(--font-sans); }
 /* The bar is a fixed 56px, so nothing in it may wrap: labels stay on one line, the tab strip
    scrolls sideways when many sites do not fit (selectView keeps the active tab in view), and the
    subtitle is the first thing to give way (flex-shrink 100, ellipsis). */
@@ -450,14 +453,13 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 .login-card { width: 360px; max-width: 100%; display: grid; gap: var(--space-3); }
 .login-card .brand-row { display: flex; align-items: center; gap: 10px; justify-content: center; }
 .login-card .brand-row img { height: 34px; width: 34px; }
-.login-card h1 { font-size: 20px; text-align: center; }
+.login-card h1 { font: 600 15px/20px var(--font-sans); text-align: center; }
 .login-card form { display: grid; gap: 12px; }
 .login-card label { display: grid; gap: 6px; font-size: 13px; }
 .login-card input { width: 100%; padding: 8px 12px; }
 .login-error { color: var(--error); font-size: 13px; min-height: 1.2em; font-family: var(--font-mono); }
 
 .dash-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); justify-content: space-between; }
-.dash-toolbar h2 { font-size: 20px; }
 .dash-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
 /* ---------- dialog (design system: dark scrim, elev-2 panel, 16px radius, hairline border, no shadow) ---------- */
@@ -465,7 +467,7 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 .dialog { background: var(--surface); border: var(--border-w) solid var(--border); border-radius: var(--radius-lg); padding: var(--space-4); width: 360px; max-width: calc(100vw - 32px); max-height: calc(100vh - 64px); overflow: auto; }
 .dialog.dialog-wide { width: 480px; } /* content-heavy dialogs */
 .dialog.dialog-xwide { width: 720px; } /* Manage configs: file table fits without a horizontal scrollbar */
-.dialog h3 { margin: 0 0 12px; color: var(--text-strong); font-size: 18px; font-weight: 600; }
+.dialog h3 { margin: 0 0 12px; color: var(--text-strong); font: 500 20px/26px var(--font-serif); }
 .dialog form, .dialog .dialog-body { display: grid; gap: 12px; }
 .dialog label { display: grid; gap: 6px; font-size: 13px; }
 .dialog input, .dialog select { width: 100%; padding: 8px 12px; }
@@ -580,7 +582,7 @@ td .site-tag { font-size: 11px; color: var(--text-light); display: block; }
 
 /* load error page (index.html when a firewall / review cannot be shown) */
 .load-error { max-width: 560px; margin: var(--space-6, 48px) auto; display: grid; gap: var(--space-3); }
-.load-error h2 { margin: 0; font-size: 20px; color: var(--text-strong); }
+.load-error h2 { margin: 0; color: var(--text-strong); }
 .load-error p { margin: 0; }
 .load-error .error-detail summary { cursor: pointer; font-size: 12px; color: var(--text-light); }
 .load-error .error-detail pre { margin: var(--space-2) 0 0; padding: 8px 12px; background: var(--surface-1); border: var(--border-w) solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--error); }
