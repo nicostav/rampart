@@ -351,8 +351,11 @@ function selectView(v) {
     $("#subtitle").textContent = parts.join(" · ");
     $("#subtitle").title = `${m.vendor || "?"} · sources: ${m.sources.join(", ")} · generated ${m.generated}` +
       (m.counters ? " · hit counters attached" : "");
-    $("#side-name").textContent = m.hostname || v;
-    $("#side-meta").textContent = m.vendor || "";
+    // long FQDNs would wrap over several lines: short host name as title, domain + vendor below
+    const host = m.hostname || v, dot = host.indexOf(".");
+    $("#side-name").textContent = dot > 0 ? host.slice(0, dot) : host;
+    $("#side-meta").textContent = [dot > 0 ? host.slice(dot) : "", m.vendor || ""].filter(Boolean).join(" · ");
+    $("#side-site").title = host;
     $("#map-title").textContent = `Network derived from policies (${DATA.zones.length} zones)`;
     selectSection(state.section);
   }
