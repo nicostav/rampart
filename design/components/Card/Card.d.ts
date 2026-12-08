@@ -1,5 +1,5 @@
-/**
- * @startingPoint section="Core" subtitle="Elev-2 surface, hairline border, 16px radius" viewport="700x160"
- */
-export interface CardProps { title?: string; subtitle?: string; interactive?: boolean; children?: React.ReactNode; }
-export declare function Card(props: CardProps): JSX.Element;
+import type * as React from 'react';
+
+/** A ruled section (serif heading on a hairline), not a box. Name kept for compatibility. */
+export interface CardProps { title?: string; subtitle?: string; actions?: React.ReactNode; interactive?: boolean; children?: React.ReactNode; }
+export declare function Card(props: CardProps): React.ReactElement;

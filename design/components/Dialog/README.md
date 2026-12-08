@@ -1,4 +1,7 @@
-Modal — dark scrim, elev-2 panel, 16px radius, hairline border, no shadow.
+Modal on the `surface` plane with a `border-strong` frame and a square corner; heading on a hairline, actions bottom-right.
+
 ```jsx
-<Dialog open title="Delete project?" onClose={()=>{}}><Button variant="primary">Confirm</Button></Dialog>
+<Dialog open title="Delete firewall entry" actions={<><Button variant="ghost">Cancel</Button><Button>Delete</Button></>} onClose={close}>…</Dialog>
 ```
+
+The consumer provides open state and close handling. No shadow; the scrim separates it.

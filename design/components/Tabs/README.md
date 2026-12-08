@@ -1,4 +1,7 @@
-Underline tab bar — chartreuse 2px underline marks the active tab (a rare non-CTA accent use, kept to a single 2px line).
+Text tabs on a `border` hairline; the active tab is `text-strong` with a 2px `brand` underline.
+
 ```jsx
-<Tabs items={["Overview","Deployments","Logs","Settings"]} active="Deployments" onChange={()=>{}} />
+<Tabs items={['Network','Policies','Audit']} active="Policies" onChange={…} />
 ```
+
+The same treatment is used for the top navigation.

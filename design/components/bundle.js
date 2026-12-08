@@ -1,4 +1,4 @@
-/* @ds-bundle: {"format":4,"namespace":"NorthgridDesignSystem_b9d65c","components":[{"name":"Badge","sourcePath":"components/core/Badge.jsx"},{"name":"Button","sourcePath":"components/core/Button.jsx"},{"name":"Card","sourcePath":"components/core/Card.jsx"},{"name":"Tag","sourcePath":"components/core/Tag.jsx"},{"name":"Dialog","sourcePath":"components/feedback/Dialog.jsx"},{"name":"Toast","sourcePath":"components/feedback/Toast.jsx"},{"name":"Tooltip","sourcePath":"components/feedback/Tooltip.jsx"},{"name":"Checkbox","sourcePath":"components/forms/Checkbox.jsx"},{"name":"Input","sourcePath":"components/forms/Input.jsx"},{"name":"Radio","sourcePath":"components/forms/Radio.jsx"},{"name":"Select","sourcePath":"components/forms/Select.jsx"},{"name":"Switch","sourcePath":"components/forms/Switch.jsx"},{"name":"Tabs","sourcePath":"components/navigation/Tabs.jsx"}],"sourceHashes":{"components/core/Badge.jsx":"ef497499c9e9","components/core/Button.jsx":"4cdb23c08298","components/core/Card.jsx":"0bfd7520cf6b","components/core/Tag.jsx":"07816e9bd1b4","components/feedback/Dialog.jsx":"6f536446a8ef","components/feedback/Toast.jsx":"83f0f44af0ca","components/feedback/Tooltip.jsx":"9208b72b675e","components/forms/Checkbox.jsx":"e7fa351ba61c","components/forms/Input.jsx":"f87bd8ebe909","components/forms/Radio.jsx":"18e268e3ff2e","components/forms/Select.jsx":"a14e67fcb9ae","components/forms/Switch.jsx":"1da2a1aa4e78","components/navigation/Tabs.jsx":"73d30d206f57","ui_kits/dashboard/Dashboard.jsx":"a3649cde7e8f","ui_kits/marketing-site/Homepage.jsx":"40b2f44f44c9","ui_kits/mobile-app/MobileApp.jsx":"3030a1e6299c"},"inlinedExternals":[],"unexposedExports":[]} */
+/* @ds-bundle: {"format":4,"namespace":"NorthgridDesignSystem_b9d65c","components":[{"name":"Badge","sourcePath":"components/core/Badge.jsx"},{"name":"Button","sourcePath":"components/core/Button.jsx"},{"name":"Card","sourcePath":"components/core/Card.jsx"},{"name":"Tag","sourcePath":"components/core/Tag.jsx"},{"name":"Dialog","sourcePath":"components/feedback/Dialog.jsx"},{"name":"Toast","sourcePath":"components/feedback/Toast.jsx"},{"name":"Tooltip","sourcePath":"components/feedback/Tooltip.jsx"},{"name":"Checkbox","sourcePath":"components/forms/Checkbox.jsx"},{"name":"Input","sourcePath":"components/forms/Input.jsx"},{"name":"Radio","sourcePath":"components/forms/Radio.jsx"},{"name":"Select","sourcePath":"components/forms/Select.jsx"},{"name":"Switch","sourcePath":"components/forms/Switch.jsx"},{"name":"Tabs","sourcePath":"components/navigation/Tabs.jsx"},{"name":"Table","sourcePath":"components/data/Table.jsx"}],"sourceHashes":{"components/core/Badge.jsx":"2c8227907962","components/core/Button.jsx":"85caa44befd6","components/core/Card.jsx":"6a0622b349b1","components/core/Tag.jsx":"eda72e5276be","components/feedback/Dialog.jsx":"7a250551c2fc","components/feedback/Toast.jsx":"8606b4c2fc74","components/feedback/Tooltip.jsx":"b4d6e5ce3548","components/forms/Checkbox.jsx":"2a7bac6bc9ce","components/forms/Input.jsx":"8b28b2269d39","components/forms/Radio.jsx":"bc41509db6bc","components/forms/Select.jsx":"35f3503fca9d","components/forms/Switch.jsx":"14bec36fd0d9","components/navigation/Tabs.jsx":"0d9a21a66ca7","components/data/Table.jsx":"c6e8a905e32e"},"inlinedExternals":[],"unexposedExports":[]} */
 
 (() => {
 
@@ -10,1109 +10,276 @@ const __ds_scope = {};
 
 // components/core/Badge.jsx
 try { (() => {
+// Badge — a square marker plus an uppercase mono word. No pill, no outline.
 function Badge(props) {
-  const {
-    tone = 'neutral',
-    children
-  } = props;
+  const { tone = 'neutral', children } = props;
   const map = {
-    neutral: {
-      bg: 'var(--bg-elev-3)',
-      color: 'var(--text-light)',
-      border: 'var(--border-strong)'
-    },
-    brand: {
-      bg: 'var(--brand-subtle)',
-      color: 'var(--brand)',
-      border: 'var(--brand-glow)'
-    },
-    success: {
-      bg: 'transparent',
-      color: 'var(--success)',
-      border: 'var(--success)'
-    },
-    warning: {
-      bg: 'transparent',
-      color: 'var(--warning)',
-      border: 'var(--warning)'
-    },
-    error: {
-      bg: 'transparent',
-      color: 'var(--error)',
-      border: 'var(--error)'
-    }
+    neutral: { mark: 'var(--text-muted)', color: 'var(--text-light)' },
+    brand: { mark: 'var(--brand)', color: 'var(--brand-ink)' },
+    success: { mark: 'var(--success)', color: 'var(--success)' },
+    warning: { mark: 'var(--warning)', color: 'var(--warning)' },
+    error: { mark: 'var(--error)', color: 'var(--error)' },
   };
   const t = map[tone] || map.neutral;
-  return React.createElement('span', {
-    style: {
-      display: 'inline-flex',
-      alignItems: 'center',
-      padding: '3px 10px',
-      borderRadius: 'var(--radius-pill)',
-      background: t.bg,
-      color: t.color,
-      border: `1px solid ${t.border}`,
-      fontFamily: 'var(--font-mono)',
-      fontSize: 11,
-      letterSpacing: 'var(--letter-mono)',
-      textTransform: 'uppercase'
-    }
-  }, children);
+  return React.createElement('span', { style: {
+    display: 'inline-flex', alignItems: 'center', gap: 6, color: t.color, whiteSpace: 'nowrap',
+    fontFamily: 'var(--font-mono)', fontSize: 11, fontWeight: 500, lineHeight: '16px',
+    letterSpacing: 'var(--letter-mono)', textTransform: 'uppercase',
+  } },
+    React.createElement('span', { 'aria-hidden': true, style: { width: 7, height: 7, background: t.mark, flex: 'none' } }),
+    children);
 }
+
 Object.assign(__ds_scope, { Badge });
 })(); } catch (e) { __ds_ns.__errors.push({ path: "components/core/Badge.jsx", error: String((e && e.message) || e) }); }
 
 // components/core/Button.jsx
 try { (() => {
+// Button — square-edged (2px). Primary is a solid chartreuse block; secondary is an outline; ghost is text.
 function Button(props) {
-  const {
-    variant = 'primary',
-    size = 'md',
-    disabled = false,
-    children,
-    onClick,
-    icon = null
-  } = props;
-  const isPrimary = variant === 'primary';
-  const isGhost = variant === 'ghost';
-  const pad = size === 'sm' ? '6px 16px' : size === 'lg' ? '12px 28px' : '9px 22px';
-  const font = size === 'sm' ? 13 : size === 'lg' ? 16 : 14;
-  const style = {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: 8,
-    justifyContent: 'center',
-    fontFamily: 'var(--font-display)',
-    fontWeight: 600,
-    fontSize: font,
-    padding: pad,
-    borderRadius: 'var(--radius-pill)',
-    cursor: disabled ? 'not-allowed' : 'pointer',
-    border: isPrimary ? '1px solid var(--brand-glow)' : isGhost ? '1px solid transparent' : '1px solid var(--border-strong)',
-    background: isPrimary ? 'var(--brand)' : isGhost ? 'transparent' : 'var(--bg-elev-2)',
-    color: isPrimary ? 'var(--text-on-brand)' : 'var(--text)',
-    opacity: disabled ? 0.45 : 1,
-    transition: 'filter 150ms ease-out'
-  };
+  const { variant = 'primary', size = 'md', disabled = false, children, onClick, icon = null, type = 'button' } = props;
+  const [hover, setHover] = React.useState(false);
+  const dims = size === 'sm' ? { h: 28, px: 10, fs: 13 } : size === 'lg' ? { h: 40, px: 18, fs: 15 } : { h: 32, px: 14, fs: 14 };
+  const v = {
+    primary: { bg: 'var(--brand)', bgH: 'var(--brand-ink-hover)', color: 'var(--text-on-brand)', border: 'var(--brand)' },
+    secondary: { bg: 'transparent', bgH: 'var(--surface-hover)', color: 'var(--text)', border: 'var(--border-strong)' },
+    ghost: { bg: 'transparent', bgH: 'var(--surface-hover)', color: 'var(--text-light)', border: 'transparent' },
+  }[variant] || {};
+  const isPrimaryHover = variant === 'primary' && hover && !disabled;
   return React.createElement('button', {
-    style,
-    disabled,
-    onClick,
-    onMouseEnter: e => {
-      if (!disabled) e.currentTarget.style.filter = 'brightness(1.12)';
+    type, disabled, onClick,
+    onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false),
+    style: {
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+      height: dims.h, padding: `0 ${dims.px}px`, fontFamily: 'var(--font-sans)', fontSize: dims.fs, fontWeight: 500,
+      borderRadius: 'var(--radius-sm)', border: `1px solid ${v.border}`,
+      background: hover && !disabled ? (variant === 'primary' ? 'var(--brand)' : v.bgH) : v.bg,
+      filter: isPrimaryHover ? 'brightness(1.08)' : 'none',
+      color: v.color, cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.45 : 1,
+      transition: 'background 120ms ease-out, filter 120ms ease-out', whiteSpace: 'nowrap',
     },
-    onMouseLeave: e => {
-      e.currentTarget.style.filter = 'none';
-    }
   }, icon, children);
 }
+
 Object.assign(__ds_scope, { Button });
 })(); } catch (e) { __ds_ns.__errors.push({ path: "components/core/Button.jsx", error: String((e && e.message) || e) }); }
 
 // components/core/Card.jsx
 try { (() => {
+// Card — kept for API compatibility, but it is a ruled SECTION, not a box: a serif heading on a hairline,
+// optional meta on the right, content below on the page ground. No fill, no radius, no frame.
 function Card(props) {
-  const {
-    title,
-    subtitle,
-    children,
-    interactive = false
-  } = props;
+  const { title, subtitle, actions = null, interactive = false, children } = props;
   const [hover, setHover] = React.useState(false);
-  return React.createElement('div', {
-    onMouseEnter: () => interactive && setHover(true),
-    onMouseLeave: () => interactive && setHover(false),
-    style: {
-      background: hover ? 'var(--bg-elev-3)' : 'var(--bg-elev-2)',
-      border: '1px solid var(--border)',
-      borderRadius: 'var(--radius-lg)',
-      padding: 20,
-      transition: 'background 150ms ease-out',
-      cursor: interactive ? 'pointer' : 'default',
-      fontFamily: 'var(--font-display)'
-    }
-  }, title && React.createElement('h4', {
-    style: {
-      margin: '0 0 4px',
-      color: 'var(--text-strong)',
-      fontSize: 16,
-      fontWeight: 600
-    }
-  }, title), subtitle && React.createElement('p', {
-    style: {
-      margin: '0 0 12px',
-      color: 'var(--text-muted)',
-      fontSize: 13,
-      fontFamily: 'var(--font-mono)'
-    }
-  }, subtitle), children);
+  return React.createElement('section', {
+    onMouseEnter: () => interactive && setHover(true), onMouseLeave: () => interactive && setHover(false),
+    style: { borderTop: '1px solid var(--border)', paddingTop: 12, cursor: interactive ? 'pointer' : 'default', fontFamily: 'var(--font-sans)', color: 'var(--text)' },
+  },
+    (title || subtitle || actions) && React.createElement('header', { style: { display: 'flex', alignItems: 'baseline', gap: 16, marginBottom: 16 } },
+      title && React.createElement('h3', { style: { margin: 0, fontFamily: 'var(--font-serif)', fontSize: 20, lineHeight: '26px', fontWeight: 500,
+        color: 'var(--text-strong)', textDecoration: hover ? 'underline' : 'none', textUnderlineOffset: 4, textDecorationThickness: 1 } }, title),
+      subtitle && React.createElement('span', { style: { fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--text-muted)' } }, subtitle),
+      actions && React.createElement('div', { style: { marginLeft: 'auto', display: 'flex', gap: 8 } }, actions)),
+    children);
 }
+
 Object.assign(__ds_scope, { Card });
 })(); } catch (e) { __ds_ns.__errors.push({ path: "components/core/Card.jsx", error: String((e && e.message) || e) }); }
 
 // components/core/Tag.jsx
 try { (() => {
+// Tag — a config object in a cell: mono name, optional muted kind suffix, 2px edge.
 function Tag(props) {
-  const {
+  const { children, kind, onRemove } = props;
+  return React.createElement('span', { style: {
+    display: 'inline-flex', alignItems: 'baseline', gap: 6, padding: '1px 6px', border: '1px solid var(--border)',
+    borderRadius: 'var(--radius-sm)', fontFamily: 'var(--font-mono)', fontSize: 12, lineHeight: '18px', color: 'var(--text)', whiteSpace: 'nowrap',
+  } },
     children,
-    onRemove
-  } = props;
-  return React.createElement('span', {
-    style: {
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: 6,
-      padding: '4px 10px',
-      borderRadius: 'var(--radius-sm)',
-      background: 'var(--bg-elev-2)',
-      border: '1px solid var(--border)',
-      color: 'var(--text-light)',
-      fontFamily: 'var(--font-display)',
-      fontSize: 13
-    }
-  }, children, onRemove && React.createElement('button', {
-    onClick: onRemove,
-    style: {
-      background: 'none',
-      border: 'none',
-      color: 'var(--text-muted)',
-      cursor: 'pointer',
-      fontSize: 14,
-      padding: 0,
-      lineHeight: 1
-    }
-  }, '×'));
+    kind && React.createElement('span', { style: { fontSize: 10, letterSpacing: 'var(--letter-mono)', textTransform: 'uppercase', color: 'var(--text-muted)' } }, kind),
+    onRemove && React.createElement('button', { type: 'button', onClick: onRemove, 'aria-label': 'Remove',
+      style: { border: 0, background: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0, font: 'inherit', fontSize: 14, lineHeight: 1 } }, '×'));
 }
+
 Object.assign(__ds_scope, { Tag });
 })(); } catch (e) { __ds_ns.__errors.push({ path: "components/core/Tag.jsx", error: String((e && e.message) || e) }); }
 
 // components/feedback/Dialog.jsx
 try { (() => {
+// Dialog — square panel on the surface plane, 1px control edge, scrim behind. No radius, no shadow.
 function Dialog(props) {
-  const {
-    open,
-    title,
-    children,
-    onClose
-  } = props;
+  const { open, title, children, actions = null, onClose } = props;
   if (!open) return null;
-  return React.createElement('div', {
-    style: {
-      position: 'fixed',
-      inset: 0,
-      background: 'rgba(0,0,0,0.6)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 100
-    },
-    onClick: onClose
-  }, React.createElement('div', {
-    style: {
-      background: 'var(--bg-elev-2)',
-      border: '1px solid var(--border)',
-      borderRadius: 'var(--radius-lg)',
-      padding: 24,
-      width: 360,
-      fontFamily: 'var(--font-display)'
-    },
-    onClick: e => e.stopPropagation()
-  }, title && React.createElement('h3', {
-    style: {
-      margin: '0 0 12px',
-      color: 'var(--text-strong)',
-      fontSize: 18,
-      fontWeight: 600
-    }
-  }, title), children));
+  return React.createElement('div', { onClick: onClose, style: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 } },
+    React.createElement('div', { role: 'dialog', 'aria-modal': true, onClick: e => e.stopPropagation(), style: {
+      width: 440, maxWidth: 'calc(100vw - 32px)', background: 'var(--surface)', border: '1px solid var(--border-strong)',
+      borderRadius: 'var(--radius-none)', fontFamily: 'var(--font-sans)', color: 'var(--text)', fontSize: 14, lineHeight: '20px' } },
+      title && React.createElement('h3', { style: { margin: 0, padding: '18px 24px 14px', fontFamily: 'var(--font-serif)', fontSize: 20, fontWeight: 500, color: 'var(--text-strong)', borderBottom: '1px solid var(--border)' } }, title),
+      React.createElement('div', { style: { padding: '16px 24px' } }, children),
+      actions && React.createElement('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: 8, padding: '12px 24px 18px' } }, actions)));
 }
+
 Object.assign(__ds_scope, { Dialog });
 })(); } catch (e) { __ds_ns.__errors.push({ path: "components/feedback/Dialog.jsx", error: String((e && e.message) || e) }); }
 
 // components/feedback/Toast.jsx
 try { (() => {
+// Toast — a square note on the surface plane: marker, message. No coloured side border.
 function Toast(props) {
-  const {
-    tone = 'neutral',
-    children
-  } = props;
-  const color = tone === 'success' ? 'var(--success)' : tone === 'error' ? 'var(--error)' : tone === 'warning' ? 'var(--warning)' : 'var(--text)';
-  return React.createElement('div', {
-    style: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: 10,
-      background: 'var(--bg-elev-3)',
-      border: '1px solid var(--border-strong)',
-      borderLeft: `3px solid ${color}`,
-      borderRadius: 'var(--radius-sm)',
-      padding: '10px 14px',
-      color: 'var(--text)',
-      fontFamily: 'var(--font-display)',
-      fontSize: 14,
-      boxShadow: 'none'
-    }
-  }, children);
+  const { tone = 'neutral', children } = props;
+  const mark = { neutral: 'var(--text-muted)', success: 'var(--success)', warning: 'var(--warning)', error: 'var(--error)' }[tone] || 'var(--text-muted)';
+  return React.createElement('div', { role: 'status', style: {
+    display: 'inline-flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--surface)',
+    border: '1px solid var(--border-strong)', borderRadius: 'var(--radius-none)', fontFamily: 'var(--font-sans)', fontSize: 14, color: 'var(--text)' } },
+    React.createElement('span', { 'aria-hidden': true, style: { width: 8, height: 8, background: mark, flex: 'none' } }),
+    children);
 }
+
 Object.assign(__ds_scope, { Toast });
 })(); } catch (e) { __ds_ns.__errors.push({ path: "components/feedback/Toast.jsx", error: String((e && e.message) || e) }); }
 
 // components/feedback/Tooltip.jsx
 try { (() => {
+// Tooltip — inverted ink block, 2px edge, appears on hover/focus.
 function Tooltip(props) {
-  const {
-    label,
-    children
-  } = props;
+  const { label, children } = props;
   const [show, setShow] = React.useState(false);
-  return React.createElement('span', {
-    style: {
-      position: 'relative',
-      display: 'inline-flex'
-    },
-    onMouseEnter: () => setShow(true),
-    onMouseLeave: () => setShow(false)
-  }, children, show && React.createElement('span', {
-    style: {
-      position: 'absolute',
-      bottom: '125%',
-      left: '50%',
-      transform: 'translateX(-50%)',
-      background: 'var(--bg-elev-4)',
-      border: '1px solid var(--border-strong)',
-      color: 'var(--text)',
-      fontSize: 12,
-      fontFamily: 'var(--font-mono)',
-      padding: '5px 9px',
-      borderRadius: 'var(--radius-sm)',
-      whiteSpace: 'nowrap',
-      zIndex: 10
-    }
-  }, label));
+  return React.createElement('span', { style: { position: 'relative', display: 'inline-flex' },
+    onMouseEnter: () => setShow(true), onMouseLeave: () => setShow(false), onFocus: () => setShow(true), onBlur: () => setShow(false) },
+    children,
+    show && React.createElement('span', { role: 'tooltip', style: {
+      position: 'absolute', bottom: 'calc(100% + 6px)', left: 0, padding: '4px 8px', whiteSpace: 'nowrap',
+      background: 'var(--text-strong)', color: 'var(--bg)', borderRadius: 'var(--radius-sm)', fontFamily: 'var(--font-sans)', fontSize: 12, lineHeight: '16px', zIndex: 20 } }, label));
 }
+
 Object.assign(__ds_scope, { Tooltip });
 })(); } catch (e) { __ds_ns.__errors.push({ path: "components/feedback/Tooltip.jsx", error: String((e && e.message) || e) }); }
 
 // components/forms/Checkbox.jsx
 try { (() => {
+// Checkbox — 14px square, 2px edge; checked fills brand with a dark tick.
 function Checkbox(props) {
-  const {
-    label,
-    checked,
-    onChange
-  } = props;
-  return React.createElement('label', {
-    style: {
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: 8,
-      fontFamily: 'var(--font-display)',
-      fontSize: 14,
-      color: 'var(--text)',
-      cursor: 'pointer'
-    }
-  }, React.createElement('span', {
-    onClick: () => onChange && onChange(!checked),
-    style: {
-      width: 18,
-      height: 18,
-      borderRadius: 'var(--radius-sm)',
-      border: `1px solid ${checked ? 'var(--brand)' : 'var(--border-strong)'}`,
-      background: checked ? 'var(--brand)' : 'transparent',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      color: 'var(--text-on-brand)',
-      fontSize: 12
-    }
-  }, checked ? '✓' : ''), label);
+  const { label, checked = false, onChange } = props;
+  return React.createElement('label', { style: { display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontFamily: 'var(--font-sans)', fontSize: 14, color: 'var(--text)' } },
+    React.createElement('input', { type: 'checkbox', checked, onChange: e => onChange && onChange(e.target.checked), style: { position: 'absolute', opacity: 0, width: 1, height: 1 } }),
+    React.createElement('span', { 'aria-hidden': true, style: { width: 14, height: 14, flex: 'none', borderRadius: 'var(--radius-sm)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+      border: `1px solid ${checked ? 'var(--brand)' : 'var(--border-strong)'}`, background: checked ? 'var(--brand)' : 'transparent' } },
+      checked && React.createElement('svg', { width: 10, height: 10, viewBox: '0 0 10 10' }, React.createElement('path', { d: 'M1.5 5.2 4 7.5 8.5 2.5', fill: 'none', stroke: 'var(--text-on-brand)', strokeWidth: 1.6 }))),
+    label);
 }
+
 Object.assign(__ds_scope, { Checkbox });
 })(); } catch (e) { __ds_ns.__errors.push({ path: "components/forms/Checkbox.jsx", error: String((e && e.message) || e) }); }
 
 // components/forms/Input.jsx
 try { (() => {
+// Input — label above, 32px field on the page ground, 1px control edge, brand edge + 1px inset ring on focus.
 function Input(props) {
-  const {
-    label,
-    placeholder,
-    mono = false,
-    value,
-    onChange,
-    type = 'text'
-  } = props;
-  return React.createElement('label', {
-    style: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 6,
-      fontFamily: 'var(--font-display)'
-    }
-  }, label && React.createElement('span', {
-    style: {
-      fontSize: 12,
-      letterSpacing: 'var(--letter-mono)',
-      textTransform: 'uppercase',
-      color: 'var(--text-muted)',
-      fontFamily: 'var(--font-mono)'
-    }
-  }, label), React.createElement('input', {
-    type,
-    placeholder,
-    value,
-    onChange,
-    style: {
-      background: 'var(--bg-elev-2)',
-      border: '1px solid var(--border-strong)',
-      borderRadius: 'var(--radius-sm)',
-      padding: '9px 12px',
-      color: 'var(--text)',
-      fontSize: 14,
-      outline: 'none',
-      fontFamily: mono ? 'var(--font-mono)' : 'var(--font-display)'
-    },
-    onFocus: e => {
-      e.target.style.borderColor = 'var(--brand)';
-      e.target.style.boxShadow = '0 0 0 3px var(--brand-glow)';
-    },
-    onBlur: e => {
-      e.target.style.borderColor = 'var(--border-strong)';
-      e.target.style.boxShadow = 'none';
-    }
-  }));
+  const { label, placeholder, mono = false, value, type = 'text', onChange, width } = props;
+  const [focus, setFocus] = React.useState(false);
+  return React.createElement('label', { style: { display: 'inline-flex', flexDirection: 'column', gap: 6, fontFamily: 'var(--font-sans)', width } },
+    label && React.createElement('span', { style: { fontSize: 13, fontWeight: 500, color: 'var(--text-light)' } }, label),
+    React.createElement('input', { type, placeholder, value, onChange, onFocus: () => setFocus(true), onBlur: () => setFocus(false), style: {
+      height: 32, padding: '0 10px', boxSizing: 'border-box', width: '100%', background: 'var(--bg)', color: 'var(--text)',
+      border: `1px solid ${focus ? 'var(--brand)' : 'var(--border-strong)'}`, boxShadow: focus ? 'inset 0 0 0 1px var(--brand)' : 'none',
+      borderRadius: 'var(--radius-sm)', outline: 'none', fontFamily: mono ? 'var(--font-mono)' : 'var(--font-sans)', fontSize: mono ? 13 : 14 } }));
 }
+
 Object.assign(__ds_scope, { Input });
 })(); } catch (e) { __ds_ns.__errors.push({ path: "components/forms/Input.jsx", error: String((e && e.message) || e) }); }
 
 // components/forms/Radio.jsx
 try { (() => {
+// Radio — the one circle in the system (convention wins); checked shows a brand dot.
 function Radio(props) {
-  const {
-    label,
-    checked,
-    onChange
-  } = props;
-  return React.createElement('label', {
-    style: {
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: 8,
-      fontFamily: 'var(--font-display)',
-      fontSize: 14,
-      color: 'var(--text)',
-      cursor: 'pointer'
-    }
-  }, React.createElement('span', {
-    onClick: () => onChange && onChange(),
-    style: {
-      width: 18,
-      height: 18,
-      borderRadius: '50%',
-      border: `1px solid ${checked ? 'var(--brand)' : 'var(--border-strong)'}`,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center'
-    }
-  }, checked && React.createElement('span', {
-    style: {
-      width: 8,
-      height: 8,
-      borderRadius: '50%',
-      background: 'var(--brand)'
-    }
-  })), label);
+  const { label, checked = false, onChange, name } = props;
+  return React.createElement('label', { style: { display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontFamily: 'var(--font-sans)', fontSize: 14, color: 'var(--text)' } },
+    React.createElement('input', { type: 'radio', name, checked, onChange: () => onChange && onChange(), style: { position: 'absolute', opacity: 0, width: 1, height: 1 } }),
+    React.createElement('span', { 'aria-hidden': true, style: { width: 14, height: 14, flex: 'none', borderRadius: '50%', boxSizing: 'border-box',
+      border: `1px solid ${checked ? 'var(--brand)' : 'var(--border-strong)'}`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' } },
+      checked && React.createElement('span', { style: { width: 6, height: 6, borderRadius: '50%', background: 'var(--brand)' } })),
+    label);
 }
+
 Object.assign(__ds_scope, { Radio });
 })(); } catch (e) { __ds_ns.__errors.push({ path: "components/forms/Radio.jsx", error: String((e && e.message) || e) }); }
 
 // components/forms/Select.jsx
 try { (() => {
+// Select — native select styled like Input, with a drawn caret.
 function Select(props) {
-  const {
-    label,
-    options = [],
-    value,
-    onChange
-  } = props;
-  return React.createElement('label', {
-    style: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 6,
-      fontFamily: 'var(--font-display)'
-    }
-  }, label && React.createElement('span', {
-    style: {
-      fontSize: 12,
-      letterSpacing: 'var(--letter-mono)',
-      textTransform: 'uppercase',
-      color: 'var(--text-muted)',
-      fontFamily: 'var(--font-mono)'
-    }
-  }, label), React.createElement('select', {
-    value,
-    onChange,
-    style: {
-      background: 'var(--bg-elev-2)',
-      border: '1px solid var(--border-strong)',
-      borderRadius: 'var(--radius-sm)',
-      padding: '9px 12px',
-      color: 'var(--text)',
-      fontSize: 14,
-      outline: 'none'
-    }
-  }, options.map(o => React.createElement('option', {
-    key: o,
-    value: o
-  }, o))));
+  const { label, options = [], value, onChange, width } = props;
+  return React.createElement('label', { style: { display: 'inline-flex', flexDirection: 'column', gap: 6, fontFamily: 'var(--font-sans)', width } },
+    label && React.createElement('span', { style: { fontSize: 13, fontWeight: 500, color: 'var(--text-light)' } }, label),
+    React.createElement('span', { style: { position: 'relative', display: 'inline-flex' } },
+      React.createElement('select', { value, onChange, style: {
+        appearance: 'none', WebkitAppearance: 'none', height: 32, padding: '0 30px 0 10px', width: '100%', background: 'var(--bg)', color: 'var(--text)',
+        border: '1px solid var(--border-strong)', borderRadius: 'var(--radius-sm)', fontFamily: 'var(--font-sans)', fontSize: 14, outline: 'none', cursor: 'pointer' } },
+        options.map(o => React.createElement('option', { key: o, value: o }, o))),
+      React.createElement('svg', { width: 10, height: 6, viewBox: '0 0 10 6', 'aria-hidden': true, style: { position: 'absolute', right: 11, top: 13, pointerEvents: 'none' } },
+        React.createElement('path', { d: 'M1 1l4 4 4-4', fill: 'none', stroke: 'var(--text-light)', strokeWidth: 1.4 }))));
 }
+
 Object.assign(__ds_scope, { Select });
 })(); } catch (e) { __ds_ns.__errors.push({ path: "components/forms/Select.jsx", error: String((e && e.message) || e) }); }
 
 // components/forms/Switch.jsx
 try { (() => {
+// Switch — rectangular track, square knob. Checked fills brand.
 function Switch(props) {
-  const {
-    checked,
-    onChange
-  } = props;
-  return React.createElement('span', {
-    onClick: () => onChange && onChange(!checked),
-    style: {
-      width: 36,
-      height: 20,
-      borderRadius: 'var(--radius-pill)',
-      background: checked ? 'var(--brand)' : 'var(--bg-elev-3)',
-      border: `1px solid ${checked ? 'var(--brand)' : 'var(--border-strong)'}`,
-      position: 'relative',
-      cursor: 'pointer',
-      display: 'inline-block',
-      transition: 'background 150ms ease-out'
-    }
-  }, React.createElement('span', {
-    style: {
-      position: 'absolute',
-      top: 1,
-      left: checked ? 17 : 1,
-      width: 16,
-      height: 16,
-      borderRadius: '50%',
-      background: checked ? 'var(--text-on-brand)' : 'var(--text-muted)',
-      transition: 'left 150ms ease-out'
-    }
-  }));
+  const { checked = false, onChange, label } = props;
+  return React.createElement('label', { style: { display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontFamily: 'var(--font-sans)', fontSize: 14, color: 'var(--text)' } },
+    React.createElement('button', { type: 'button', role: 'switch', 'aria-checked': checked, onClick: () => onChange && onChange(!checked), style: {
+      width: 30, height: 16, padding: 0, position: 'relative', cursor: 'pointer', borderRadius: 'var(--radius-sm)',
+      border: `1px solid ${checked ? 'var(--brand)' : 'var(--border-strong)'}`, background: checked ? 'var(--brand)' : 'transparent', transition: 'background 120ms ease-out' } },
+      React.createElement('span', { style: { position: 'absolute', top: 2, left: checked ? 16 : 2, width: 10, height: 10,
+        background: checked ? 'var(--text-on-brand)' : 'var(--text-light)', transition: 'left 120ms ease-out' } })),
+    label);
 }
+
 Object.assign(__ds_scope, { Switch });
 })(); } catch (e) { __ds_ns.__errors.push({ path: "components/forms/Switch.jsx", error: String((e && e.message) || e) }); }
 
 // components/navigation/Tabs.jsx
 try { (() => {
+// Tabs — text on a hairline; the active tab gets a 2px brand underline.
 function Tabs(props) {
-  const {
-    items = [],
-    active,
-    onChange
-  } = props;
-  return React.createElement('div', {
-    style: {
-      display: 'flex',
-      gap: 4,
-      borderBottom: '1px solid var(--border)'
-    }
-  }, items.map(it => React.createElement('button', {
-    key: it,
-    onClick: () => onChange && onChange(it),
-    style: {
-      background: 'none',
-      border: 'none',
-      borderBottom: `2px solid ${it === active ? 'var(--brand)' : 'transparent'}`,
-      color: it === active ? 'var(--text-strong)' : 'var(--text-muted)',
-      padding: '10px 14px',
-      fontFamily: 'var(--font-display)',
-      fontSize: 14,
-      cursor: 'pointer',
-      fontWeight: it === active ? 600 : 400
-    }
-  }, it)));
+  const { items = [], active, onChange } = props;
+  return React.createElement('div', { role: 'tablist', style: { display: 'flex', gap: 4, borderBottom: '1px solid var(--border)', fontFamily: 'var(--font-sans)' } },
+    items.map(it => {
+      const on = it === active;
+      return React.createElement('button', { key: it, role: 'tab', 'aria-selected': on, type: 'button', onClick: () => onChange && onChange(it), style: {
+        border: 0, background: 'transparent', padding: '8px 10px', marginBottom: -1, cursor: 'pointer', fontSize: 14, fontWeight: 500,
+        color: on ? 'var(--text-strong)' : 'var(--text-light)', borderBottom: `2px solid ${on ? 'var(--brand)' : 'transparent'}` } }, it);
+    }));
 }
+
 Object.assign(__ds_scope, { Tabs });
 })(); } catch (e) { __ds_ns.__errors.push({ path: "components/navigation/Tabs.jsx", error: String((e && e.message) || e) }); }
 
-// ui_kits/dashboard/Dashboard.jsx
+// components/data/Table.jsx
 try { (() => {
-function Dashboard() {
-  const {
-    Button,
-    Badge,
-    Card,
-    Tabs,
-    Toast
-  } = window.NorthgridDesignSystem_b9d65c;
-  const [tab, setTab] = React.useState("Deployments");
-  const [deploying, setDeploying] = React.useState(false);
-  const [toast, setToast] = React.useState(null);
-  const nav = [{
-    icon: "layout-grid",
-    label: "Overview"
-  }, {
-    icon: "rocket",
-    label: "Deployments"
-  }, {
-    icon: "terminal",
-    label: "Logs"
-  }, {
-    icon: "database",
-    label: "Storage"
-  }, {
-    icon: "settings",
-    label: "Settings"
-  }];
-  const builds = [{
-    id: "#1042",
-    branch: "main@a3f9c1",
-    status: "success",
-    time: "12s"
-  }, {
-    id: "#1041",
-    branch: "feat/edge-cache@9b2e0d",
-    status: "warning",
-    time: "—"
-  }, {
-    id: "#1040",
-    branch: "main@71cf88",
-    status: "success",
-    time: "9s"
-  }, {
-    id: "#1039",
-    branch: "fix/auth-redirect@0f4a21",
-    status: "error",
-    time: "—"
-  }];
-  const statusTone = {
-    success: "success",
-    warning: "warning",
-    error: "error"
-  };
-  const statusLabel = {
-    success: "DEPLOYED",
-    warning: "BUILDING",
-    error: "FAILED"
-  };
-  React.useEffect(() => {
-    window.lucide && window.lucide.createIcons();
-  }, [tab]);
-  const runDeploy = () => {
-    setDeploying(true);
-    setTimeout(() => {
-      setDeploying(false);
-      setToast("Deployment live at nodath.app");
-      setTimeout(() => setToast(null), 3000);
-    }, 1200);
-  };
-  return /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      height: "760px"
-    }
-  }, /*#__PURE__*/React.createElement("aside", {
-    style: {
-      width: 220,
-      borderRight: "1px solid var(--border)",
-      padding: "20px 14px",
-      display: "flex",
-      flexDirection: "column",
-      gap: 2
-    }
-  }, /*#__PURE__*/React.createElement("img", {
-    src: "../../assets/nodath-wordmark-white.png",
-    style: {
-      height: 16,
-      padding: "0 10px 20px"
-    }
-  }), nav.map(n => /*#__PURE__*/React.createElement("div", {
-    key: n.label,
-    onClick: () => setTab(n.label),
-    style: {
-      display: "flex",
-      alignItems: "center",
-      gap: 10,
-      padding: "9px 10px",
-      borderRadius: "var(--radius-sm)",
-      cursor: "pointer",
-      background: tab === n.label ? "var(--bg-elev-2)" : "transparent",
-      color: tab === n.label ? "var(--text-strong)" : "var(--text-muted)",
-      fontSize: 14
-    }
-  }, /*#__PURE__*/React.createElement("i", {
-    "data-lucide": n.icon,
-    style: {
-      width: 16,
-      height: 16
-    }
-  }), n.label))), /*#__PURE__*/React.createElement("main", {
-    style: {
-      flex: 1,
-      padding: "24px 32px",
-      overflow: "auto"
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "center",
-      marginBottom: 20
-    }
-  }, /*#__PURE__*/React.createElement("h2", {
-    style: {
-      margin: 0,
-      color: "var(--text-strong)",
-      fontSize: 22,
-      fontWeight: 600
-    }
-  }, tab), /*#__PURE__*/React.createElement(Button, {
-    variant: "primary",
-    onClick: runDeploy,
-    disabled: deploying
-  }, deploying ? "Deploying…" : "Deploy")), toast && /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginBottom: 16
-    }
-  }, /*#__PURE__*/React.createElement(Toast, {
-    tone: "success"
-  }, toast)), /*#__PURE__*/React.createElement(Tabs, {
-    items: ["Production", "Preview", "All"],
-    active: "Production",
-    onChange: () => {}
-  }), /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginTop: 16,
-      display: "flex",
-      flexDirection: "column",
-      gap: 10
-    }
-  }, builds.map(b => /*#__PURE__*/React.createElement(Card, {
-    key: b.id
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "center"
-    }
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    style: {
-      color: "var(--text-strong)",
-      fontSize: 14,
-      fontWeight: 600,
-      marginBottom: 4
-    }
-  }, b.id), /*#__PURE__*/React.createElement("div", {
-    style: {
-      color: "var(--text-muted)",
-      fontFamily: "var(--font-mono)",
-      fontSize: 12
-    }
-  }, b.branch)), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      alignItems: "center",
-      gap: 16
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      color: "var(--text-muted)",
-      fontFamily: "var(--font-mono)",
-      fontSize: 12
-    }
-  }, b.time), /*#__PURE__*/React.createElement(Badge, {
-    tone: statusTone[b.status]
-  }, statusLabel[b.status]))))))));
+// Table — the main surface of the product. Sits on the page ground with hairline rows, a surface-plane header,
+// tabular figures, optional mono columns. No outer frame, no radius.
+function Table(props) {
+  const { columns = [], rows = [], dense = false, onRowClick, rowKey } = props;
+  const [hover, setHover] = React.useState(-1);
+  const pad = dense ? '6px 12px' : '9px 12px';
+  return React.createElement('table', { style: { width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--font-sans)', fontSize: 14, lineHeight: '20px', color: 'var(--text)', fontVariantNumeric: 'tabular-nums' } },
+    React.createElement('thead', null, React.createElement('tr', null, columns.map(c => React.createElement('th', { key: c.key, style: {
+      textAlign: c.align || 'left', padding: pad, fontSize: 12, fontWeight: 500, color: 'var(--text-light)', background: 'var(--surface)',
+      borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap', width: c.width } }, c.label)))),
+    React.createElement('tbody', null, rows.map((r, i) => React.createElement('tr', {
+      key: rowKey ? r[rowKey] : i, onClick: onRowClick ? () => onRowClick(r) : undefined,
+      onMouseEnter: () => setHover(i), onMouseLeave: () => setHover(-1),
+      style: { background: hover === i ? 'var(--surface-hover)' : 'transparent', cursor: onRowClick ? 'pointer' : 'default' } },
+      columns.map(c => React.createElement('td', { key: c.key, style: {
+        textAlign: c.align || 'left', padding: pad, borderBottom: '1px solid var(--border)', verticalAlign: 'top',
+        fontFamily: c.mono ? 'var(--font-mono)' : 'inherit', fontSize: c.mono ? 13 : 14 } }, c.render ? c.render(r) : r[c.key]))))));
 }
-window.Dashboard = Dashboard;
-})(); } catch (e) { __ds_ns.__errors.push({ path: "ui_kits/dashboard/Dashboard.jsx", error: String((e && e.message) || e) }); }
 
-// ui_kits/marketing-site/Homepage.jsx
-try { (() => {
-function Homepage() {
-  const {
-    Button,
-    Badge,
-    Card
-  } = window.NorthgridDesignSystem_b9d65c;
-  const nav = ["Product", "Pricing", "Docs", "Changelog"];
-  const features = [{
-    icon: "zap",
-    title: "Deploy in seconds",
-    body: "Push to main, get a build. No pipeline to configure."
-  }, {
-    icon: "terminal",
-    title: "CLI-first",
-    body: "Everything in the dashboard has a CLI equivalent."
-  }, {
-    icon: "git-branch",
-    title: "Preview branches",
-    body: "Every PR gets its own isolated environment."
-  }, {
-    icon: "activity",
-    title: "Realtime logs",
-    body: "Stream build and runtime logs as they happen."
-  }];
-  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("header", {
-    style: {
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "space-between",
-      padding: "20px 48px",
-      borderBottom: "1px solid var(--border)"
-    }
-  }, /*#__PURE__*/React.createElement("img", {
-    src: "../../assets/nodath-wordmark-white.png",
-    style: {
-      height: 22
-    }
-  }), /*#__PURE__*/React.createElement("nav", {
-    style: {
-      display: "flex",
-      gap: 28
-    }
-  }, nav.map(n => /*#__PURE__*/React.createElement("a", {
-    key: n,
-    href: "#",
-    style: {
-      fontSize: 14,
-      color: "var(--text-light)"
-    }
-  }, n))), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 10
-    }
-  }, /*#__PURE__*/React.createElement(Button, {
-    variant: "ghost",
-    size: "sm"
-  }, "Sign in"), /*#__PURE__*/React.createElement(Button, {
-    variant: "primary",
-    size: "sm"
-  }, "Deploy"))), /*#__PURE__*/React.createElement("section", {
-    style: {
-      padding: "96px 48px 64px",
-      textAlign: "center"
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "inline-flex",
-      marginBottom: 20
-    }
-  }, /*#__PURE__*/React.createElement(Badge, {
-    tone: "brand"
-  }, "NOW IN BETA")), /*#__PURE__*/React.createElement("h1", {
-    style: {
-      fontSize: 56,
-      lineHeight: 1.05,
-      color: "var(--text-strong)",
-      margin: "0 0 20px",
-      fontWeight: 700,
-      letterSpacing: "-0.02em"
-    }
-  }, "Infrastructure that", /*#__PURE__*/React.createElement("br", null), "gets out of your way"), /*#__PURE__*/React.createElement("p", {
-    style: {
-      fontSize: 18,
-      color: "var(--text-light)",
-      maxWidth: 520,
-      margin: "0 auto 32px"
-    }
-  }, "Deploy, observe, and scale your app without touching a YAML file."), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 12,
-      justifyContent: "center"
-    }
-  }, /*#__PURE__*/React.createElement(Button, {
-    variant: "primary",
-    size: "lg"
-  }, "Start deploying"), /*#__PURE__*/React.createElement(Button, {
-    variant: "secondary",
-    size: "lg"
-  }, "View docs"))), /*#__PURE__*/React.createElement("section", {
-    style: {
-      display: "grid",
-      gridTemplateColumns: "repeat(4,1fr)",
-      gap: 20,
-      padding: "0 48px 96px",
-      maxWidth: 1180,
-      margin: "0 auto"
-    }
-  }, features.map(f => /*#__PURE__*/React.createElement(Card, {
-    key: f.title
-  }, /*#__PURE__*/React.createElement("i", {
-    "data-lucide": f.icon,
-    style: {
-      color: "var(--brand)",
-      width: 20,
-      height: 20,
-      marginBottom: 12,
-      display: "block"
-    }
-  }), /*#__PURE__*/React.createElement("h4", {
-    style: {
-      margin: "0 0 6px",
-      color: "var(--text-strong)",
-      fontSize: 15,
-      fontWeight: 600
-    }
-  }, f.title), /*#__PURE__*/React.createElement("p", {
-    style: {
-      margin: 0,
-      color: "var(--text-muted)",
-      fontSize: 13,
-      lineHeight: 1.5
-    }
-  }, f.body)))), /*#__PURE__*/React.createElement("footer", {
-    style: {
-      borderTop: "1px solid var(--border)",
-      padding: "32px 48px",
-      display: "flex",
-      justifyContent: "space-between",
-      color: "var(--text-muted)",
-      fontSize: 13,
-      fontFamily: "var(--font-mono)"
-    }
-  }, /*#__PURE__*/React.createElement("span", null, "\xA9 NODATH"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 20
-    }
-  }, /*#__PURE__*/React.createElement("a", {
-    href: "#"
-  }, "DOCS"), /*#__PURE__*/React.createElement("a", {
-    href: "#"
-  }, "STATUS"), /*#__PURE__*/React.createElement("a", {
-    href: "#"
-  }, "GITHUB"))));
-}
-window.Homepage = Homepage;
-})(); } catch (e) { __ds_ns.__errors.push({ path: "ui_kits/marketing-site/Homepage.jsx", error: String((e && e.message) || e) }); }
-
-// ui_kits/mobile-app/MobileApp.jsx
-try { (() => {
-function Screen({
-  children,
-  label
-}) {
-  return /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      flexDirection: "column",
-      gap: 10
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontFamily: "var(--font-mono)",
-      fontSize: 11,
-      letterSpacing: "var(--letter-mono)",
-      textTransform: "uppercase",
-      color: "var(--text-muted)"
-    }
-  }, label), /*#__PURE__*/React.createElement("div", {
-    style: {
-      width: 320,
-      height: 640,
-      background: "var(--bg)",
-      border: "1px solid var(--border-strong)",
-      borderRadius: 28,
-      padding: "18px 16px",
-      overflow: "hidden",
-      display: "flex",
-      flexDirection: "column"
-    }
-  }, children));
-}
-function MobileApp() {
-  const {
-    Button,
-    Badge,
-    Card,
-    Switch
-  } = window.NorthgridDesignSystem_b9d65c;
-  const projects = [{
-    name: "api-gateway",
-    status: "success"
-  }, {
-    name: "web-app",
-    status: "warning"
-  }, {
-    name: "worker",
-    status: "success"
-  }];
-  const statusTone = {
-    success: "success",
-    warning: "warning"
-  };
-  const statusLabel = {
-    success: "LIVE",
-    warning: "BUILDING"
-  };
-  return /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 32,
-      padding: "20px 32px",
-      flexWrap: "wrap"
-    }
-  }, /*#__PURE__*/React.createElement(Screen, {
-    label: "Home"
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "center",
-      marginBottom: 16
-    }
-  }, /*#__PURE__*/React.createElement("img", {
-    src: "../../assets/nodath-wordmark-white.png",
-    style: {
-      height: 17
-    }
-  }), /*#__PURE__*/React.createElement("i", {
-    "data-lucide": "bell",
-    style: {
-      width: 18,
-      height: 18,
-      color: "var(--text-muted)"
-    }
-  })), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      flexDirection: "column",
-      gap: 10,
-      flex: 1
-    }
-  }, projects.map(p => /*#__PURE__*/React.createElement(Card, {
-    key: p.name
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "center"
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      color: "var(--text-strong)",
-      fontSize: 14,
-      fontWeight: 600
-    }
-  }, p.name), /*#__PURE__*/React.createElement(Badge, {
-    tone: statusTone[p.status]
-  }, statusLabel[p.status]))))), /*#__PURE__*/React.createElement(Button, {
-    variant: "primary"
-  }, "New project")), /*#__PURE__*/React.createElement(Screen, {
-    label: "Project Detail"
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      alignItems: "center",
-      gap: 10,
-      marginBottom: 16
-    }
-  }, /*#__PURE__*/React.createElement("i", {
-    "data-lucide": "chevron-left",
-    style: {
-      width: 18,
-      height: 18,
-      color: "var(--text-muted)"
-    }
-  }), /*#__PURE__*/React.createElement("div", {
-    style: {
-      color: "var(--text-strong)",
-      fontWeight: 600,
-      fontSize: 15
-    }
-  }, "api-gateway")), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontFamily: "var(--font-mono)",
-      fontSize: 12,
-      color: "var(--text-muted)",
-      marginBottom: 12
-    }
-  }, "main@a3f9c1 \u2014 12s build"), /*#__PURE__*/React.createElement(Card, {
-    title: "Latest deploy",
-    subtitle: "2 minutes ago"
-  }, /*#__PURE__*/React.createElement(Badge, {
-    tone: "success"
-  }, "DEPLOYED")), /*#__PURE__*/React.createElement("div", {
-    style: {
-      flex: 1
-    }
-  }), /*#__PURE__*/React.createElement(Button, {
-    variant: "secondary"
-  }, "View logs")), /*#__PURE__*/React.createElement(Screen, {
-    label: "Settings"
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      color: "var(--text-strong)",
-      fontWeight: 600,
-      fontSize: 17,
-      marginBottom: 16
-    }
-  }, "Settings"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      flexDirection: "column",
-      gap: 16
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "center"
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      color: "var(--text)",
-      fontSize: 14
-    }
-  }, "Auto-deploy on push"), /*#__PURE__*/React.createElement(Switch, {
-    checked: true,
-    onChange: () => {}
-  })), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "center"
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      color: "var(--text)",
-      fontSize: 14
-    }
-  }, "Build notifications"), /*#__PURE__*/React.createElement(Switch, {
-    checked: false,
-    onChange: () => {}
-  })), /*#__PURE__*/React.createElement("div", {
-    style: {
-      height: 1,
-      background: "var(--border)"
-    }
-  }), /*#__PURE__*/React.createElement("div", {
-    style: {
-      color: "var(--text-muted)",
-      fontSize: 13
-    }
-  }, "Region"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      color: "var(--text)",
-      fontSize: 14,
-      fontFamily: "var(--font-mono)"
-    }
-  }, "us-east-1")), /*#__PURE__*/React.createElement("div", {
-    style: {
-      flex: 1
-    }
-  }), /*#__PURE__*/React.createElement(Button, {
-    variant: "ghost"
-  }, "Sign out")));
-}
-window.MobileApp = MobileApp;
-})(); } catch (e) { __ds_ns.__errors.push({ path: "ui_kits/mobile-app/MobileApp.jsx", error: String((e && e.message) || e) }); }
+Object.assign(__ds_scope, { Table });
+})(); } catch (e) { __ds_ns.__errors.push({ path: "components/data/Table.jsx", error: String((e && e.message) || e) }); }
 
 __ds_ns.Badge = __ds_scope.Badge;
 
@@ -1139,5 +306,7 @@ __ds_ns.Select = __ds_scope.Select;
 __ds_ns.Switch = __ds_scope.Switch;
 
 __ds_ns.Tabs = __ds_scope.Tabs;
+
+__ds_ns.Table = __ds_scope.Table;
 
 })();

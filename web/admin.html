@@ -7,11 +7,11 @@
   <link rel="icon" type="image/png" href="static/assets/nodath-favicon-32.png">
   <script src="static/theme.js"></script>
   <link rel="stylesheet" href="static/fonts.css">
-  <!-- preload the latin display/mono faces so the top bar never flashes the fallback font on navigation -->
-  <link rel="preload" href="static/fonts/SpaceGrotesk-400-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="static/fonts/SpaceGrotesk-500-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="static/fonts/SpaceGrotesk-600-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="static/fonts/SpaceGrotesk-700-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- preload the latin UI/title/mono faces so the top bar never flashes the fallback font on navigation -->
+  <link rel="preload" href="static/fonts/Inter-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/Inter-500-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/Inter-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/SourceSerif4-500-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="static/fonts/IBMPlexMono-400-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="static/fonts/IBMPlexMono-500-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="static/style.css">
@@ -44,8 +44,7 @@
               <button id="tenant-new" class="primary" type="button" hidden>New tenant</button>
             </div>
           </div>
-          <p class="note" id="tenants-note"></p>
-          <section class="card">
+          <section>
             <div class="table-wrap">
               <table id="tenant-table" class="admin-table">
                 <thead><tr>
@@ -67,7 +66,7 @@
               <button id="user-new" class="primary" type="button">New user</button>
             </div>
           </div>
-          <section class="card">
+          <section>
             <div class="table-wrap">
               <table id="user-table" class="admin-table">
                 <thead><tr>
@@ -84,8 +83,7 @@
           <div class="dash-toolbar">
             <h2>Audit log</h2>
           </div>
-          <p class="note" id="audit-note"></p>
-          <section class="card">
+          <section>
             <div class="filters">
               <label>Tenant <select id="audit-tenant" aria-label="Tenant"></select></label>
               <label>User <input id="audit-user" type="text" placeholder="exact name" aria-label="User"></label>
@@ -137,7 +135,6 @@
             <tbody id="member-rows"></tbody>
           </table>
         </div>
-        <p class="note muted" id="members-note"></p>
         <form id="member-add-form" class="member-add">
           <input id="member-add-name" type="text" placeholder="exact user name" required aria-label="User name to add">
           <select id="member-add-role" aria-label="Role"></select>
@@ -176,7 +173,6 @@
         <label id="user-role-wrap">Role in the tenant
           <select id="user-role" aria-label="Role"></select>
         </label>
-        <p class="note muted">The user has to choose their own password at the first sign-in.</p>
         <div class="dialog-error" id="user-error" role="alert"></div>
         <div class="dialog-actions">
           <button type="button" class="ghost" id="user-cancel">Cancel</button>

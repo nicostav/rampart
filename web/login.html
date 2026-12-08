@@ -7,18 +7,18 @@
   <link rel="icon" type="image/png" href="static/assets/nodath-favicon-32.png">
   <script src="static/theme.js"></script>
   <link rel="stylesheet" href="static/fonts.css">
-  <!-- preload the latin display/mono faces so the top bar never flashes the fallback font on navigation -->
-  <link rel="preload" href="static/fonts/SpaceGrotesk-400-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="static/fonts/SpaceGrotesk-500-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="static/fonts/SpaceGrotesk-600-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="static/fonts/SpaceGrotesk-700-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- preload the latin UI/title/mono faces so the top bar never flashes the fallback font on navigation -->
+  <link rel="preload" href="static/fonts/Inter-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/Inter-500-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/Inter-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/SourceSerif4-500-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="static/fonts/IBMPlexMono-400-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="static/fonts/IBMPlexMono-500-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="static/style.css">
 </head>
 <body class="viz-root">
   <div class="login-wrap">
-    <div class="card login-card">
+    <div class="login-card">
       <div class="brand-row">
         <img src="static/assets/nodath-logo-mark.png" alt="Nodath">
         <h1>Rampart</h1>
@@ -33,7 +33,6 @@
         <div id="login-error" class="login-error" role="alert"></div>
         <button type="submit" class="primary" id="login-submit">Sign in</button>
       </form>
-      <p class="muted login-note">Firewall config review — LAN tool; configs never leave this server.</p>
     </div>
   </div>
   <script src="static/login.js"></script>

@@ -1,7 +1,8 @@
-Monospace uppercase status pill — used for build/deploy states, plan tiers, environment tags.
+Status word with a square marker — severities (CRITICAL, HIGH), verdicts (ACCEPT, DENY) and states. The marker carries hue, the word carries meaning; never colour alone.
 
 ```jsx
-<Badge tone="success">DEPLOYED</Badge>
-<Badge tone="brand">PRO</Badge>
+<Badge tone="error">Critical</Badge>
+<Badge tone="success">Accept</Badge>
 ```
-Tones: `neutral`, `brand`, `success`, `warning`, `error`. Never filled solid except `brand` (subtle wash) — status tones are outline-only so color reads as signal, not decoration.
+
+Tones: `neutral`, `brand`, `success`, `warning`, `error`. Text is set uppercase in `label-mono`. No pill, no outline, no fill — a pill badge is the most recognisable template tell this system removes.

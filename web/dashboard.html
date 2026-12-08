@@ -7,11 +7,11 @@
   <link rel="icon" type="image/png" href="static/assets/nodath-favicon-32.png">
   <script src="static/theme.js"></script>
   <link rel="stylesheet" href="static/fonts.css">
-  <!-- preload the latin display/mono faces so the top bar never flashes the fallback font on navigation -->
-  <link rel="preload" href="static/fonts/SpaceGrotesk-400-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="static/fonts/SpaceGrotesk-500-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="static/fonts/SpaceGrotesk-600-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="static/fonts/SpaceGrotesk-700-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- preload the latin UI/title/mono faces so the top bar never flashes the fallback font on navigation -->
+  <link rel="preload" href="static/fonts/Inter-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/Inter-500-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/Inter-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/SourceSerif4-500-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="static/fonts/IBMPlexMono-400-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="static/fonts/IBMPlexMono-500-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="static/style.css">
@@ -37,7 +37,7 @@
       <div id="warnings"></div>
       <main>
         <div class="dash-toolbar">
-          <h2>Firewall entries</h2>
+          <h2>Firewalls <span id="dash-count" class="dash-count"></span></h2>
           <div class="dash-actions">
             <span id="tenant-filter-wrap" hidden>
               <select id="tenant-filter" aria-label="Filter by tenant"></select>
@@ -48,12 +48,12 @@
         </div>
         <p id="empty-note" class="note" hidden></p>
 
-        <section class="card">
+        <section>
           <div class="table-wrap">
             <table id="fw-table" class="fw-table">
               <thead><tr>
                 <th><input type="checkbox" id="select-all" aria-label="select all"></th>
-                <th>Name</th><th class="c-tenant" hidden>Tenant</th><th>Vendor</th><th>Created by</th><th class="num">Files</th><th>Created</th><th>Actions</th>
+                <th>Name</th><th class="c-tenant" hidden>Tenant</th><th>Vendor</th><th>Created by</th><th class="num">Files</th><th class="c-created">Created</th><th>Actions</th>
               </tr></thead>
               <tbody></tbody>
             </table>
@@ -83,7 +83,6 @@
             <option value="pfsense">pfsense</option>
           </select>
         </label>
-        <p class="note muted">The config export is uploaded after creation, from the entry's “Manage configs” action.</p>
         <div class="dialog-actions">
           <button type="button" class="ghost" id="add-cancel">Cancel</button>
           <button type="submit" class="primary">Create</button>

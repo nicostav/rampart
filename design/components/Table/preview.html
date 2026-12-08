@@ -1,0 +1,23 @@
+<!-- @dsCard group="Data" height=230 subtitle="Hairline rows on the page ground, surface header, tabular figures" -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Table — preview</title>
+<style>body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-sans);padding:20px 24px}#root{display:block}</style></head>
+<body>
+<div id="root"></div>
+<script>
+var N = window.NorthgridDesignSystem_b9d65c, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(h(N.Table, { rowKey: 'name', columns: [
+  { key: 'name', label: 'Name', render: function(r){ return h('span', { style: { fontWeight: 500, color: 'var(--text-strong)' } }, r.name); } },
+  { key: 'tenant', label: 'Tenant' },
+  { key: 'vendor', label: 'Vendor', mono: true },
+  { key: 'findings', label: 'Findings', align: 'right' },
+  { key: 'worst', label: 'Worst', render: function(r){ return h(N.Badge, { tone: r.tone }, r.worst); } },
+  { key: 'created', label: 'Created', mono: true }],
+  rows: [
+  { name: 'valdoran-hq', tenant: 'Valdoran', vendor: 'fortigate', findings: 469, worst: 'critical', tone: 'error', created: '2026-12-02 17:31' },
+  { name: 'valdoran-br1', tenant: 'Valdoran', vendor: 'opnsense', findings: 117, worst: 'critical', tone: 'error', created: '2026-12-02 17:31' },
+  { name: 'valdoran-br2', tenant: 'Valdoran', vendor: 'mikrotik', findings: 103, worst: 'high', tone: 'warning', created: '2026-12-02 17:31' }] }));
+</script>
+</body>
+</html>

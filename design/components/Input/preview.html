@@ -1,15 +1,15 @@
-<!-- @dsCard group="Forms" height=96 subtitle="Hairline border, chartreuse focus border and ring; mono variant" -->
+<!-- @dsCard group="Forms" height=96 subtitle="Label above; 32px field; brand edge on focus" -->
 <!doctype html>
 <html>
 <head><meta charset="utf-8"><title>Input — preview</title>
-<style>body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-display);padding:20px 24px}#root{display:flex;gap:16px}</style></head>
+<style>body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-sans);padding:20px 24px}#root{display:flex;gap:16px;align-items:flex-end}</style></head>
 <body>
 <div id="root"></div>
 <script>
 var N = window.NorthgridDesignSystem_b9d65c, h = React.createElement;
 ReactDOM.createRoot(document.getElementById('root')).render(h(React.Fragment, null,
-  h(N.Input, { label: 'Project name', placeholder: 'my-app' }),
-  h(N.Input, { label: 'API key', mono: true, placeholder: 'sk_live_...' })));
+  h(N.Input, { label: 'Source IP', placeholder: '10.20.10.20', mono: true, width: 180 }),
+  h(N.Input, { label: 'Search findings', placeholder: 'e.g. any source', width: 260 })));
 </script>
 </body>
 </html>

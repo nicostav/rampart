@@ -1,11 +1,12 @@
-import React from 'react';
-export function Tag(props) {
-  const { children, onRemove } = props;
+// Tag — a config object in a cell: mono name, optional muted kind suffix, 2px edge.
+function Tag(props) {
+  const { children, kind, onRemove } = props;
   return React.createElement('span', { style: {
-    display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 'var(--radius-sm)',
-    background: 'var(--bg-elev-2)', border: '1px solid var(--border)', color: 'var(--text-light)',
-    fontFamily: 'var(--font-display)', fontSize: 13,
-  } }, children, onRemove && React.createElement('button', {
-    onClick: onRemove, style: { background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 14, padding: 0, lineHeight: 1 }
-  }, '×'));
+    display: 'inline-flex', alignItems: 'baseline', gap: 6, padding: '1px 6px', border: '1px solid var(--border)',
+    borderRadius: 'var(--radius-sm)', fontFamily: 'var(--font-mono)', fontSize: 12, lineHeight: '18px', color: 'var(--text)', whiteSpace: 'nowrap',
+  } },
+    children,
+    kind && React.createElement('span', { style: { fontSize: 10, letterSpacing: 'var(--letter-mono)', textTransform: 'uppercase', color: 'var(--text-muted)' } }, kind),
+    onRemove && React.createElement('button', { type: 'button', onClick: onRemove, 'aria-label': 'Remove',
+      style: { border: 0, background: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0, font: 'inherit', fontSize: 14, lineHeight: 1 } }, '×'));
 }

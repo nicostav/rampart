@@ -1,16 +1,13 @@
-<!-- @dsCard group="Feedback" height=104 subtitle="Elev-4 label, mono text — hover the button" -->
+<!-- @dsCard group="Feedback" height=90 subtitle="Inverted ink block; hover the reference" -->
 <!doctype html>
 <html>
 <head><meta charset="utf-8"><title>Tooltip — preview</title>
-<style>body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-display);padding:20px 24px}body{padding-top:48px}</style></head>
+<style>body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-sans);padding:20px 24px}#root{display:block}</style></head>
 <body>
 <div id="root"></div>
 <script>
 var N = window.NorthgridDesignSystem_b9d65c, h = React.createElement;
-function Demo() {
-  return h(N.Tooltip, { label: 'Copy to clipboard' }, h(N.Button, { variant: 'ghost' }, 'Copy'));
-}
-ReactDOM.createRoot(document.getElementById('root')).render(h(Demo));
+ReactDOM.createRoot(document.getElementById('root')).render(h('div', { style: { paddingTop: 30 } }, h(N.Tooltip, { label: 'Open policy 3 in Policies' }, h('span', { tabIndex: 0, style: { fontFamily: 'var(--font-mono)', fontSize: 13, borderBottom: '1px dotted var(--text-muted)' } }, 'policy:3 · IN_WEB_HTTPS'))));
 </script>
 </body>
 </html>

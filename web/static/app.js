@@ -351,6 +351,11 @@ function selectView(v) {
     $("#subtitle").textContent = parts.join(" · ");
     $("#subtitle").title = `${m.vendor || "?"} · sources: ${m.sources.join(", ")} · generated ${m.generated}` +
       (m.counters ? " · hit counters attached" : "");
+    // long FQDNs would wrap over several lines: show the short host name only, FQDN in the tooltip
+    const host = m.hostname || v, dot = host.indexOf(".");
+    $("#side-name").textContent = dot > 0 ? host.slice(0, dot) : host;
+    $("#side-meta").textContent = m.vendor || "";
+    $("#side-site").title = host;
     $("#map-title").textContent = `Network derived from policies (${DATA.zones.length} zones)`;
     selectSection(state.section);
   }
@@ -1592,8 +1597,7 @@ function renderAudit() {
   }
   const findings = res.findings || [];
   const warns = res.rules_warnings || [];
-  note.textContent = `rules version ${res.rules_version || "?"}` +
-    (warns.length ? ` · warnings: ${warns.join("; ")}` : "");
+  note.textContent = warns.length ? `Rule warnings: ${warns.join("; ")}` : "";
   const rows = findings.filter(f => {
     if (astate.sev && f.severity !== astate.sev) return false;
     if (astate.cat && f.category !== astate.cat) return false;
@@ -1676,6 +1680,7 @@ function renderTraceForm() {
   const note = $("#trace-note");
   const ids = traceIds();
   const usable = ids.length > 0;
+  note.textContent = "";
   $("#trace-form").hidden = !usable;
   if (!usable) {
     note.textContent = "The flow tester needs the server (open a firewall from the dashboard).";
@@ -1903,7 +1908,7 @@ function renderTopology() {
     const pill = svgEl("g", { class: "topo-pill" + (xstate.link === i ? " sel" : "") + (l.selectors_match ? "" : " bad") });
     const label = nConn ? `${nConn} ${nConn === 1 ? "connection" : "connections"}` : "no connections";
     const pw = Math.round(label.length * 7.4 + 22); // 12px monospace is ~7.2 units per character
-    pill.append(svgEl("rect", { x: mid.x - pw / 2, y: mid.y - 11, width: pw, height: 22, rx: 11 }),
+    pill.append(svgEl("rect", { x: mid.x - pw / 2, y: mid.y - 11, width: pw, height: 22, rx: 0 }),
       svgEl("text", { x: mid.x, y: mid.y + 4, "text-anchor": "middle" }, label));
     for (const t of [hit, pill]) {
       t.append(svgEl("title", {}, tip));
@@ -1924,7 +1929,7 @@ function renderTopology() {
       tabindex: 0, role: "link" });
     const x0 = p.x - NW / 2 + 14;
     g.append(svgEl("title", {}, `Open ${s.id}`),
-      svgEl("rect", { x: p.x - NW / 2, y: p.y - NH / 2, width: NW, height: NH + grow, rx: 10 }),
+      svgEl("rect", { x: p.x - NW / 2, y: p.y - NH / 2, width: NW, height: NH + grow, rx: 0 }),
       svgEl("text", { x: x0, y: p.y - 12, class: "n-name" }, trunc(s.id, 24)),
       svgEl("text", { x: x0, y: p.y + 6, class: "n-meta" },
         `${s.meta.vendor} · ${s.zones.length} zones${linked.has(s.id) ? "" : " · no tunnel"}`),

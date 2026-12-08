@@ -1,5 +1,5 @@
-Dropdown select, same hairline treatment as Input.
+Native select styled like Input, with a drawn caret.
 
 ```jsx
-<Select label="Region" options={["us-east-1", "eu-west-1"]} />
+<Select label="Severity" options={['any','critical','high']} />
 ```

@@ -1,17 +1,13 @@
-<!-- @dsCard group="Navigation" height=80 subtitle="Underline tabs, chartreuse active indicator" -->
+<!-- @dsCard group="Navigation" height=72 subtitle="Text on a hairline; 2px brand underline when active" -->
 <!doctype html>
 <html>
 <head><meta charset="utf-8"><title>Tabs — preview</title>
-<style>body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-display);padding:20px 24px}</style></head>
+<style>body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-sans);padding:20px 24px}#root{display:block}</style></head>
 <body>
 <div id="root"></div>
 <script>
 var N = window.NorthgridDesignSystem_b9d65c, h = React.createElement;
-function Demo() {
-  var s = React.useState('Deployments');
-  return h(N.Tabs, { items: ['Overview', 'Deployments', 'Logs', 'Settings'], active: s[0], onChange: s[1] });
-}
-ReactDOM.createRoot(document.getElementById('root')).render(h(Demo));
+ReactDOM.createRoot(document.getElementById('root')).render(h(function(){ var s = React.useState('Policies'); return h(N.Tabs, { items: ['Network','Policies','Objects','VPN','Audit','Trace'], active: s[0], onChange: s[1] }); }));
 </script>
 </body>
 </html>

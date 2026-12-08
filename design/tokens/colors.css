@@ -1,25 +1,50 @@
-:root{
---bg:#121212;
---bg-elev-1:#171717;
---bg-elev-2:#1c1c1c;
---bg-elev-3:#242424;
---bg-elev-4:#2e2e2e;
---brand:#95c623;
---brand-link:#95c623;
---brand-link-hover:#aed84d;
---brand-glow:rgba(149,198,35,0.3);
---brand-subtle:#1c1f14;
---text-strong:#ffffff;
---text:#fafafa;
---text-light:#b4b4b4;
---text-muted:#6a6a6a;
---text-on-brand:#121212;
---border:rgba(255,255,255,0.09);
---border-strong:#262626;
---success:#22c55e;
---warning:#f59e0b;
---error:#ef4444;
---logo-evergreen:#002626;
---logo-teal:#0e4749;
---logo-chartreuse:#95c623;
+/* Nodath v2 colours — plain copy of tokens.json. Dark is the default; light under [data-theme="light"]. */
+:root, [data-theme="dark"] {
+  --bg: #121212;
+  --surface: #1a1a1a;
+  --surface-hover: #222222;
+  --border: rgba(255,255,255,0.10);
+  --border-strong: #6b6b6b;
+  --brand: #95c623;
+  --brand-ink: #95c623;
+  --brand-ink-hover: #aed84d;
+  --brand-subtle: #1c1f14;
+  --text-strong: #ffffff;
+  --text: #ececec;
+  --text-light: #b4b4b4;
+  --text-muted: #8f8f8f;
+  --text-on-brand: #121212;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --error: #f05252;
+  --logo-evergreen: #002626;
+  --logo-teal: #0e4749;
+  --logo-chartreuse: #95c623;
+}
+[data-theme="light"] {
+  --bg: #f5f5f4;
+  --surface: #ffffff;
+  --surface-hover: #ececea;
+  --border: rgba(0,0,0,0.11);
+  --border-strong: #858583;
+  --brand: #95c623;
+  --brand-ink: #4d6b0a;
+  --brand-ink-hover: #384f06;
+  --brand-subtle: #eaf2d3;
+  --text-strong: #000000;
+  --text: #171717;
+  --text-light: #474745;
+  --text-muted: #646462;
+  --text-on-brand: #121212;
+  --success: #15803d;
+  --warning: #b45309;
+  --error: #c81e1e;
+  --logo-evergreen: #002626;
+  --logo-teal: #0e4749;
+  --logo-chartreuse: #95c623;
+}
+:root {
+  /* v1 names kept as aliases so older code keeps rendering; migrate to the v2 names (README: What changed). */
+  --bg-elev-1: var(--surface); --bg-elev-2: var(--surface); --bg-elev-3: var(--surface-hover); --bg-elev-4: var(--surface-hover);
+  --brand-link: var(--brand-ink); --brand-link-hover: var(--brand-ink-hover); --brand-glow: var(--brand);
 }

@@ -1,5 +1,4 @@
-/**
- * @startingPoint section="Navigation" subtitle="Underline tabs, chartreuse active indicator" viewport="500x60"
- */
+import type * as React from 'react';
+
 export interface TabsProps { items: string[]; active?: string; onChange?: (item: string) => void; }
-export declare function Tabs(props: TabsProps): JSX.Element;
+export declare function Tabs(props: TabsProps): React.ReactElement;
