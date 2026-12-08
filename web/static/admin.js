@@ -68,7 +68,7 @@ function renderTenants() {
     tr.append(el("td", "time", fmtTime(t.created)));
     const act = el("td");
     const box = el("span", "row-actions");
-    const members = el("button", null, "Members…");
+    const members = el("button", null, "Members");
     members.type = "button";
     members.addEventListener("click", () => openMembers(t));
     box.append(members);
