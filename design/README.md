@@ -4,8 +4,25 @@
 
 ## Source material
 
-- `uploads/supabase-inspired-design-system.md` — the design brief this system is built from. No Figma file, codebase, or slide deck was attached; every color, type, and shape decision below traces back to that brief plus the choices made in the intake questionnaire (font pairing, logo treatment, light mode, product surfaces).
-- Real logo files were supplied later (see Logo below). Icons are still sourced from Lucide (CDN), not drawn by hand.
+- `uploads/supabase-inspired-design-system.md` — the original brief (v1). Kept for history; v2 departs from it on shape, type and layout.
+- The Rampart web app (`nicostav/rampart`, branch `docs/release-prep`: `web/static/style.css` and the screenshots in `assets/`) — the first real product on this system. v2 is tuned for its screens: dense tables, config objects, audit findings, packet traces.
+- Real logo files (see Logo).
+
+## What changed in v2, and why
+
+v1 followed the brief closely and ended up looking like the common AI-generated dev-tool template: pill buttons and badges, 16px-rounded cards, a five-step gray elevation ladder, a chartreuse glow, Space Grotesk with uppercase mono eyebrows, and content boxed inside boxes. v2 keeps the colours and the logo and changes everything that produced that look:
+
+| v1 | v2 |
+| --- | --- |
+| Pills (9999px) on primary buttons, badges, switches | `radius-sm` 2px on controls, `radius-none` on everything else |
+| Cards: elev-2 fill, 16px radius, hairline frame | Ruled sections: a serif heading on a hairline, content on the page ground |
+| Five background rungs (`bg` → `bg-elev-4`) | Two planes: `bg` and `surface`, plus `surface-hover` as a state |
+| `brand-glow` focus ring and button border | Solid `brand` edge plus a 1px inset ring |
+| Space Grotesk everywhere | Inter for UI and data, Source Serif 4 for titles and headings, IBM Plex Mono for identifiers |
+| Outlined pill status badges | Square marker + mono word |
+| Dark only | Dark (primary) and light, both checked for contrast |
+
+Removed tokens and their replacements, for code that used v1 names: `bg-elev-1`/`bg-elev-2` → `surface`; `bg-elev-3`/`bg-elev-4` → `surface-hover`; `brand-link`/`brand-link-hover` → `brand-ink`/`brand-ink-hover`; `brand-glow` → none (use `brand`); `radius-pill`/`radius-md`/`radius-lg` → `radius-sm` or `radius-none`; `font-display` → `font-sans` (UI) or `font-serif` (titles).
 
 ## Logo
 
@@ -20,13 +37,13 @@ See the "Logo Lockups" specimen card (Brand group) for all variants side by side
 
 ## Company/product context
 
-Nodath is a developer-tooling / infrastructure SaaS company (brief: "operates in the tech area"). The design system targets a dark-mode-only, cold, infrastructural aesthetic — closer to Vercel/Raycast/Supabase in spirit than a consumer brand. Product surfaces covered by this system: a marketing website, a CI/CD-style dashboard app, a mobile app, slide templates, and a print/paper template.
+Nodath is a network and security tooling company. Its first product on this system is **Rampart**, a multi-vendor firewall review tool (FortiGate, OPNsense/pfSense, MikroTik, PAN-OS): upload configs, read policies and objects, audit them, trace a flow across sites and tunnels. The audience is network engineers and auditors who read dense tables for hours. The system serves that: legibility and density first, character from type and restraint, not from decoration.
 
 ## Content fundamentals
 
 - **Voice:** direct, technical, unembellished. Sentences state what the system does, not how it feels about itself. No exclamation points, no "just" or "simply," no rhetorical questions.
 - **Person:** second person ("you") for product copy and docs; first person plural ("we") only in company-facing copy (about, changelog).
-- **Casing:** sentence case for headings and buttons ("Deploy your first project," not "Deploy Your First Project"). Monospace labels (status tags, eyebrow text) are UPPERCASE with slight letter-spacing.
+- **Casing:** sentence case for headings and buttons ("Deploy your first project," not "Deploy Your First Project"). Monospace status words (CRITICAL, ACCEPT, DENY) are UPPERCASE with slight letter-spacing; there are no decorative uppercase eyebrows above headings.
 - **Emoji:** never used in UI copy. Status/state is conveyed with color + monospace text (`BUILDING`, `FAILED`, `LIVE`), not emoji or decorative icons.
 - **Numbers/units:** technical precision — exact build times, version numbers, counts — not rounded marketing stats.
 - Example button copy: `Deploy` / `View logs` / `Copy` — verb-first, lowercase after the first word, no punctuation.
@@ -34,46 +51,37 @@ Nodath is a developer-tooling / infrastructure SaaS company (brief: "operates in
 
 ## Visual foundations
 
-- **Color:** pure achromatic near-black canvas (`--bg` #000 through `--bg-elev-4` #222) — no hue in any surface. A single accent, chartreuse `--brand` (#95c623), for primary actions, links, and focus rings only. Never used for backgrounds, decoration, or more than 2–3 element types on a screen. Status colors (success/warning/error) are independent and only used for state, not branding.
-- **Type:** Space Grotesk (geometric, rounded-terminal sans) for all display/UI text; IBM Plex Mono for code, technical labels, and short uppercase eyebrow text (0.06em letter-spacing). This is a Google Fonts substitution for the brief's reference (Circular + SF Mono) — see Typography specimen for the flag.
-- **Spacing:** 8px base scale — 4/8/16/24/32/48/64/96.
-- **Radius:** primary CTAs are full pills (9999px). Secondary controls and nav elements use 6px. Cards and tiles use 16px. Nothing in between — the jump from pill to hairline-radius is intentional and reads as a hierarchy signal.
-- **Depth:** no drop shadows anywhere. Elevation is entirely the gray surface ladder (bg → elev-4) plus a single 1px hairline border (`--border`, ~9% white). Higher elevation = lighter gray + optionally a slightly stronger border, never a shadow.
-- **Backgrounds:** flat color only. No gradients, no photography, no textures, no illustration patterns in UI chrome. The one exception is the logo lockup area, which may use the evergreen/teal/chartreuse trio — kept out of chrome entirely.
-- **Animation:** minimal and functional — short opacity/color fades on hover and focus (150–200ms, ease-out). No bounces, no springs, no decorative motion. Motion communicates state change, not personality.
-- **Hover state:** subtle lightening — fill steps up one rung on the surface ladder (elev-2 → elev-3), or accent text brightens slightly (`--brand-link-hover`). Never a shadow or scale change.
-- **Press/active state:** fill steps to the darkest/most-pressed rung (`--bg-elev-4`) or accent dims slightly. No scale/shrink transforms.
-- **Borders:** always hairline (1px), always low-contrast (`--border` at ~9% white opacity, or `--border-strong` #262626 for a firmer line). Borders replace shadows as the primary separation device.
-- **Transparency/blur:** used sparingly — `--brand-glow` (chartreuse at 30% opacity) as a focus-ring/border highlight is the main use. No frosted-glass panels or backdrop blur.
-- **Imagery:** no product photography exists in this system yet. If added, should stay cool/neutral (not warm), matching the achromatic canvas — flag any warm or saturated imagery as off-brief.
-- **Cards:** `--bg-elev-2` fill, 16px radius, 1px `--border` hairline, no shadow. Hover raises fill to `--bg-elev-3`.
-- **Layout:** dashboard/app surfaces use a fixed left sidebar + scrolling main content. Marketing surfaces are full-width sections, generous vertical rhythm (48–96px between sections).
+- **Planes, not boxes.** Two grounds: `bg` for the page and `surface` for the top bar, sidebar, table header row and dialogs. Content — tables, forms, traces — sits directly on `bg`. Never put a framed panel on the page and a framed table inside it; at most one container level, and usually none.
+- **Rules carry structure.** Sections are separated by a `border` hairline with a serif heading on it, and by space (`space-7` between sections, `space-5` between a heading and its content). Rows are divided by hairlines. A `border-strong` edge is for controls only.
+- **Corners:** `radius-none` for anything that contains (sections, tables, dialogs, menus, toasts, diagram nodes); `radius-sm` (2px) for controls. No pills anywhere. Radio is the one circle.
+- **Colour:** neutral grounds, one accent. `brand` fills at most 2–3 element types per screen: the primary button, the active nav/tab bar, checked controls, the decisive row marker in a trace. `brand-ink` is the text form (links, active nav label, ACCEPT). `success`/`warning`/`error` mean state only and always come with a word. `logo-evergreen` and `logo-teal` stay in the logo and the cover.
+- **Type:** Source Serif 4 for the page `title` and section `heading` — the one place the system has a voice. Inter for everything a user reads to work: `body` (14px) in the app, `body-lg` (16px) for prose, `label` for headers and fields, `caption` for meta. IBM Plex Mono (`code`) for zones, IPs, object and policy names, config values; `label-mono` for verdict words. Tables always use tabular figures. No uppercase eyebrows above headings.
+- **Layout:** left-aligned, on a column grid; page title top-left, filters on one line under it, the table full-width beneath. App shell: a 48px `surface` top bar with text navigation (active item: `text-strong` with a 2px `brand` underline) and, on firewall pages, a 200px `surface` sidebar (active item: 2px `brand` bar on the left edge and `brand-ink` label). No centered heroes, no feature-card grids.
+- **Depth:** none. No shadows, no blur, no gradients, no glow. A dialog is separated by its scrim and its `border-strong` frame.
+- **Status markers:** a 7px square in the tone colour before an uppercase mono word (Badge). Zone colours in Rampart use the same square swatch.
+- **Motion:** 120ms ease-out on colour and position changes only. Nothing bounces or scales.
+- **Hover/press:** rows and menu items step to `surface-hover`; secondary buttons fill `surface-hover`; primary brightens slightly; links go to `brand-ink-hover`. Interactive section headings underline.
+- **Imagery:** none in the product. Diagrams (site/tunnel maps) use square nodes with a `border-strong` frame, hairline or 2px state-coloured edges, and plain-text labels on the lines — no pill labels.
 
 ## Iconography
 
-- No icon font, sprite, or SVG set was provided in source material. This system uses **Lucide** (MIT-licensed, CDN-linked: `https://unpkg.com/lucide@latest`) as a substitution — flagged here since it wasn't confirmed against a real codebase. Lucide's stroke weight (~2px) and rounded caps suit the geometric/rounded-terminal type pairing.
-- Icons render at `--text-body` (16px) or `--text-headline-md` (24px) sizes, stroke color = `--text-light` by default, `--brand` when interactive/active.
-- No emoji, no unicode-character icons, no filled/glyph icon style — outline only, consistent with the hairline-border visual language.
-- No illustrations, no photography, no background patterns exist in the source material — none were invented for this system.
+- Few icons. Rampart's UI is text-first: navigation, filters and actions are words. Where an icon is needed (theme toggle, sort arrows, row menu), use Lucide outline icons at 16px, `text-light`, 1.5px stroke. Pin the CDN version (e.g. `lucide@0.469.0`); `@latest` is not allowed.
+- No emoji, no decorative icons beside headings, no icon-on-top feature tiles.
 
-## Open flags for the user
+## Open flags
 
-1. **Fonts are a substitution**: Space Grotesk + IBM Plex Mono stand in for the brief's Circular/SF Mono reference (chosen from your answer). Loaded from Google Fonts CDN — no local font files were provided.
-2. **Icons are a substitution**: Lucide (CDN) — no icon set was provided in source material.
-3. **`bg-elev-4` and `brand-subtle`** were marked "approx" in the source brief — worth re-verifying in a color tool against real screens.
-4. UI kits, slides, and paper template are original layouts built from the brief's rules (no source screens existed to copy) — they are not "recreations" in the strict sense the design-system process usually implies, since nothing existed to recreate.
+1. **Fonts are hosted** (Google Fonts): Inter, Source Serif 4, IBM Plex Mono — chosen by you for v2. Rampart self-hosts its faces; it would need Inter and Source Serif 4 woff2 files added under `web/static/fonts/`.
+2. **The v1 kits are out of date.** `ui_kits/dashboard`, `ui_kits/marketing-site`, `ui_kits/mobile-app`, `slides/` and `paper/` were written for v1 (deployment-platform content, card grids, a centered hero). They pick up the new tokens but not the new layout rules. The Rampart screens under the *Rampart* group are the reference for v2.
+3. **Light theme** values are derived from Rampart's shipped light theme, adjusted to pass contrast; re-check against real screens.
 
 ## Index
 
-- `styles.css` — root stylesheet, import list only.
-- `tokens/` — `colors.css`, `typography.css`, `spacing.css`, `fonts.css` (Google Fonts import).
-- `components/` — reusable primitives, one folder each (`components/Button/` …: guidelines `README.md`, types, live `preview.html`); sources in `components/src/`: `core/` (Button, Badge, Tag, Card), `forms/` (Input, Select, Checkbox, Radio, Switch), `feedback/` (Toast, Tooltip, Dialog), `navigation/` (Tabs).
-- `ui_kits/marketing-site/`, `ui_kits/dashboard/`, `ui_kits/mobile-app/` — click-through product recreations.
-- `slides/` — title, content, quote, comparison slide templates.
-- `paper/` — printable report/paper template.
-- `archived/guidelines/` — specimen cards populating the Design System tab (Type, Colors, Spacing, Brand groups).
-- `assets/` — logo files (mark, wordmark, lockups, favicons); icons loaded via CDN, documented above.
-- `assets/notes/SKILL.from-standalone.md` — portable skill file for use in Claude Code.
-- `tokens.json` — every color, type style, spacing, radius and the other custom properties (`--text-*`, `--lh-*`, `--letter-mono`, `--border-w`), each with a usage note; `tokens.css` is compiled from it. Use the `--name`s it declares.
-- `components/bundle.js` — the components as `window.NorthgridDesignSystem_b9d65c` (needs React 18 on the page); `components/bundle.css` loads Space Grotesk and IBM Plex Mono; `components/index.d.ts` lists every component's props.
-- `components/LogoLockups/preview.html` — the "Logo Lockups" card: every logo variant side by side.
+- `tokens.json` — every colour (dark and light), type style, spacing, radius and border width, each with a usage note; `tokens.css` is compiled from it. Use the `--name`s it declares (`--font-sans`, `--font-serif`, `--font-mono` for families).
+- `components/` — one folder per component (guidelines `README.md`, types, live `preview.html`); sources in `components/src/`: `core/` (Button, Badge, Tag, Card), `forms/` (Input, Select, Checkbox, Radio, Switch), `feedback/` (Toast, Tooltip, Dialog), `navigation/` (Tabs), `data/` (Table).
+- `components/bundle.js` — the components as `window.NorthgridDesignSystem_b9d65c` (needs React 18); `components/bundle.css` loads the three Google faces; `components/index.d.ts` lists every component's props.
+- `components/Rampart*/preview.html` — full-screen Rampart mockups in v2: firewall list, policies, audit, flow trace, site overview.
+- `components/LogoLockups/preview.html` — every logo variant side by side.
+- `assets/` — logo files (mark, wordmark, lockups, favicons).
+- `tokens/*.css`, `styles.css` — plain CSS copies of the tokens for projects that don't load `tokens.css`.
+- `ui_kits/`, `slides/`, `paper/` — v1 layouts (see Open flags).
+- `uploads/supabase-inspired-design-system.md` — the original v1 brief.

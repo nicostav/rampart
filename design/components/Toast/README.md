@@ -1,4 +1,7 @@
-Inline notification — elev-3 surface, hairline border, 3px status-colored left edge (the one place a left-border accent is intentional: it signals status, not decoration).
+Short system message: square marker plus one line of text on the `surface` plane.
+
 ```jsx
-<Toast tone="success">Deployment live at nodath.app</Toast>
+<Toast tone="success">Config parsed: 281 policies</Toast>
 ```
+
+No coloured side stripe (a template tell); the marker carries tone. The consumer positions and dismisses it.

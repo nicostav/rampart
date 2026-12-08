@@ -1,19 +1,15 @@
-<!-- @dsCard group="Forms" height=72 subtitle="Chartreuse fill when checked, 6px square" -->
+<!-- @dsCard group="Forms" height=72 subtitle="14px square, 2px edge; brand when checked" -->
 <!doctype html>
 <html>
 <head><meta charset="utf-8"><title>Checkbox — preview</title>
-<style>body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-display);padding:20px 24px}#root{display:flex;gap:24px}</style></head>
+<style>body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-sans);padding:20px 24px}#root{display:flex;gap:24px;align-items:center}</style></head>
 <body>
 <div id="root"></div>
 <script>
 var N = window.NorthgridDesignSystem_b9d65c, h = React.createElement;
-function Demo() {
-  var a = React.useState(true), b = React.useState(false);
-  return h(React.Fragment, null,
-    h(N.Checkbox, { label: 'Auto-deploy on push', checked: a[0], onChange: a[1] }),
-    h(N.Checkbox, { label: 'Build notifications', checked: b[0], onChange: b[1] }));
-}
-ReactDOM.createRoot(document.getElementById('root')).render(h(Demo));
+ReactDOM.createRoot(document.getElementById('root')).render(h(function(){ var s = React.useState(true); var t = React.useState(false); return h(React.Fragment, null,
+  h(N.Checkbox, { label: 'hide deny rules', checked: s[0], onChange: s[1] }),
+  h(N.Checkbox, { label: 'only “any service”', checked: t[0], onChange: t[1] })); }));
 </script>
 </body>
 </html>

@@ -1,19 +1,14 @@
-<!-- @dsCard group="Forms" height=72 subtitle="Chartreuse dot when selected" -->
+<!-- @dsCard group="Forms" height=72 subtitle="The one circle in the system" -->
 <!doctype html>
 <html>
 <head><meta charset="utf-8"><title>Radio — preview</title>
-<style>body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-display);padding:20px 24px}#root{display:flex;gap:24px}</style></head>
+<style>body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-sans);padding:20px 24px}#root{display:flex;gap:20px;align-items:center}</style></head>
 <body>
 <div id="root"></div>
 <script>
 var N = window.NorthgridDesignSystem_b9d65c, h = React.createElement;
-function Demo() {
-  var s = React.useState('prod'), v = s[0], set = s[1];
-  return h(React.Fragment, null,
-    h(N.Radio, { label: 'Production', checked: v === 'prod', onChange: function () { set('prod'); } }),
-    h(N.Radio, { label: 'Staging', checked: v === 'stg', onChange: function () { set('stg'); } }));
-}
-ReactDOM.createRoot(document.getElementById('root')).render(h(Demo));
+ReactDOM.createRoot(document.getElementById('root')).render(h(function(){ var s = React.useState('both'); return h(React.Fragment, null,
+  ['both','outbound','inbound'].map(function(v){ return h(N.Radio, { key: v, name: 'dir', label: v, checked: s[0] === v, onChange: function(){ s[1](v); } }); })); }));
 </script>
 </body>
 </html>
