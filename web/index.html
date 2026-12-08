@@ -56,7 +56,6 @@
           <div class="card">
             <div class="section-head">
               <h2>Sites and tunnels</h2>
-              <span class="muted">Click a tunnel to compare its networks · click a site to open it</span>
             </div>
             <div id="topo"></div>
           </div>
@@ -65,8 +64,6 @@
               <h2>What can reach what</h2>
               <span id="path-count" class="muted"></span>
             </div>
-            <p class="muted note">Traffic crosses a tunnel only when the sending firewall allows it out, the receiving firewall allows it in,
-            and it fits the tunnel's selectors. An arrow points the way the traffic flows; two arrowheads mean the same is allowed both ways.</p>
             <div class="filters">
               <input id="x-search" type="search" placeholder="Search zone, IP, object, service, policy…" aria-label="Search paths">
               <label>Direction <select id="x-dir"><option value="">both</option></select></label>
@@ -77,7 +74,6 @@
           </div>
           <div class="card" id="one-sided-card" hidden>
             <div class="section-head"><h2>Policies without a counterpart</h2><span id="one-sided-count" class="muted"></span></div>
-            <p class="muted note">These tunnel policies are allowed on one firewall only, so they do not result in working traffic.</p>
             <div id="one-sided"></div>
           </div>
         </section>
@@ -90,7 +86,6 @@
               <label><input type="checkbox" id="map-router"> include router (input/output) flows</label>
               <label><input type="checkbox" id="map-nodeny" title="Hide flows with a deny rule in the graphics and deny rules in the policies table"> hide deny flows</label>
               <span class="map-toggle"><button type="button" id="mv-sankey">Flows</button><button type="button" id="mv-boxes">Zone map</button><button type="button" id="mv-matrix">Matrix</button></span>
-              <span class="muted">Hover for details · click a band, zone or matrix header to filter table and graphic (in Flows, left zone = outgoing only, right zone = incoming only) · click empty space to clear</span>
             </div>
           </div>
           <div id="network" class="network">
@@ -106,7 +101,6 @@
           <div class="section-head">
             <h2>Firewall policies</h2>
             <span id="policy-count" class="muted"></span>
-            <span class="muted">· click a value to filter (Shift = or, Alt = exclude)</span>
           </div>
           <div class="filters">
             <div class="filterbox" id="f-box" title="Free text, or from: to: zone: action: src: dst: service: flag: · -key: excludes · a|b = or (press Enter to search)">
@@ -154,7 +148,6 @@
 
         <section id="vpn" class="card site-view">
           <div class="section-head"><h2>VPN configuration</h2>
-            <span class="muted">Values as exported with <code>show</code> – settings at their default value are not listed.</span>
           </div>
           <div id="vpn-content" class="vpn-grid"></div>
         </section>
@@ -199,7 +192,7 @@
         <section id="trace" class="card site-view">
           <div class="section-head">
             <h2>Flow tester</h2>
-            <span id="trace-note" class="muted">Follows one packet through the policies, and through the tunnels to the other firewalls of this review.</span>
+            <span id="trace-note" class="muted"></span>
           </div>
           <form id="trace-form" class="trace-form" autocomplete="off">
             <label>From firewall <select id="t-site"></select></label>

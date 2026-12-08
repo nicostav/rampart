@@ -49,9 +49,6 @@ function renderTenants() {
   const sys = ME.system_admin;
   $("#tenant-new").hidden = !sys;
   $("#tenant-table").classList.toggle("no-counts", !sys);
-  $("#tenants-note").textContent = sys
-    ? "System admins create tenants and decide who belongs to them. Being a member of a tenant — not the system admin role — is what grants access to its firewalls."
-    : "The tenants you administer. Add people by their exact user name, or create accounts for them.";
   const tb = $("#tenant-table tbody");
   tb.replaceChildren();
   if (!TENANTS.length) {
@@ -145,9 +142,6 @@ async function openMembers(t) {
   $("#member-add-name").value = "";
   roleSelect($("#member-add-role"), "viewer");
   setError("#members-error");
-  $("#members-note").textContent = ME.system_admin
-    ? "System admins can manage any tenant's members without seeing its firewalls. Adding yourself is visible to the tenant's admins and logged."
-    : "Add existing users by their exact user name. Memberships of system admins are visible here but only a system admin can change them.";
   try {
     await renderMembers();
   } catch (x) { MEMBERS_TENANT = null; toast(x.message, "err"); return; }
@@ -430,9 +424,6 @@ async function loadAuditPage() {
   sel.replaceChildren(new Option(ME.system_admin ? "All (incl. platform events)" : "All my tenants", ""),
     ...mine.map(t => new Option(t.name, String(t.id))));
   sel.value = mine.some(t => String(t.id) === keep) ? keep : "";
-  $("#audit-note").textContent = ME.system_admin
-    ? "Everything: sign-ins and account administration (platform), plus the events of every tenant."
-    : "Events of the tenants you administer.";
   await loadAudit(true);
 }
 

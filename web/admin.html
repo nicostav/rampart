@@ -44,7 +44,6 @@
               <button id="tenant-new" class="primary" type="button" hidden>New tenant</button>
             </div>
           </div>
-          <p class="note" id="tenants-note"></p>
           <section>
             <div class="table-wrap">
               <table id="tenant-table" class="admin-table">
@@ -84,7 +83,6 @@
           <div class="dash-toolbar">
             <h2>Audit log</h2>
           </div>
-          <p class="note" id="audit-note"></p>
           <section>
             <div class="filters">
               <label>Tenant <select id="audit-tenant" aria-label="Tenant"></select></label>
@@ -137,7 +135,6 @@
             <tbody id="member-rows"></tbody>
           </table>
         </div>
-        <p class="note muted" id="members-note"></p>
         <form id="member-add-form" class="member-add">
           <input id="member-add-name" type="text" placeholder="exact user name" required aria-label="User name to add">
           <select id="member-add-role" aria-label="Role"></select>
@@ -176,7 +173,6 @@
         <label id="user-role-wrap">Role in the tenant
           <select id="user-role" aria-label="Role"></select>
         </label>
-        <p class="note muted">The user has to choose their own password at the first sign-in.</p>
         <div class="dialog-error" id="user-error" role="alert"></div>
         <div class="dialog-actions">
           <button type="button" class="ghost" id="user-cancel">Cancel</button>

@@ -582,7 +582,6 @@ main:has(> .dash-toolbar) { gap: var(--space-3); } /* title row sits close to it
 }
 .toast.err { border-color: var(--error); color: var(--error); }
 .toast.ok { border-color: var(--success); color: var(--text); }
-.login-note { text-align: center; font-size: 12px; margin: 0; }
 
 /* ---------- admin pages: tenants / users / audit log ---------- */
 /* link tabs (multi-page nav) share the button-tab look */

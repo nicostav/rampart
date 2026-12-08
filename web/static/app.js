@@ -1597,8 +1597,7 @@ function renderAudit() {
   }
   const findings = res.findings || [];
   const warns = res.rules_warnings || [];
-  note.textContent = `rules version ${res.rules_version || "?"}` +
-    (warns.length ? ` · warnings: ${warns.join("; ")}` : "");
+  note.textContent = warns.length ? `Rule warnings: ${warns.join("; ")}` : "";
   const rows = findings.filter(f => {
     if (astate.sev && f.severity !== astate.sev) return false;
     if (astate.cat && f.category !== astate.cat) return false;
@@ -1681,6 +1680,7 @@ function renderTraceForm() {
   const note = $("#trace-note");
   const ids = traceIds();
   const usable = ids.length > 0;
+  note.textContent = "";
   $("#trace-form").hidden = !usable;
   if (!usable) {
     note.textContent = "The flow tester needs the server (open a firewall from the dashboard).";
