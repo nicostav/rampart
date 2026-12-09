@@ -6,7 +6,7 @@ address objects), lists policies, objects and VPNs in filterable tables, audits
 the config against a rule set, and computes end-to-end paths through IPsec
 tunnels between sites.
 
-![Flows view: allowed traffic between zones as a Sankey diagram](assets/rampart-flows.png)
+![Flows view: allowed traffic between zones as a Sankey diagram](assets/rampart-flow-view.png)
 
 Every vendor is normalized into one data model, so the same views and the
 cross-site analysis work for mixed pairs (e.g. FortiGate HQ ↔ MikroTik branch,
@@ -85,7 +85,7 @@ with plain-language summaries, address objects, VPN details and the config
 audit. With two or more sites selected, the overview shows reachable zone
 pairs across tunnels.
 
-![Overview of three sites and their tunnels, with the zone pairs that can reach each other](assets/rampart-multi-firewall-overview.png)
+![Overview of three sites and their tunnels, with the zone pairs that can reach each other](assets/rampart-multi-fw-overview.png)
 
 The **Trace** section is a flow tester: enter source, destination, protocol and
 port and it lists every policy on the way, in rule order. The deciding rule is
@@ -94,7 +94,7 @@ of several firewalls the packet is followed through the tunnels. Routing comes
 from zone subnets and VPN selectors; NAT is not simulated, and rules that
 depend on users, schedules or unknown services are shown as "maybe".
 
-![Flow tester following a packet from a branch through the tunnel to the HQ file server](assets/rampart-trace.png)
+![Flow tester following a packet from a branch through the tunnel to the HQ file server](assets/rampart-flow-tester.png)
 
 ### CLI
 
