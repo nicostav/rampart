@@ -345,11 +345,12 @@ function selectView(v) {
     // same shape for every vendor: hostname plus a date. The config's own date
     // when the file carries one, else the upload date (labelled differently, as
     // it is not the export date); vendor and sources stay in the tooltip
-    const parts = [m.hostname || v];
+    // the hostname is in the sidebar header now, so the top bar keeps only the (short) date
+    const parts = [];
     if (m.config_date) parts.push(`config from ${m.config_date}`);
     else if (m.uploaded_at) parts.push(`uploaded ${m.uploaded_at}`);
     $("#subtitle").textContent = parts.join(" · ");
-    $("#subtitle").title = `${m.vendor || "?"} · sources: ${m.sources.join(", ")} · generated ${m.generated}` +
+    $("#subtitle").title = `${m.hostname || v} · ${m.vendor || "?"} · sources: ${m.sources.join(", ")} · generated ${m.generated}` +
       (m.counters ? " · hit counters attached" : "");
     // long FQDNs would wrap over several lines: show the short host name only, FQDN in the tooltip
     const host = m.hostname || v, dot = host.indexOf(".");
