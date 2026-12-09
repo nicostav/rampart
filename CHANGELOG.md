@@ -16,6 +16,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 - New warnings for things the parsers ignore or guess: skipped VDOMs, ignored PAN-OS rulebases, MikroTik mangle and IPv6 tables, pfSense destinations assumed to be on the WAN side, truncated path lists.
 
 ### Changed
+- New visual design (Nodath design system v2): dark and light theme, serif titles, square controls, unframed tables, a context sidebar with a site header, and a fixed 48px top bar. The top-bar subtitle in a site view shows only the config date; explanatory hint texts were removed from the UI.
 - Negated rule matches (`!` in MikroTik, `<not/>` in pfSense/OPNsense, PAN-OS negate flags) are kept as `negated=…` conditions. Paths skip such rules and the tracer marks them undecidable instead of treating them as plain matches.
 - MikroTik: user chains and `jump` targets no longer decide packets in trace or paths; `!list` and include/exclude interface lists are expanded; a masquerade rule with a destination or IPsec match no longer counts as NAT (NAT can be under-reported).
 - A rule covered by an earlier rule is always reported as shadowed; the separate "redundant" wording for a covering rule with the same action is gone.
