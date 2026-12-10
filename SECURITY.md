@@ -8,8 +8,9 @@ release is announced.
 
 ## Reporting a vulnerability
 
-Please do not open a public issue for a security problem. Send a private report
-to security@nicostav.com with:
+Please do not open a public issue for a security problem. Use
+[Report a vulnerability](https://github.com/nicostav/rampart/security/advisories/new)
+on the repository's Security tab to send a private report, and include:
 
 - the version or image tag and how you run it,
 - what you did, what you expected and what happened,
