@@ -141,7 +141,7 @@ before trusting a result. More in [docs/how-it-works.md](docs/how-it-works.md).
 - [docs/operations.md](docs/operations.md): networking, TLS, users and tenants, recovery, backup/reset, CI
 - [docs/audit.md](docs/audit.md): rule set and overrides
 - [docs/how-it-works.md](docs/how-it-works.md): how zones, tunnels and paths are derived, vendor notes
-- [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), [RELEASING.md](RELEASING.md)
+- [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), [RELEASING.md](RELEASING.md)
 
 To add a vendor, create `internal/vendors/<name>.go` with `Build(files, counters)`
 and `Sniff(text)` and register it with `vendors.Register` in `init()`. See
