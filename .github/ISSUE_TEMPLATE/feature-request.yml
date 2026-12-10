@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest an improvement or a new capability
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / use case
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+  - type: dropdown
+    id: vendor
+    attributes:
+      label: Vendor
+      options:
+        - All / not vendor-specific
+        - FortiGate
+        - OPNsense
+        - pfSense
+        - MikroTik
+        - Palo Alto

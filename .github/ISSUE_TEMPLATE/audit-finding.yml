@@ -1,0 +1,50 @@
+name: Wrong or missing audit finding
+description: An audit rule reported something incorrect, or missed a real issue
+labels: ["bug", "audit-rule", "needs-triage"]
+body:
+  - type: dropdown
+    id: vendor
+    attributes:
+      label: Vendor
+      options:
+        - FortiGate
+        - OPNsense
+        - pfSense
+        - MikroTik
+        - Palo Alto
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Firmware / OS version
+      placeholder: "e.g. FortiOS 7.4.3, RouterOS 7.15, PAN-OS 11.1.2"
+    validations:
+      required: true
+  - type: textarea
+    id: finding
+    attributes:
+      label: Finding
+      description: The finding Rampart reported, or the one it should have reported.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+      description: What should happen instead, and why?
+    validations:
+      required: true
+  - type: textarea
+    id: snippet
+    attributes:
+      label: Redacted rules / objects involved
+      description: Replace IP addresses, names, pre-shared keys and password hashes with placeholders.
+      render: text
+  - type: checkboxes
+    id: redacted
+    attributes:
+      label: Redaction
+      options:
+        - label: I removed secrets and identifying data from the snippet
+          required: true
