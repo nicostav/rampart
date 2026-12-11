@@ -571,38 +571,23 @@ function setNoDeny(on) {
 }
 
 function flowTouches(f, z) { return f.split("→")[0] === z || f.split("→")[1] === z; }
-// a flow is a "deny flow" when ANY policy behind it is a deny rule — on real
-// configs a zone pair usually has accept + "drop rest" rules, so requiring ALL
-// policies to be deny would hide nothing (policy actions come from
-// DATA.policies — no schema change needed)
-function hasDeny(f) {
-  return f.policies.some(id => {
-    const p = DATA.policies.find(p => p.id === id);
-    return p && p.action === "deny";
-  });
-}
-// deny-ONLY = no accept policy at all (a mixed accept+deny pair still allows traffic)
-function denyOnly(f) {
-  return !f.policies.some(id => {
-    const p = DATA.policies.find(p => p.id === id);
-    return p && p.action === "accept";
-  });
-}
-// per-flow display values; with "hide deny flows" on, only the accept policies
-// count (matrix cell then shows the accept-only value, e.g. 1 instead of 2)
-function flowAccepts(f) {
-  return f.policies.map(id => DATA.policies.find(p => p.id === id)).filter(p => p && p.action === "accept");
+// A flow only shows rules that are in effect: disabled rules never count, and
+// with "hide deny flows" on only accept rules do (a mixed accept+deny pair still
+// allows traffic, so it stays, counted by its accept rules). A flow left with no
+// rule drops out of all three views. The policies table still lists disabled
+// rules (flagged), so DATA.policies is not filtered.
+function flowPols(f) {
+  return f.policies.map(id => DATA.policies.find(p => p.id === id))
+    .filter(p => p && p.status !== "disable" && (!state.mapNoDeny || p.action === "accept"));
 }
 function flowBytes(f) {
-  if (!state.mapNoDeny) return f.bytes_num || 0;
-  return flowAccepts(f).reduce((s, p) => s + (Number(p.bytes_num) || 0), 0);
+  if (!state.mapNoDeny && f.policies.length === flowPols(f).length) return f.bytes_num || 0;
+  return flowPols(f).reduce((s, p) => s + (Number(p.bytes_num) || 0), 0);
 }
-function flowCount(f) {
-  return state.mapNoDeny ? flowAccepts(f).length : f.policies.length;
-}
+function flowCount(f) { return flowPols(f).length; }
 // flows shown in the graphics right now (router-flow + deny-flow checkboxes, zone filter)
 function visibleFlows() {
-  return DATA ? DATA.flows.filter(f => (state.mapRouter || f.forward || !f.router) && (!state.mapNoDeny || !hasDeny(f)) && flowVisible(f)) : [];
+  return DATA ? DATA.flows.filter(f => (state.mapRouter || f.forward || !f.router) && flowCount(f) > 0 && flowVisible(f)) : [];
 }
 function flowVisible(f) {
   if (!state.zoneAny) return true;
@@ -747,8 +732,8 @@ function renderSankey() {
   const flows = visibleFlows();
   if (!flows.length) { root.append(el("p", "muted", "No flows to show.")); return; }
 
-  const hasBytes = flows.some(f => f.bytes_num > 0);
-  const val = f => (hasBytes ? (f.bytes_num || 0) : 0) || f.policies.length || 1;
+  const hasBytes = flows.some(f => flowBytes(f) > 0);
+  const val = f => (hasBytes ? flowBytes(f) : 0) || flowCount(f) || 1;
   const kindRank = { sslvpn: 0, wan: 1, wireguard: 2, ipsec: 2, internal: 3 };
   const zord = z => kindRank[DATA.zones.find(x => x.name === z)?.kind] ?? 3;
   const byZone = (a, b) => zord(a) - zord(b) || a.localeCompare(b);
@@ -852,12 +837,9 @@ function renderMatrix() {
   const root = $("#matrix");
   if (!root || !DATA) return;
   root.replaceChildren();
-  // matrix-only deviation: with "hide deny flows" on, a mixed accept+deny flow
-  // keeps its cell and degrades to "total→accept" (e.g. 2→1); only deny-only
-  // flows drop out. The sankey and zone map keep using visibleFlows() unchanged.
-  const flows = state.mapNoDeny
-    ? DATA.flows.filter(f => (state.mapRouter || f.forward || !f.router) && !denyOnly(f) && flowVisible(f))
-    : visibleFlows();
+  // with "hide deny flows" on, a mixed accept+deny flow keeps its cell and
+  // degrades to "total→accept" (e.g. 2→1); only deny-only flows drop out
+  const flows = visibleFlows();
   const kindRank = { sslvpn: 0, wan: 1, wireguard: 2, ipsec: 2, internal: 3 };
   const zones = [...DATA.zones].sort((a, b) => (kindRank[a.kind] ?? 3) - (kindRank[b.kind] ?? 3) || a.name.localeCompare(b.name));
   const names = zones.map(z => z.name);
@@ -2359,12 +2341,16 @@ function buildTip(t) {
     const idx = tipIndex();
     const f = idx.flows.get(t.dataset.flow);
     if (f) {
-      const cached = idx.tips.get(t.dataset.flow);
+      // "hide deny flows" also hides the deny rules inside a mixed flow, so the
+      // cached tooltip is per flow *and* per filter state
+      const tipKey = (state.mapNoDeny ? "a:" : "") + t.dataset.flow;
+      const cached = idx.tips.get(tipKey);
       if (cached) return cached.map(n => n.cloneNode(true));
       out.push(el("div", "tt-title", `${from} → ${to}`));
-      out.push(el("div", "tt-val", `${f.policies.length} policies`));
       const pols = f.policies.map(id => idx.policies.get(id)).filter(Boolean)
+        .filter(p => p.status !== "disable" && (!state.mapNoDeny || p.action === "accept"))
         .sort((a, b) => (a.seq || 0) - (b.seq || 0));
+      out.push(el("div", "tt-val", `${pols.length} policies`));
       // One block per action (accept / deny), in rule order, each with its own
       // services and addresses — merging them hid e.g. a deny-ALL rule behind
       // an accept rule's "dns". An empty service list or an ALL/any entry means
@@ -2385,8 +2371,8 @@ function buildTip(t) {
       }
       if (actions.length > 1)
         out.push(el("div", "tt-note", `rule order: ${pols.map(p => `#${p.id} ${p.action === "accept" ? "allow" : p.action}`).join(" → ")}`));
-      out.push(el("div", "tt-note", `traffic: ${fmtBytes(f.bytes_num)}`));
-      idx.tips.set(t.dataset.flow, out.map(n => n.cloneNode(true)));
+      out.push(el("div", "tt-note", `traffic: ${fmtBytes(flowBytes(f))}`));
+      idx.tips.set(tipKey, out.map(n => n.cloneNode(true)));
       return out;
     }
   }
