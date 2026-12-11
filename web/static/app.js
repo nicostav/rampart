@@ -571,29 +571,23 @@ function setNoDeny(on) {
 }
 
 function flowTouches(f, z) { return f.split("→")[0] === z || f.split("→")[1] === z; }
-// "hide deny flows" drops only deny-ONLY flows (no accept policy at all); a mixed
-// accept+deny pair still allows traffic and stays, counted by its accept rules
-function denyOnly(f) {
-  return !f.policies.some(id => {
-    const p = DATA.policies.find(p => p.id === id);
-    return p && p.action === "accept";
-  });
-}
-// per-flow display values; with "hide deny flows" on, only the accept policies
-// count (matrix cell then shows the accept-only value, e.g. 1 instead of 2)
-function flowAccepts(f) {
-  return f.policies.map(id => DATA.policies.find(p => p.id === id)).filter(p => p && p.action === "accept");
+// A flow only shows rules that are in effect: disabled rules never count, and
+// with "hide deny flows" on only accept rules do (a mixed accept+deny pair still
+// allows traffic, so it stays, counted by its accept rules). A flow left with no
+// rule drops out of all three views. The policies table still lists disabled
+// rules (flagged), so DATA.policies is not filtered.
+function flowPols(f) {
+  return f.policies.map(id => DATA.policies.find(p => p.id === id))
+    .filter(p => p && p.status !== "disable" && (!state.mapNoDeny || p.action === "accept"));
 }
 function flowBytes(f) {
-  if (!state.mapNoDeny) return f.bytes_num || 0;
-  return flowAccepts(f).reduce((s, p) => s + (Number(p.bytes_num) || 0), 0);
+  if (!state.mapNoDeny && f.policies.length === flowPols(f).length) return f.bytes_num || 0;
+  return flowPols(f).reduce((s, p) => s + (Number(p.bytes_num) || 0), 0);
 }
-function flowCount(f) {
-  return state.mapNoDeny ? flowAccepts(f).length : f.policies.length;
-}
+function flowCount(f) { return flowPols(f).length; }
 // flows shown in the graphics right now (router-flow + deny-flow checkboxes, zone filter)
 function visibleFlows() {
-  return DATA ? DATA.flows.filter(f => (state.mapRouter || f.forward || !f.router) && (!state.mapNoDeny || !denyOnly(f)) && flowVisible(f)) : [];
+  return DATA ? DATA.flows.filter(f => (state.mapRouter || f.forward || !f.router) && flowCount(f) > 0 && flowVisible(f)) : [];
 }
 function flowVisible(f) {
   if (!state.zoneAny) return true;
@@ -2354,7 +2348,7 @@ function buildTip(t) {
       if (cached) return cached.map(n => n.cloneNode(true));
       out.push(el("div", "tt-title", `${from} → ${to}`));
       const pols = f.policies.map(id => idx.policies.get(id)).filter(Boolean)
-        .filter(p => !state.mapNoDeny || p.action === "accept")
+        .filter(p => p.status !== "disable" && (!state.mapNoDeny || p.action === "accept"))
         .sort((a, b) => (a.seq || 0) - (b.seq || 0));
       out.push(el("div", "tt-val", `${pols.length} policies`));
       // One block per action (accept / deny), in rule order, each with its own
