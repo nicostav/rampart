@@ -15,6 +15,9 @@ Use the [issue forms](https://github.com/nicostav/rampart/issues/new/choose).
   firmware version and a redacted snippet of the failing section.
 - **Wrong or missing audit finding:** include the finding and the rules or
   objects involved.
+- **Other bug:** anything else that misbehaves, such as the flow display, the
+  flow tester, the tables or user administration. Pick the area, say what you
+  expected, and add a screenshot and your browser if it is a display problem.
 - **Security problems:** do not open an issue. See [SECURITY.md](SECURITY.md).
 
 Redact before you paste: replace IP addresses, host and user names,
