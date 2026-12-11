@@ -489,8 +489,46 @@ function renderNetwork() {
   requestAnimationFrame(renderMap); // redraw once layout settles
 }
 
+// Zone-map arrangement. Default: non-internal zones on top, internal below.
+// With a zone selected every visible flow touches it, so the graph is a star:
+// the selected zone sits alone in the middle row and its neighbours are split
+// over a row above and a row below, so no line has to cross another box.
+function arrangeZones(vz) {
+  const top = $("#row-top"), mid = $("#row-mid"), bottom = $("#row-bottom");
+  if (!top || !mid || !bottom || !DATA) return;
+  const boxes = new Map($$("#network .zone").map(b => [b.dataset.zone, b]));
+  const order = { sslvpn: 0, wan: 1, wireguard: 2, ipsec: 2 };
+  const rank = z => order[z.kind] ?? 3;
+  const hub = state.zoneAny && boxes.has(state.zoneAny) ? state.zoneAny : "";
+  let topZ, midZ = [], botZ;
+  if (!hub) {
+    const sorted = [...DATA.zones].sort((a, b) => rank(a) - rank(b));
+    topZ = sorted.filter(z => z.kind !== "internal");
+    botZ = DATA.zones.filter(z => z.kind === "internal");
+  } else {
+    const nb = DATA.zones.filter(z => z.name !== hub && vz.has(z.name)).sort((a, b) => rank(a) - rank(b));
+    midZ = DATA.zones.filter(z => z.name === hub);
+    // outside zones (WAN, tunnels) first on top, the rest fills both rows evenly
+    const nTop = Math.ceil(nb.length / 2);
+    topZ = nb.slice(0, nTop);
+    botZ = nb.slice(nTop);
+  }
+  top.replaceChildren(...topZ.map(z => boxes.get(z.name)).filter(Boolean));
+  mid.replaceChildren(...midZ.map(z => boxes.get(z.name)).filter(Boolean));
+  bottom.replaceChildren(...botZ.map(z => boxes.get(z.name)).filter(Boolean));
+  // zones that drop out stay in the DOM (hidden) so they can come back
+  const placed = new Set([...topZ, ...midZ, ...botZ].map(z => z.name));
+  const park = hub ? bottom : top;
+  boxes.forEach((b, n) => { if (!placed.has(n)) park.append(b); });
+  mid.hidden = !hub;
+  top.hidden = !hub ? false : !topZ.length;
+  bottom.hidden = !hub ? false : !botZ.length;
+  mid.style.justifyContent = top.style.justifyContent = bottom.style.justifyContent = hub ? "space-evenly" : "";
+}
+
 function updateZoneSelection() {
   const vz = new Set(visibleFlows().flatMap(f => [f.from, f.to]));
+  if (state.mapView === "boxes" && $("#network .zone")) arrangeZones(vz);
   $$("#network .zone").forEach(b => {
     b.classList.toggle("selected", b.dataset.zone === state.zoneAny);
     // with an active zone filter, zones not touched by any visible flow are hidden

@@ -22,7 +22,7 @@ platform: linux/amd64
 # and `go test` links the test binaries, and docker-build.yaml builds the binary.
 steps:
   fmt-vet:
-    image: golang:1.27@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5   # same Go line as the Dockerfile
+    image: golang:1.27@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb   # same Go line as the Dockerfile
     depends_on: []
     commands:
       - |
@@ -33,12 +33,12 @@ steps:
         fi
       - go vet ./...
   test:
-    image: golang:1.27@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5
+    image: golang:1.27@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb
     depends_on: []
     commands:
       - CGO_ENABLED=1 go test -race ./...   # includes the golden tests vs testdata/golden
   static-analysis:
-    image: golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280
+    image: golang:1.27-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1
     depends_on: []
     commands:
       - go install honnef.co/go/tools/cmd/staticcheck@2026.2.2
