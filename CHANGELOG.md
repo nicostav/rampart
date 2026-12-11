@@ -2,6 +2,19 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semantic versioning.
 
+## [0.1.2]
+
+### Changed
+- Zone map: with a zone selected, that zone sits alone in the middle row and its neighbours are split over a row above and a row below, so no line crosses another box.
+- Go toolchain raised to 1.27.5 (Dockerfile, `go.mod`, CI) to pick up the fix for [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052).
+
+### Fixed
+- "Hide deny flows" inside a zone view hid every allow flow in a block as soon as one deny rule was part of it. A flow now stays visible while it has an accept rule and is counted by its accept rules only; the Flows, Zone map and Matrix views and the flow tooltip agree on this.
+- Disabled rules are no longer counted in the flow views (band width, policy counts, traffic, tooltips). The policies table still lists them, flagged as disabled.
+
+### Repository
+- Issue forms (parser failure, audit finding, other bug, feature request), a pull request template, `CONTRIBUTING.md` and private vulnerability reporting in `SECURITY.md`.
+
 ## [0.1.0]
 
 ### Added
