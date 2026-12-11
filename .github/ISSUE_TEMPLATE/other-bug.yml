@@ -1,0 +1,60 @@
+name: Other bug / unexpected behaviour
+description: Something in the app misbehaves, other than a parser failure or an audit finding
+labels: ["bug", "needs-triage"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Network map / flows
+        - Policies / objects / VPN tables
+        - Flow tester
+        - Audit view
+        - Users / tenants / admin
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: dropdown
+    id: vendor
+    attributes:
+      label: Vendor
+      options:
+        - All / not vendor-specific
+        - FortiGate
+        - OPNsense
+        - pfSense
+        - MikroTik
+        - Palo Alto
+  - type: input
+    id: rampart
+    attributes:
+      label: Rampart version / image tag
+      placeholder: "e.g. v0.3.0 or latest"
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: "e.g. Firefox 140, Chrome 138"
+  - type: textarea
+    id: snippet
+    attributes:
+      label: Screenshot or redacted config snippet
+      description: Drag in a screenshot, or paste only the relevant part of the config with IP addresses, names, pre-shared keys and password hashes replaced by placeholders.
+  - type: checkboxes
+    id: redacted
+    attributes:
+      label: Redaction
+      options:
+        - label: I removed secrets and identifying data from anything I attached
+          required: true
