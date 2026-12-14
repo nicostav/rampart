@@ -7,6 +7,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 ### Added
 - About dialog in the top bar (dashboard, admin and site views) showing the build version, the Go runtime and the audit rule-set version, fed by the new authenticated `GET /api/about`.
 
+### Repository
+- CI moved from Woodpecker to GitHub Actions: `ci` (fmt-vet, test, static-analysis, js, docker), `release` (multi-arch image scanned with Trivy, published to Docker Hub and GHCR after approval of the `release` environment) and a weekly `scheduled-scan`. Actions are pinned to commit SHAs; Dependabot covers Go modules, the Dockerfile and the actions. Added `CODEOWNERS`.
+- The JS syntax check now covers every script in `web/static/`.
+
 ### Changed
 - Naming: the UI no longer mentions Nodath. The logo image files are now `rampart-*.png` and the logo's alt text reads "Rampart".
 

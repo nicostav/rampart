@@ -1,0 +1,115 @@
+# CI: lint, tests and an image build + vulnerability scan.
+# Runs on pull requests and on pushes to main (a push to a PR branch would
+# otherwise build the same commit twice). Nothing is published here; releases
+# are built by release.yml. The job names below are the status checks to
+# require in the branch ruleset.
+#
+# Actions are pinned to full commit SHAs (the comment names the version);
+# Dependabot keeps them current. The Trivy image is pinned by digest.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# read-only by default; a job that needs more must say so itself
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.58.1@sha256:ab70a02200597efa04748f210f793936eb647cbcdb0ea69cc30b226d6f5a22c7
+
+jobs:
+  fmt-vet:
+    name: fmt-vet
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: |
+          if [ -n "$(gofmt -l .)" ]; then
+            echo "gofmt: these Go files are not formatted:"
+            gofmt -l .
+            exit 1
+          fi
+      - run: go vet ./...
+
+  test:
+    name: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # includes the golden tests against testdata/golden
+      - run: CGO_ENABLED=1 go test -race ./...
+
+  static-analysis:
+    name: static-analysis
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: staticcheck + govulncheck
+        run: |
+          go install honnef.co/go/tools/cmd/staticcheck@2026.2.2
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          staticcheck ./...
+          govulncheck ./...   # fails on reachable vulnerabilities in dependencies or the stdlib
+
+  js:
+    name: js
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # the frontend has no build step: syntax-check every script directly
+      - name: node --check
+        run: |
+          for f in web/static/*.js; do
+            node --check "$f"
+          done
+
+  docker:
+    name: docker
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # proves the Dockerfile still builds (tests run in the `test` job)
+      - name: Build image
+        run: |
+          docker build --build-arg VERSION="ci-${GITHUB_SHA}" -t rampart:ci .
+          docker save rampart:ci -o "$RUNNER_TEMP/image.tar"
+      # HIGH/CRITICAL findings with an available fix fail the build; accepted
+      # risks go in .trivyignore with a written reason
+      - name: Trivy scan
+        run: |
+          docker run --rm \
+            -v "$RUNNER_TEMP:/img:ro" -v "$GITHUB_WORKSPACE:/work:ro" \
+            "$TRIVY_IMAGE" image --input /img/image.tar \
+            --ignorefile /work/.trivyignore \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress

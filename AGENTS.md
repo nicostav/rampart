@@ -35,7 +35,7 @@ Layout: `cmd/fwreview` (CLI: `parse`/`audit`/`serve`/`init-admin` + recovery `li
 
 ## Run / verify
 
-**The image is the product** (published to Docker Hub as `nicostav/rampart`, amd64+arm64, by `.woodpecker/publish.yaml` on `v*` tags — see `RELEASING.md`; locally still built from the checkout); compose files are examples.
+**The image is the product** (published to Docker Hub as `nicostav/rampart`, amd64+arm64, by `.github/workflows/release.yml` on `v*` tags (also mirrored to GHCR) — see `RELEASING.md`; locally still built from the checkout); compose files are examples.
 The image defaults to `FW_ADDR=0.0.0.0:8000`, has its own `HEALTHCHECK`, and takes `FW_ADMIN_PASSWORD`,
 `FW_ADMIN_NAME`, `FW_TRUSTED_PROXIES`, `FW_ADDR`, `TZ` from the environment. Hardening flags
 (`--read-only --cap-drop ALL …`) are passed by whoever runs it, not baked in.
@@ -56,15 +56,12 @@ docker compose logs -f rampart
 Go checks (compile/tests only — never run the server binary on the host):
 
 ```bash
-gofmt -l . && go build ./... && go vet ./... && go test ./...   # CI runs the same (see .woodpecker/); golden tests compare to testdata/golden/*.json
+gofmt -l . && go build ./... && go vet ./... && go test ./...   # CI runs the same (see .github/workflows/); golden tests compare to testdata/golden/*.json
 node --check web/static/app.js web/static/dashboard.js web/static/login.js web/static/about.js
 go run ./cmd/fwreview parse -s HQ samples/mt_hq.rsc -s BR samples/mt_branch.rsc   # CLI parse (no server)
 ```
 
-CI: Woodpecker pipelines in `.woodpecker/` (lint.yaml = gofmt/vet/build/`go test -race`/staticcheck/govulncheck + `node --check`,
-docker-build.yaml = image build via kaniko + Trivy scan, no privileged mode needed; publish.yaml = tag-triggered scan-then-push of both archs (kaniko builds, crane pushes/merges; arm64 is cross-compiled via `TARGETARCH`, since kaniko can't run foreign-arch stages; the crane step overrides the entrypoint because that image has no /bin/sh); scan.yaml = weekly cron scan of `latest`; the Dockerfile only runs `go test` with `--build-arg RUN_TESTS=1`, and base images are pinned by digest). Enable the repo once in
-the Woodpecker app on git.disroot.org; in Forgejo protect branches by requiring the status
-checks `lint` and `docker-build`. Keep `gofmt -l .` empty — it is enforced in CI.
+CI: GitHub Actions in `.github/workflows/` (`ci.yml` = jobs `fmt-vet` (gofmt/vet), `test` (`go test -race`), `static-analysis` (staticcheck/govulncheck), `js` (`node --check` on all of `web/static/*.js`) and `docker` (image build + Trivy scan); `release.yml` = tag-triggered: build amd64+arm64 without secrets (buildx, arm64 cross-compiled via `TARGETARCH`), Trivy-scan the tarballs, then after approval of the `release` environment push exactly those bytes with crane to Docker Hub and GHCR and merge them into one multi-arch tag; `scheduled-scan.yml` = weekly scan of `latest`). Actions are pinned to commit SHAs and updated by Dependabot (`.github/dependabot.yml`); the Dockerfile only runs `go test` with `--build-arg RUN_TESTS=1`, and base images are pinned by digest. Protect `main` with a ruleset requiring the checks `fmt-vet`, `test`, `static-analysis`, `js` and `docker`. Keep `gofmt -l .` empty — it is enforced in CI.
 
 Golden fixtures (`testdata/golden/*.json`, captured from the Python app) are the frozen
 reference — re-baseline only deliberately via the Go CLI, see `testdata/golden/README.md`.

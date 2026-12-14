@@ -224,29 +224,27 @@ recorded in the `audit` table. System admins read it under **Audit log** (or
 `GET /api/audit`); tenant admins see the events of their own tenants. Rows are
 kept for a year or 100,000 entries, whichever is reached first.
 
-## CI (Forgejo + Woodpecker)
+## CI (GitHub Actions)
 
-Pipelines live in `.woodpecker/`; `lint` and `docker-build` run on pushes and pull
-requests, `publish` on version tags, `scan` on a schedule. All
-steps execute in containers. Enable the repo once in the Woodpecker app
-(ci.disroot.org); it registers the Forgejo webhook automatically.
+Workflows live in `.github/workflows/`; `ci` runs on pull requests and pushes to
+`main`, `release` on version tags, `scheduled-scan` weekly. Every action is pinned
+to a commit SHA and Dependabot keeps them current. Jobs run on GitHub-hosted
+runners with a read-only `GITHUB_TOKEN`.
 
-- `lint.yaml`: four independent steps that run in parallel: `fmt-vet`
-  (`gofmt -l .` must be empty, `go vet ./...`) and `test` (`go test -race ./...`,
-  golden tests included) in the Debian-based `golang:1.27` (ships gcc for the race
-  detector), `static-analysis` (staticcheck + govulncheck), and `node --check` on
-  the vanilla JS in `node:22-alpine`. The server tests lower the scrypt cost in
-  `internal/server/main_test.go`; a test pins the production value (2^15).
-- `docker-build.yaml`: builds the image with kaniko (no privileged
-  Docker-in-Docker needed) to prove the Dockerfile, which runs
-  `go test ./...`, still works. It only builds (`--no-push`) and then scans the
-  image with Trivy: HIGH/CRITICAL findings that have a fix fail the build.
-- `publish.yaml`: on a `v*` tag, builds amd64 and arm64 (Go cross-compiles; no
-  emulation), scans both with Trivy, and only then pushes them to Docker Hub and
-  merges them into one multi-arch tag. Needs the secrets `registry_user` and
-  `registry_token` (access token, Read & Write) for the `tag` event.
-- `scan.yaml`: a weekly Trivy scan of `nicostav/rampart:latest`, run from a
-  Woodpecker cron named `weekly-scan` (created in the repo settings). A failure
+- `ci.yml`: five independent jobs (the status checks to require): `fmt-vet`
+  (`gofmt -l .` must be empty, `go vet ./...`), `test` (`go test -race ./...`,
+  golden tests included), `static-analysis` (staticcheck + govulncheck), `js`
+  (`node --check` on every script in `web/static/`), and `docker` (builds the
+  image, which proves the Dockerfile still works, then scans it with Trivy:
+  HIGH/CRITICAL findings that have a fix fail the build). The server tests lower
+  the scrypt cost in `internal/server/main_test.go`; a test pins the production
+  value (2^15).
+- `release.yml`: on a `v*` tag, builds amd64 and arm64 (Go cross-compiles; no
+  emulation) in a job without secrets, scans both with Trivy, and only then, after
+  approval of the `release` environment, pushes them to Docker Hub and GHCR and
+  merges them into one multi-arch tag. Needs the environment secret
+  `DOCKERHUB_TOKEN` and the variable `DOCKERHUB_USERNAME`.
+- `scheduled-scan.yml`: a weekly Trivy scan of `nicostav/rampart:latest`. A failure
   means a new fixable CVE: bump the base image digests and release again.
   Accepted findings go in `.trivyignore` with a comment saying why.
 

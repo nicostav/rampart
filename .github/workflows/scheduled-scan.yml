@@ -1,0 +1,35 @@
+# Weekly vulnerability scan of the published image. A CVE can appear in a
+# dependency after a release; this tells you without waiting for the next tag.
+# The Docker Hub repository is public, so Trivy pulls it without credentials.
+# A failure means a new fixable CVE: bump the base image digests and release
+# again. Accepted findings go in .trivyignore with a comment saying why.
+#
+# GitHub disables scheduled workflows after 60 days without repository
+# activity; push a commit or re-enable it under Actions if that happens.
+name: scheduled-scan
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.58.1@sha256:ab70a02200597efa04748f210f793936eb647cbcdb0ea69cc30b226d6f5a22c7
+
+jobs:
+  trivy:
+    name: trivy (published image)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan docker.io/nicostav/rampart:latest
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/work:ro" "$TRIVY_IMAGE" image \
+            --ignorefile /work/.trivyignore \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress \
+            docker.io/nicostav/rampart:latest

@@ -1,29 +1,41 @@
 # Releasing
 
-Images are published to Docker Hub (`nicostav/rampart`, `linux/amd64` +
-`linux/arm64`) by `.woodpecker/publish.yaml` when a version tag is pushed.
+Images are published to Docker Hub (`nicostav/rampart`) and mirrored to GHCR
+(`ghcr.io/<owner>/rampart`), `linux/amd64` + `linux/arm64`, by
+`.github/workflows/release.yml` when a version tag is pushed.
 
 ## One-time setup
 
-- Woodpecker secrets `registry_user` and `registry_token` (Docker Hub access
-  token, Read & Write only), restricted to the `tag` event.
-- Woodpecker cron `weekly-scan` (repo → Settings → Crons, e.g. `0 6 * * 1`) for
-  `.woodpecker/scan.yaml`, which scans the published `latest` image.
+- GitHub environment `release` (Settings → Environments): required reviewer =
+  you, deployment branches and tags limited to tags `v*`.
+  - secret `DOCKERHUB_TOKEN`: Docker Hub access token with Read & Write scope
+    only (no Delete), created for GitHub Actions;
+  - variable `DOCKERHUB_USERNAME`.
+- Tag ruleset for `v*`: only maintainers may create tags; no deletion or update.
+- After the first release, make the GHCR package public (Packages → package
+  settings → visibility).
+- The weekly scan (`.github/workflows/scheduled-scan.yml`) needs no setup. Docker
+  Hub pulls are anonymous because the repository is public.
 
 ## Cut a release
 
-1. Make sure `main` is green (`lint`, `docker-build` incl. the Trivy scan).
+1. Make sure `main` is green (`fmt-vet`, `test`, `static-analysis`, `js`,
+   `docker` incl. the Trivy scan).
 2. `git tag -s v1.2.3 && git push origin v1.2.3`
-3. The pipeline builds both architectures, scans them (HIGH/CRITICAL with a
-   fix fail the release), pushes, and merges the multi-arch manifest.
+3. The workflow builds both architectures without secrets, scans them (HIGH/CRITICAL
+   with a fix fail the release), waits for your approval of the `release`
+   environment, then pushes the scanned tarballs and merges them into one
+   multi-arch manifest on both registries.
 
 `v1.2.3` publishes `1.2.3`, `1.2` and `latest`. A pre-release such as
 `v1.2.3-rc1` publishes only `1.2.3-rc1`. Per-arch tags (`1.2.3-amd64`,
-`1.2.3-arm64`) are also left on Docker Hub.
+`1.2.3-arm64`) are also left on both registries.
 
 ## Security rebuilds
 
-Base images are pinned by digest, so patches arrive only when you bump the
-digests (Dockerfile + `.woodpecker/*.yaml`) and release again. A failing weekly
-scan is the signal to do that. Accepted findings go in `.trivyignore`, each
-with a comment explaining why.
+Base images are pinned by digest. Dependabot opens pull requests for the
+Dockerfile digests, Go modules and the pinned actions; merge them and release
+again. The Trivy image digest (`TRIVY_IMAGE` in the three workflows) is not
+covered by Dependabot: bump it by hand now and then. A failing weekly scan is
+the signal to rebuild. Accepted findings go in `.trivyignore`, each with a
+comment explaining why.
