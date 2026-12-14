@@ -2,7 +2,7 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semantic versioning.
 
-## [Unreleased]
+## [0.1.3] - 2026-12-14
 
 ### Added
 - About dialog in the top bar (dashboard, admin and site views) showing the build version, the Go runtime and the audit rule-set version, fed by the new authenticated `GET /api/about`.
@@ -14,7 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 ### Changed
 - Naming: the UI no longer mentions Nodath. The logo image files are now `rampart-*.png` and the logo's alt text reads "Rampart".
 
-## [0.1.2]
+## [0.1.2] - 2026-12-11
 
 ### Changed
 - Zone map: with a zone selected, that zone sits alone in the middle row and its neighbours are split over a row above and a row below, so no line crosses another box.
@@ -27,7 +27,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 ### Repository
 - Issue forms (parser failure, audit finding, other bug, feature request), a pull request template, `CONTRIBUTING.md` and private vulnerability reporting in `SECURITY.md`.
 
-## [0.1.0]
+## [0.1.0] - 2026-12-09
 
 ### Added
 - Palo Alto PAN-OS vendor (`panos`). Experimental: written against the documented schema and a hand-made sample, not a real export.
