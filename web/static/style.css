@@ -1,5 +1,4 @@
-/* Rampart UI — Nodath design system v2 (see design/README.md and design/v2-migration/MIGRATION.md).
-   Tokens mirror design/tokens.css; fonts are self-hosted in fonts.css. The app keeps its own
+/* Rampart UI — Nodath design system v2. Fonts are self-hosted in fonts.css. The app keeps its own
    semantic aliases (--page, --surface-*, --muted …) and points them at the v2 tokens.
    All rendering class names used by app.js/dashboard.js/admin.js are kept. */
 
@@ -47,7 +46,7 @@
   --focus: var(--brand);
 }
 
-/* Light theme: same token names, values from design/tokens.css. Chartreuse is too light to read
+/* Light theme: same token names as the dark theme. Chartreuse is too light to read
    as text on white, so --brand-ink (text, links, active labels) is a dark olive of the same hue
    while --brand stays the fill/underline colour. */
 [data-theme="light"] {
