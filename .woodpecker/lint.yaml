@@ -50,4 +50,4 @@ steps:
     depends_on: []
     commands:
       # the frontend has no build step — syntax-check the vanilla JS directly
-      - node --check web/static/app.js web/static/dashboard.js web/static/login.js web/static/select.js
+      - node --check web/static/app.js web/static/dashboard.js web/static/login.js web/static/select.js web/static/about.js

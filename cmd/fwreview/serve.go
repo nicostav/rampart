@@ -68,6 +68,7 @@ func runServe(args []string) int {
 	}
 	fmt.Printf("[+] fwreview %s\n", version)
 	srv := server.New(st, *webDir)
+	srv.SetVersion(version)
 	srv.SetTrustedProxies(trusted)
 	if err := srv.Run(*addr); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
