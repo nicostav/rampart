@@ -8,7 +8,7 @@
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS build
 # VERSION is stamped into the binary (`fwreview version`); RUN_TESTS=1 runs the
 # Go tests inside the build. Tests are off by default so a deploy never depends
-# on test flakiness — CI (.woodpecker/lint.yaml) runs them on every push.
+# on test flakiness — CI (.github/workflows/ci.yml) runs them on every push.
 ARG VERSION=dev
 ARG RUN_TESTS=0
 # Cross-compile natively (no emulation): the final stage is scratch, so the

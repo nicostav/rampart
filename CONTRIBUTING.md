@@ -32,7 +32,7 @@ Rampart runs only inside Docker; do not start the server binary on the host.
 ```bash
 # compile and test (no server involved)
 gofmt -l . && go build ./... && go vet ./... && go test ./...
-node --check web/static/app.js web/static/dashboard.js web/static/login.js web/static/about.js
+for f in web/static/*.js; do node --check "$f"; done
 
 # end-to-end check: builds an image and exercises it with docker run
 scripts/smoke.sh
