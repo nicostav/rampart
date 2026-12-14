@@ -40,7 +40,11 @@ type Server struct {
 	rules         *audit.Store   // YAML rule set, hot-reloaded from <DataDir>/rules.yaml
 	trusted       []netip.Prefix // proxies whose X-Forwarded-For is honored (default: none)
 	fwLocks       sync.Map       // firewall id -> *sync.Mutex, serializes file mutations
+	version       string         // build version shown in the About dialog ("dev" when unstamped)
 }
+
+// SetVersion records the build version reported by GET /api/about.
+func (s *Server) SetVersion(v string) { s.version = v }
 
 func New(st *Store, webDir string) *Server {
 	return &Server{
@@ -62,6 +66,7 @@ func (s *Server) Handler() http.Handler {
 
 	authed := http.NewServeMux()
 	authed.HandleFunc("GET /api/me", s.handleMe)
+	authed.HandleFunc("GET /api/about", s.handleAbout)
 	authed.HandleFunc("POST /api/me/password", s.handleChangePassword)
 	authed.HandleFunc("GET /api/audit", s.handleAuditLog)
 

@@ -2,6 +2,14 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semantic versioning.
 
+## [Unreleased]
+
+### Added
+- About dialog in the top bar (dashboard, admin and site views) showing the build version, the Go runtime and the audit rule-set version, fed by the new authenticated `GET /api/about`.
+
+### Changed
+- Naming: the UI no longer mentions Nodath. The logo image files are now `rampart-*.png` and the logo's alt text reads "Rampart".
+
 ## [0.1.2]
 
 ### Changed

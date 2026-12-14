@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -176,6 +177,21 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"id": u.ID, "name": u.Name, "admin": u.IsAdmin, "system_admin": u.IsAdmin, "tenants": tenants,
 		"must_change_password": u.MustChangePassword,
+	})
+}
+
+// handleAbout reports what is running: build version, Go runtime and the
+// active audit rule-set. Behind auth like the rest of the API.
+func (s *Server) handleAbout(w http.ResponseWriter, r *http.Request) {
+	v := s.version
+	if v == "" {
+		v = "dev"
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"name":          "Rampart",
+		"version":       v,
+		"go_version":    runtime.Version(),
+		"rules_version": s.rules.Get().Version,
 	})
 }
 

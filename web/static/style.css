@@ -1,4 +1,4 @@
-/* Rampart UI — Nodath design system v2. Fonts are self-hosted in fonts.css. The app keeps its own
+/* Rampart UI — design system v2. Fonts are self-hosted in fonts.css. The app keeps its own
    semantic aliases (--page, --surface-*, --muted …) and points them at the v2 tokens.
    All rendering class names used by app.js/dashboard.js/admin.js are kept. */
 
@@ -518,6 +518,9 @@ main:has(> .dash-toolbar) { gap: var(--space-3); } /* title row sits close to it
 .dialog label { display: grid; gap: 6px; font-size: 13px; }
 .dialog input, .dialog select { width: 100%; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.about-list { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 12px; font-size: 13px; }
+.about-list dt { color: var(--text-light); }
+.about-list dd { margin: 0; font-family: var(--font-mono); overflow-wrap: anywhere; }
 .fw-table input[type=checkbox] { accent-color: var(--brand); }
 /* uniform row height: fixed column layout, no wrapping — long names ellipsize, controls stay one line */
 #fw-table { table-layout: fixed; width: 100%; }
