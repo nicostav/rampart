@@ -8,7 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 - `rampart load-demo` / `remove-demo`: create or delete the tenant "Demo" with synthetic firewalls for each supported vendor, so a new installation can be tried without own exports. The files are embedded in the binary and only loaded on request.
 
 ### Changed
-- The binary and Go module are now called `rampart` (was `fwreview`), e.g. `docker exec rampart /rampart list-users`. The data file `fw-reviewer.db` keeps its name, so existing volumes work unchanged.
+- The binary, Go module and database file are now called `rampart` (were `fwreview` and `fw-reviewer.db`), e.g. `docker exec rampart /rampart list-users`. An existing data volume must be renamed (`fw-reviewer.db*` → `rampart.db*`) or it starts empty.
 
 ## [0.1.3] - 2026-12-14
 

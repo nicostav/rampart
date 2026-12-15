@@ -207,7 +207,7 @@ members); a review covers at most 20 firewalls. Exceeding a limit returns HTTP
 
 ## Backup and reset
 
-Everything lives in the volume: `fw-reviewer.db` (users, sessions, firewalls,
+Everything lives in the volume: `rampart.db` (users, sessions, firewalls,
 audit trail) and `uploads/<firewall_id>/`.
 
 ```bash

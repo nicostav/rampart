@@ -54,7 +54,7 @@ func TestForeignKeysEnforced(t *testing.T) {
 func TestMigrateFromLegacyDB(t *testing.T) {
 	dir := t.TempDir()
 	// a database from before active_file and before schema_version
-	legacy, err := sql.Open("sqlite", filepath.Join(dir, "fw-reviewer.db"))
+	legacy, err := sql.Open("sqlite", filepath.Join(dir, "rampart.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +242,7 @@ func TestPermissionsTightened(t *testing.T) {
 		filepath.Join(dir, "uploads"):        0o700,
 		filepath.Join(dir, "uploads", "fw1"): 0o700,
 		filepath.Join(dir, "uploads", "fw1", "cfg.rsc"): 0o600,
-		filepath.Join(dir, "fw-reviewer.db"):            0o600,
+		filepath.Join(dir, "rampart.db"):                0o600,
 	} {
 		fi, err := os.Stat(path)
 		if err != nil {

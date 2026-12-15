@@ -27,7 +27,7 @@ func tenantByName(t *testing.T, st *Store, name string) *Tenant {
 // access gained or lost — in particular non-admins must not share a tenant.
 func TestMigrateTenantsBackfill(t *testing.T) {
 	dir := t.TempDir()
-	legacy, err := sql.Open("sqlite", filepath.Join(dir, "fw-reviewer.db"))
+	legacy, err := sql.Open("sqlite", filepath.Join(dir, "rampart.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
