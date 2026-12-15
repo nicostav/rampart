@@ -1,6 +1,6 @@
 # User management & tenants — plan
 
-Status: all seven phases are implemented on `feature/user-management` (unmerged). This
+Status: all seven phases are implemented and merged. This
 file is the design record; the operator view is in
 [operations.md](operations.md#users-tenants-and-permissions).
 
