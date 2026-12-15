@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// DemoTenantName is the tenant `fwreview load-demo` creates.
+// DemoTenantName is the tenant `rampart load-demo` creates.
 const DemoTenantName = "Demo"
 
 // demoOwner marks firewalls created by load-demo, so remove-demo only deletes

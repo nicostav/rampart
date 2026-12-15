@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"fwreview/internal/audit"
+	"rampart/internal/audit"
 )
 
 func TestAuditFindingsMemoizedPerRulesVersion(t *testing.T) {

@@ -3,9 +3,9 @@ package audit
 import (
 	"strings"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
-	"fwreview/internal/vendors"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
+	"rampart/internal/vendors"
 )
 
 // PAN-OS settings checks (CIS Palo Alto Firewall style) over the raw XML tree

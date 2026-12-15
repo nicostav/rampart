@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
 )
 
 // Vendor is the parser contract (port of vendors/__init__.py).

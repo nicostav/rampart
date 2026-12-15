@@ -3,8 +3,8 @@ package audit
 import (
 	"strings"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
 )
 
 // Policy checks (vendor-agnostic, over the normalized model.Policy list).

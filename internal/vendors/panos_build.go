@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
 )
 
 // panWANHint marks zones that are conventionally the untrusted side.

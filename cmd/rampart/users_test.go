@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"fwreview/internal/server"
+	"rampart/internal/server"
 )
 
 func testStore(t *testing.T) (*server.Store, string) {

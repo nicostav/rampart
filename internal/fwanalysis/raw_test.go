@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"fwreview/internal/model"
+	"rampart/internal/model"
 )
 
 // rawRule builds a MikroTik raw-table rule the way the parser does (prepended before the filter rules).

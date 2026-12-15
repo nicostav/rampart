@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
 )
 
 // FG-2: FortiOS writes `utm-status` (hyphen) and attaches profiles directly; a policy

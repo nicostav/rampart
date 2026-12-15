@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
 )
 
 // MikroTik (RouterOS /export) vendor parser — port of vendors/mikrotik.py.

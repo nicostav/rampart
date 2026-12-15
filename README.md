@@ -44,7 +44,7 @@ No exports at hand? Load a demo tenant with synthetic firewalls for each vendor.
 They show up on the dashboard under the tenant "Demo":
 
 ```bash
-docker exec rampart /fwreview load-demo      # remove-demo deletes it again
+docker exec rampart /rampart load-demo      # remove-demo deletes it again
 ```
 
 Proxy setup, environment variables, Compose, users and tenants, backup and
@@ -78,16 +78,16 @@ depend on users, schedules or unknown services are shown as "maybe".
 The CLI parses and audits exports without the server:
 
 ```bash
-go run ./cmd/fwreview parse -s HQ samples/mt_hq.rsc -s BR samples/mt_branch.rsc
-go run ./cmd/fwreview audit -c samples/fgt_hq.txt --json --fail-on high   # non-zero exit on high or worse
+go run ./cmd/rampart parse -s HQ samples/mt_hq.rsc -s BR samples/mt_branch.rsc
+go run ./cmd/rampart audit -c samples/fgt_hq.txt --json --fail-on high   # non-zero exit on high or worse
 ```
 
 ```bash
-go run ./cmd/fwreview trace -s HQ samples/mt_hq.rsc -s BR samples/mt_branch.rsc \
+go run ./cmd/rampart trace -s HQ samples/mt_hq.rsc -s BR samples/mt_branch.rsc \
   --src 10.10.0.5 --dst 10.20.0.9 --proto tcp --port 443   # exit 3 if denied
 ```
 
-`fwreview` without arguments lists all flags. Audit rules are YAML and can be
+`rampart` without arguments lists all flags. Audit rules are YAML and can be
 overridden at runtime; see [docs/audit.md](docs/audit.md).
 
 ## Limits of the review

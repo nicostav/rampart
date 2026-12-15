@@ -4,7 +4,7 @@ import (
 	"net/netip"
 	"testing"
 
-	"fwreview/internal/model"
+	"rampart/internal/model"
 )
 
 // hand-built two-site ctx mirroring samples/mt_hq.rsc + samples/mt_branch.rsc

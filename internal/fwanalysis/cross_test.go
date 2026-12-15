@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"fwreview/internal/model"
+	"rampart/internal/model"
 )
 
 func TestSubtractAtoms(t *testing.T) {

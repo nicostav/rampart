@@ -8,7 +8,7 @@ import (
 	"net/netip"
 	"testing"
 
-	"fwreview/internal/model"
+	"rampart/internal/model"
 )
 
 // bigPair builds two sites joined by one tunnel with nOut outbound policies

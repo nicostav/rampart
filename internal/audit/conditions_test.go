@@ -3,7 +3,7 @@ package audit
 import (
 	"testing"
 
-	"fwreview/internal/model"
+	"rampart/internal/model"
 )
 
 // MikroTik "defconf: accept established,related,untracked" matches only

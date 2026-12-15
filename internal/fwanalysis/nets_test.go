@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"fwreview/internal/model"
+	"rampart/internal/model"
 )
 
 func pfx(s string) netip.Prefix { return netip.MustParsePrefix(s) }

@@ -5,16 +5,16 @@ import (
 	"fmt"
 	"os"
 
-	"fwreview/internal/demo"
-	"fwreview/internal/server"
+	"rampart/internal/demo"
+	"rampart/internal/server"
 )
 
 // Demo data for a fresh installation: `load-demo` creates the tenant "Demo"
 // with synthetic firewalls of every supported vendor, `remove-demo` deletes it
 // again. Both go through the store, are idempotent and audit-logged as "cli".
 //
-//	fwreview load-demo   -data DIR
-//	fwreview remove-demo [-force] -data DIR
+//	rampart load-demo   -data DIR
+//	rampart remove-demo [-force] -data DIR
 
 func runLoadDemo(args []string) int {
 	st, code := openForUsers("load-demo", args, nil, nil)
@@ -37,7 +37,7 @@ func runLoadDemo(args []string) int {
 		return 1
 	}
 	if !created {
-		fmt.Printf("[=] Tenant %q already exists; nothing changed (fwreview remove-demo deletes it)\n", server.DemoTenantName)
+		fmt.Printf("[=] Tenant %q already exists; nothing changed (rampart remove-demo deletes it)\n", server.DemoTenantName)
 		return 0
 	}
 	fmt.Printf("[+] Loaded %d demo firewalls into tenant %q; every active system admin is a tenant admin there\n", len(fws), server.DemoTenantName)

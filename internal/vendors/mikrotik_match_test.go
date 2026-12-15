@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
 )
 
 const mtMatchCfg = `/ip address

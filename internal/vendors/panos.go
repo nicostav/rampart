@@ -4,8 +4,8 @@ import (
 	"regexp"
 	"strings"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
 )
 
 // Palo Alto Networks PAN-OS vendor parser. Input is the XML configuration

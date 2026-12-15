@@ -9,10 +9,10 @@ import (
 	"sync"
 	"time"
 
-	"fwreview/internal/audit"
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
-	"fwreview/internal/project"
+	"rampart/internal/audit"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
+	"rampart/internal/project"
 )
 
 // parseCache memoizes the parse result per firewall and invalidates on

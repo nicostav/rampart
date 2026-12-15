@@ -4,7 +4,7 @@ import (
 	"net/netip"
 	"testing"
 
-	"fwreview/internal/model"
+	"rampart/internal/model"
 )
 
 // netCtx builds a minimal site ctx whose address objects are named after

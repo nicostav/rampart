@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"fwreview/internal/model"
+	"rampart/internal/model"
 )
 
 // Members of a group that a policy uses are in use, at any nesting depth;

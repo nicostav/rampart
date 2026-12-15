@@ -4,8 +4,8 @@ import (
 	"regexp"
 	"strings"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
 )
 
 // pfSense / OPNsense vendor parsers. Both are FreeBSD forks sharing one

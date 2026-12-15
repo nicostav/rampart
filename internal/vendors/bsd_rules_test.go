@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"fwreview/internal/model"
+	"rampart/internal/model"
 )
 
 const bsRulesHead = `<?xml version="1.0"?>

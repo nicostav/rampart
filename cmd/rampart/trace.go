@@ -7,11 +7,11 @@ import (
 	"strconv"
 	"strings"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/project"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/project"
 )
 
-// runTrace implements `fwreview trace`: follow one flow through the sites
+// runTrace implements `rampart trace`: follow one flow through the sites
 // given with -s, printing every policy evaluated at every hop.
 // Exit codes: 0 reachable, 3 denied / no route / incomplete, 1 error, 2 usage.
 func runTrace(args []string) int {

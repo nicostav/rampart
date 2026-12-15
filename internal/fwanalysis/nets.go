@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"fwreview/internal/model"
+	"rampart/internal/model"
 )
 
 // Port of vendors/base.py — network math and service atoms.

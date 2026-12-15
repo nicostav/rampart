@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
 )
 
 // Shared helpers for the checks.

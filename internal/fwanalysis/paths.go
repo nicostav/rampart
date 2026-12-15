@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"fwreview/internal/model"
+	"rampart/internal/model"
 )
 
 // Port of vendors/base.py — cross-site linking, end-to-end paths, summaries.

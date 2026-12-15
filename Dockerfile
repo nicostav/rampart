@@ -6,7 +6,7 @@
 # Base images are pinned by digest (the tag is kept for readability); bump both
 # together, e.g. `docker buildx imagetools inspect golang:1.27-alpine`.
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS build
-# VERSION is stamped into the binary (`fwreview version`); RUN_TESTS=1 runs the
+# VERSION is stamped into the binary (`rampart version`); RUN_TESTS=1 runs the
 # Go tests inside the build. Tests are off by default so a deploy never depends
 # on test flakiness — CI (.github/workflows/ci.yml) runs them on every push.
 ARG VERSION=dev
@@ -24,7 +24,7 @@ COPY . .
 RUN if [ "$RUN_TESTS" = "1" ]; then go test ./...; fi
 # timetzdata embeds the zone database so TZ works in the scratch image
 RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} go build -trimpath -tags timetzdata \
-      -ldflags="-s -w -X main.version=${VERSION}" -o /out/fwreview ./cmd/fwreview \
+      -ldflags="-s -w -X main.version=${VERSION}" -o /out/rampart ./cmd/rampart \
  && mkdir -p /data && chown 65534:65534 /data
 
 FROM scratch
@@ -35,7 +35,7 @@ LABEL org.opencontainers.image.title="Rampart" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.licenses="MIT"
-COPY --from=build /out/fwreview /fwreview
+COPY --from=build /out/rampart /rampart
 COPY --from=build /src/web /app/web
 # /data keeps its 65534 ownership when a named volume is first mounted there
 # (COPY resets ownership, hence --chown)
@@ -49,6 +49,6 @@ EXPOSE 8000
 # Publish the port on loopback unless a reverse proxy sits in front.
 ENV FW_ADDR=0.0.0.0:8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD ["/fwreview", "healthcheck"]
-ENTRYPOINT ["/fwreview"]
+  CMD ["/rampart", "healthcheck"]
+ENTRYPOINT ["/rampart"]
 CMD ["serve", "-data", "/data", "-web", "/app/web"]

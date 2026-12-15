@@ -166,11 +166,11 @@ revoked) and logs to the audit trail as user `cli`. Passwords are read from the
 environment, never from arguments:
 
 ```bash
-docker exec rampart /fwreview list-users -data /data
+docker exec rampart /rampart list-users -data /data
 docker exec -e FW_NEW_PASSWORD='a-temporary-password' rampart \
-  /fwreview reset-password -name alice -data /data
-docker exec rampart /fwreview set-system-admin -name alice -data /data        # grant + enable
-docker exec rampart /fwreview set-system-admin -name alice -off -data /data   # revoke
+  /rampart reset-password -name alice -data /data
+docker exec rampart /rampart set-system-admin -name alice -data /data        # grant + enable
+docker exec rampart /rampart set-system-admin -name alice -off -data /data   # revoke
 ```
 
 `reset-password` revokes all sessions and forces a new password at the next
@@ -185,8 +185,8 @@ see VPN links and end-to-end paths. The PAN-OS pair is hand-written and
 experimental, and the set shows the limits of the review as well as its features.
 
 ```bash
-docker exec rampart /fwreview load-demo -data /data
-docker exec rampart /fwreview remove-demo -data /data    # delete the tenant again
+docker exec rampart /rampart load-demo -data /data
+docker exec rampart /rampart remove-demo -data /data    # delete the tenant again
 ```
 
 Every active system admin becomes tenant admin of "Demo" (a system admin has no

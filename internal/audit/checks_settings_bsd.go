@@ -3,9 +3,9 @@ package audit
 import (
 	"strings"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
-	"fwreview/internal/vendors"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
+	"rampart/internal/vendors"
 )
 
 // pfSense/OPNsense settings checks (CIS pfSense/OPNsense style) over the raw

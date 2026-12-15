@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"fwreview/internal/model"
+	"rampart/internal/model"
 )
 
 // Flow tester: follows one packet (src ip -> dst ip, proto, port) through the

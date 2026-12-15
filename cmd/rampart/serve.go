@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"fwreview/internal/server"
+	"rampart/internal/server"
 )
 
 // runServe starts the HTTP server.
@@ -63,10 +63,10 @@ func runServe(args []string) int {
 		} else {
 			fmt.Fprintln(os.Stderr, "[!] no users yet — set the FW_ADMIN_PASSWORD environment variable (e.g. docker run -e FW_ADMIN_PASSWORD=...);")
 			fmt.Fprintf(os.Stderr, "    the admin is created automatically on first start. Manual alternative:\n")
-			fmt.Fprintf(os.Stderr, "    FW_ADMIN_PASSWORD=... fwreview init-admin -name admin -data %s\n", *dataDir)
+			fmt.Fprintf(os.Stderr, "    FW_ADMIN_PASSWORD=... rampart init-admin -name admin -data %s\n", *dataDir)
 		}
 	}
-	fmt.Printf("[+] fwreview %s\n", version)
+	fmt.Printf("[+] rampart %s\n", version)
 	srv := server.New(st, *webDir)
 	srv.SetVersion(version)
 	srv.SetTrustedProxies(trusted)

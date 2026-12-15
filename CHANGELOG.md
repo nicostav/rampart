@@ -5,7 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 ## [Unreleased]
 
 ### Added
-- `fwreview load-demo` / `remove-demo`: create or delete the tenant "Demo" with synthetic firewalls for each supported vendor, so a new installation can be tried without own exports. The files are embedded in the binary and only loaded on request.
+- `rampart load-demo` / `remove-demo`: create or delete the tenant "Demo" with synthetic firewalls for each supported vendor, so a new installation can be tried without own exports. The files are embedded in the binary and only loaded on request.
+
+### Changed
+- The binary and Go module are now called `rampart` (was `fwreview`), e.g. `docker exec rampart /rampart list-users`. The data file `fw-reviewer.db` keeps its name, so existing volumes work unchanged.
 
 ## [0.1.3] - 2026-12-14
 
@@ -36,7 +39,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 
 ### Added
 - Palo Alto PAN-OS vendor (`panos`). Experimental: written against the documented schema and a hand-made sample, not a real export.
-- Flow tester: hop-by-hop trace through policies and IPsec tunnels (UI section, `POST /api/trace`, `fwreview trace`).
+- Flow tester: hop-by-hop trace through policies and IPsec tunnels (UI section, `POST /api/trace`, `rampart trace`).
 - Multi-tenant user management: tenants, per-tenant roles, user and tenant admin, audit log, recovery commands.
 - Config audit with a YAML rule set (hot-reloaded overrides), including cross-site checks, FortiGate and MikroTik admin-access checks and PAN-OS settings checks.
 - Multi-site overview with site and tunnel graph, readable reachability rules, token-based policy filter, light theme.

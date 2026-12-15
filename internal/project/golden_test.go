@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"fwreview/internal/vendors"
+	"rampart/internal/vendors"
 )
 
-// TestGolden compares `fwreview parse` output against the Python reference
+// TestGolden compares `rampart parse` output against the Python reference
 // fixtures in testdata/golden. Skips until vendor parsers are registered
 // (phase 2). The "generated" timestamps are normalized away before comparing.
 func TestGolden(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"fwreview/internal/project"
+	"rampart/internal/project"
 )
 
 // runParse implements the `parse` subcommand with argparse-style

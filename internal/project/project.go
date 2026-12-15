@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
-	"fwreview/internal/vendors"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
+	"rampart/internal/vendors"
 )
 
 // Spec is one site: optional name, its config files, optional counters JSON,

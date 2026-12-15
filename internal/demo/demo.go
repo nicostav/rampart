@@ -1,5 +1,5 @@
 // Package demo embeds a small set of synthetic firewall exports that
-// `fwreview load-demo` puts into a "Demo" tenant, so a fresh installation has
+// `rampart load-demo` puts into a "Demo" tenant, so a fresh installation has
 // something to look at. All data is synthetic (documentation address ranges,
 // *.example domains, placeholder secrets). The files are copies of selected
 // samples/ files (samples/ itself is not part of the image); a test keeps them

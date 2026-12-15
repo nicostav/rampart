@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"fwreview/internal/project"
+	"rampart/internal/project"
 )
 
 // TestAuditOnRealSamples runs the default rule set over the real sample
