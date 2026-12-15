@@ -38,6 +38,10 @@
           <div class="side-name" id="side-name"></div>
           <div class="side-meta" id="side-meta"></div>
         </div>
+        <nav id="overview-nav" class="side-nav" aria-label="Sections" hidden>
+          <a href="#map" data-section="map">Overview</a>
+          <a href="#audit" data-section="audit">Audit</a>
+        </nav>
         <nav id="section-nav" class="side-nav" aria-label="Sections">
           <a href="#map" data-section="map">Network</a>
           <a href="#policies" data-section="policies">Policies</a>
@@ -75,6 +79,50 @@
           <div class="card" id="one-sided-card" hidden>
             <div class="section-head"><h2>Policies without a counterpart</h2><span id="one-sided-count" class="muted"></span></div>
             <div id="one-sided"></div>
+          </div>
+        </section>
+
+        <section id="review-audit" class="card" hidden>
+          <div class="section-head">
+            <h2>Config audit</h2>
+            <span id="ra-count" class="muted"></span>
+          </div>
+          <div class="filters">
+            <input id="ra-search" type="search" placeholder="Search findings…" aria-label="Search findings">
+            <label>Site <select id="ra-site"><option value="">any</option></select></label>
+            <label>Severity <select id="ra-sev">
+              <option value="">any</option>
+              <option value="critical">critical</option>
+              <option value="high">high</option>
+              <option value="medium">medium</option>
+              <option value="low">low</option>
+              <option value="info">info</option>
+            </select></label>
+            <label>Category <select id="ra-cat">
+              <option value="">any</option>
+              <option value="policy">policy</option>
+              <option value="object">object</option>
+              <option value="zone">zone</option>
+              <option value="vpn">vpn</option>
+              <option value="settings">settings</option>
+              <option value="hygiene">hygiene</option>
+            </select></label>
+            <button id="ra-reset" type="button">Reset</button>
+            <label>Export <select id="ra-fmt" aria-label="Export format">
+              <option value="pdf">PDF</option>
+              <option value="csv">CSV</option>
+              <option value="json">JSON</option>
+            </select></label>
+            <button id="ra-export" type="button">Download</button>
+          </div>
+          <p id="ra-note" class="muted note"></p>
+          <div class="table-wrap">
+            <table id="ra-table">
+              <thead><tr>
+                <th>Severity</th><th>Site</th><th>Category</th><th>Finding</th><th>Reference</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
           </div>
         </section>
 
@@ -178,6 +226,12 @@
               <option value="hygiene">hygiene</option>
             </select></label>
             <button id="a-reset" type="button">Reset</button>
+            <label>Export <select id="a-fmt" aria-label="Export format">
+              <option value="pdf">PDF</option>
+              <option value="csv">CSV</option>
+              <option value="json">JSON</option>
+            </select></label>
+            <button id="a-export" type="button">Download</button>
           </div>
           <p id="audit-rules-note" class="muted note"></p>
           <div class="table-wrap">

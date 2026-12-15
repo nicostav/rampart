@@ -59,8 +59,9 @@ recovery are in [docs/operations.md](docs/operations.md).
 
 Each site view has a network map (Flows, Zone map, Matrix), a policy table
 with plain-language summaries, address objects, VPN details and the config
-audit. With two or more sites selected, the overview shows reachable zone
-pairs across tunnels.
+audit, which can be exported as PDF, CSV or JSON. With two or more sites
+selected, the overview shows reachable zone pairs across tunnels and a combined
+audit.
 
 ![Overview of three sites and their tunnels, with the zone pairs that can reach each other](assets/rampart-multi-fw-overview.png)
 
@@ -80,6 +81,7 @@ The CLI parses and audits exports without the server:
 ```bash
 go run ./cmd/rampart parse -s HQ samples/mt_hq.rsc -s BR samples/mt_branch.rsc
 go run ./cmd/rampart audit -c samples/fgt_hq.txt --json --fail-on high   # non-zero exit on high or worse
+go run ./cmd/rampart audit -c samples/fgt_hq.txt --pdf -o audit.pdf      # also --csv / --json
 ```
 
 ```bash
