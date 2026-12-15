@@ -4,17 +4,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
 ### Added
 - `rampart load-demo` / `remove-demo`: create or delete the tenant "Demo" with synthetic firewalls for each supported vendor, so a new installation can be tried without own exports. The files are embedded in the binary and only loaded on request.
+- `FW_DATA` environment variable: default for `-data` in `serve` and the CLI commands. The image sets it to `/data`, so `docker exec rampart /rampart list-users` needs no flag.
 
 ### Changed
 - The binary, Go module and database file are now called `rampart` (were `fwreview` and `fw-reviewer.db`), e.g. `docker exec rampart /rampart list-users`. An existing data volume must be renamed (`fw-reviewer.db*` → `rampart.db*`) or it starts empty.
 
-### Fixed
-- `docker exec rampart /rampart load-demo` (and `list-users`, `reset-password`, `set-system-admin`) failed with "mkdir data: read-only file system" unless `-data /data` was given. The image now sets `FW_DATA=/data` as the default data directory.
-
 ### Repository
 - The release workflow now creates the GitHub release from the matching `CHANGELOG.md` section (`scripts/release-notes.py`).
+- New `docs` CI job (`scripts/check-docs.py`): fails on broken Markdown links, missing repo paths and stale status text in `AGENTS.md`.
 
 ## [0.1.3] - 2026-12-14
 
