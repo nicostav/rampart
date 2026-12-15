@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -194,5 +195,25 @@ func TestRecoveryUsageErrorsLeaveNoDatabase(t *testing.T) {
 	}
 	if _, err := os.Stat(dir); err == nil {
 		t.Error("a usage error created the data directory")
+	}
+}
+
+// FW_DATA is the default for -data (the image sets it to /data), so the CLI
+// commands run via `docker exec` need no flag; -data still wins.
+func TestDataDirDefaultsToEnv(t *testing.T) {
+	st, dir := testStore(t)
+	st.CreateUser("adm", "h", true)
+	st.Close()
+
+	t.Setenv("FW_DATA", dir)
+	if c := runListUsers(nil); c != 0 {
+		t.Errorf("list-users with FW_DATA only: exit %d, want 0", c)
+	}
+	other := t.TempDir()
+	if c := runListUsers([]string{"-data", other}); c != 0 {
+		t.Errorf("list-users -data: exit %d, want 0", c)
+	}
+	if _, err := os.Stat(filepath.Join(other, "rampart.db")); err != nil {
+		t.Errorf("-data must override FW_DATA: %v", err)
 	}
 }

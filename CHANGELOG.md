@@ -10,6 +10,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 ### Changed
 - The binary, Go module and database file are now called `rampart` (were `fwreview` and `fw-reviewer.db`), e.g. `docker exec rampart /rampart list-users`. An existing data volume must be renamed (`fw-reviewer.db*` → `rampart.db*`) or it starts empty.
 
+### Fixed
+- `docker exec rampart /rampart load-demo` (and `list-users`, `reset-password`, `set-system-admin`) failed with "mkdir data: read-only file system" unless `-data /data` was given. The image now sets `FW_DATA=/data` as the default data directory.
+
 ### Repository
 - The release workflow now creates the GitHub release from the matching `CHANGELOG.md` section (`scripts/release-notes.py`).
 

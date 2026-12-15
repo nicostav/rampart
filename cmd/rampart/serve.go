@@ -14,7 +14,7 @@ func runServe(args []string) int {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	addr := fs.String("addr", envOr("FW_ADDR", "127.0.0.1:8000"),
 		"listen address (env FW_ADDR; use 0.0.0.0 only inside a container or behind a reverse proxy)")
-	dataDir := fs.String("data", "data", "runtime data directory (SQLite db + uploads)")
+	dataDir := fs.String("data", envOr("FW_DATA", "data"), "runtime data directory: SQLite db + uploads (env FW_DATA)")
 	webDir := fs.String("web", "web", "directory with the static UI (index.html, static/)")
 	proxies := fs.String("trusted-proxies", os.Getenv("FW_TRUSTED_PROXIES"),
 		"comma-separated CIDRs/IPs of reverse proxies whose X-Forwarded-For is trusted (default: none; env FW_TRUSTED_PROXIES)")
@@ -82,7 +82,7 @@ func runServe(args []string) int {
 func runInitAdmin(args []string) int {
 	fs := flag.NewFlagSet("init-admin", flag.ContinueOnError)
 	name := fs.String("name", "admin", "admin user name")
-	dataDir := fs.String("data", "data", "runtime data directory")
+	dataDir := fs.String("data", envOr("FW_DATA", "data"), "runtime data directory (env FW_DATA)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}

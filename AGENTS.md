@@ -38,7 +38,7 @@ Layout: `cmd/rampart` (CLI: `parse`/`audit`/`serve`/`init-admin` + recovery `lis
 ## Run / verify
 
 **The image is the product** (published to Docker Hub as `nicostav/rampart`, amd64+arm64, by `.github/workflows/release.yml` on `v*` tags (also mirrored to GHCR) — see `RELEASING.md`; locally still built from the checkout); compose files are examples.
-The image defaults to `FW_ADDR=0.0.0.0:8000`, has its own `HEALTHCHECK`, and takes `FW_ADMIN_PASSWORD`,
+The image defaults to `FW_ADDR=0.0.0.0:8000`, has its own `HEALTHCHECK`, and sets `FW_DATA=/data` (default `-data` of `serve` and the CLI commands, so `docker exec rampart /rampart <cmd>` needs no flag) and takes `FW_ADMIN_PASSWORD`,
 `FW_ADMIN_NAME`, `FW_TRUSTED_PROXIES`, `FW_ADDR`, `TZ` from the environment. Hardening flags
 (`--read-only --cap-drop ALL …`) are passed by whoever runs it, not baked in.
 
