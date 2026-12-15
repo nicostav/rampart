@@ -90,6 +90,9 @@ a:hover { color: var(--brand-ink-hover); }
 }
 .topbar .brand { display: flex; align-items: center; gap: 10px; }
 .topbar .brand img { height: 22px; width: 22px; display: block; }
+/* the mark comes in two colourings (white arms for dark, dark arms for light) */
+.brand-light, [data-theme="light"] .brand-dark { display: none !important; }
+[data-theme="light"] .brand-light { display: block !important; }
 .topbar a.brand { color: var(--text-strong); text-decoration: none; }
 .topbar .brand h1 { font: 600 15px/20px var(--font-sans); }
 /* The bar is a fixed 48px, so nothing in it may wrap: labels stay on one line, the tab strip
