@@ -17,5 +17,5 @@
 - [ ] `node --check` passes for changed files in `web/static/`
 - [ ] Commits follow conventional commits (`type(scope): summary`)
 - [ ] Tests added or updated (golden fixtures re-baselined only on purpose)
-- [ ] Docs updated (README, `docs/`) if behaviour changed
+- [ ] Docs updated if behaviour, commands or layout changed: README, `docs/`, `AGENTS.md`, `CHANGELOG.md`
 - [ ] Sample configs and test data contain no real secrets, IPs or names
