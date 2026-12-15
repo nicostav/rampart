@@ -22,11 +22,17 @@ Images are published to Docker Hub (`nicostav/rampart`) and mirrored to GHCR
 1. Make sure `main` is green (`fmt-vet`, `test`, `static-analysis`, `docs`, `js`,
    `docker` incl. the Trivy scan), and skim `README.md` and `AGENTS.md` for claims
    that are no longer true (the `docs` job only catches broken links and paths).
-2. `git tag -s v1.2.3 && git push origin v1.2.3`
-3. The workflow builds both architectures without secrets, scans them (HIGH/CRITICAL
+2. In `CHANGELOG.md` rename `## [Unreleased]` to `## [1.2.3] - YYYY-MM-DD`, add a fresh
+   empty `## [Unreleased]` above it, and merge that. The section becomes the
+   GitHub release notes.
+3. `git tag -s v1.2.3 && git push origin v1.2.3`
+4. The workflow builds both architectures without secrets, scans them (HIGH/CRITICAL
    with a fix fail the release), waits for your approval of the `release`
    environment, then pushes the scanned tarballs and merges them into one
-   multi-arch manifest on both registries.
+   multi-arch manifest on both registries, and finally creates the GitHub release
+   with the changelog section as notes (`scripts/release-notes.py`; the job fails
+   if the section is missing or empty). Pre-release tags are marked as such and may
+   use the `Unreleased` section.
 
 `v1.2.3` publishes `1.2.3`, `1.2` and `latest`. A pre-release such as
 `v1.2.3-rc1` publishes only `1.2.3-rc1`. Per-arch tags (`1.2.3-amd64`,

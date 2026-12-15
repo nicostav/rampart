@@ -10,6 +10,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 ### Changed
 - The binary, Go module and database file are now called `rampart` (were `fwreview` and `fw-reviewer.db`), e.g. `docker exec rampart /rampart list-users`. An existing data volume must be renamed (`fw-reviewer.db*` → `rampart.db*`) or it starts empty.
 
+### Repository
+- The release workflow now creates the GitHub release from the matching `CHANGELOG.md` section (`scripts/release-notes.py`).
+
 ## [0.1.3] - 2026-12-14
 
 ### Added
