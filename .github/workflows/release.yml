@@ -9,6 +9,9 @@
 # variable DOCKERHUB_USERNAME. Restrict the environment to tags `v*` and add
 # yourself as required reviewer. See RELEASING.md.
 #
+# After publishing, a last job creates the GitHub release from the CHANGELOG.md
+# section of the tag (scripts/release-notes.py).
+#
 # The build job has no secrets. arm64 is cross-compiled by Go on the amd64
 # runner (the Dockerfile's build stage runs on the build platform), so no
 # emulation is involved.
@@ -112,3 +115,24 @@ jobs:
               *) crane tag "$IMAGE:$V" "${V%.*}" && crane tag "$IMAGE:$V" latest ;;
             esac
           done
+
+  github-release:
+    name: github release
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # create the release page; the build and publish jobs stay read-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Create the release from the changelog section
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          V="${GITHUB_REF_NAME#v}"
+          python3 scripts/release-notes.py "$V" > "$RUNNER_TEMP/notes.md"
+          case "$V" in *-*) PRE=--prerelease ;; *) PRE= ;; esac
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/notes.md" $PRE
