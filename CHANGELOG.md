@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 
 ## [Unreleased]
 
+### Changed
+- New logo mark (arc and dot) in the top bar and as favicon, with a dark and a light variant that follow the theme.
+
 ## [0.2.0] - 2026-12-15
 
 ### Added
