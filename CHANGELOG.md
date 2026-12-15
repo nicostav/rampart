@@ -5,7 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 ## [Unreleased]
 
 ### Added
-- `fwreview load-demo` / `remove-demo`: create or delete the tenant "Demo" with seven synthetic firewalls of every supported vendor, so a new installation can be tried without own exports. The files are embedded in the binary and only loaded on request.
+- `fwreview load-demo` / `remove-demo`: create or delete the tenant "Demo" with synthetic firewalls for each supported vendor, so a new installation can be tried without own exports. The files are embedded in the binary and only loaded on request.
 
 ## [0.1.3] - 2026-12-14
 

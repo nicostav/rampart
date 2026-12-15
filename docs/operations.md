@@ -181,9 +181,8 @@ sign-in; it does not re-enable a disabled account, `set-system-admin` does.
 
 ## Demo data
 
-A fresh installation is empty. `load-demo` creates the tenant "Demo" with seven
-synthetic firewalls covering every vendor (FortiGate, OPNsense, MikroTik, pfSense,
-PAN-OS), so you can try the network map, audit and flow tester without your own
+A fresh installation is empty. `load-demo` creates the tenant "Demo" with
+synthetic firewalls for each vendor, so you can try the network map, audit and flow tester without your own
 exports. Select the three Valdoran firewalls, or Bern and Zurich, in one review to
 see VPN links and end-to-end paths. The PAN-OS pair is hand-written and
 experimental, and the set shows the limits of the review as well as its features.
