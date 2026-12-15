@@ -48,6 +48,9 @@ EXPOSE 8000
 # healthcheck follows the same variable and probes loopback for wildcards.
 # Publish the port on loopback unless a reverse proxy sits in front.
 ENV FW_ADDR=0.0.0.0:8000
+# Default data directory for every command, so `docker exec rampart /rampart
+# list-users` and `load-demo` hit the volume without repeating -data /data.
+ENV FW_DATA=/data
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD ["/rampart", "healthcheck"]
 ENTRYPOINT ["/rampart"]

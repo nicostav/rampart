@@ -117,7 +117,7 @@ if [ -n "$PA_ID" ]; then
 fi
 
 echo "== demo data (load-demo / remove-demo)"
-docker exec "$NAME" /rampart load-demo -data /data >/dev/null 2>&1 \
+docker exec "$NAME" /rampart load-demo >/dev/null 2>&1 \
   && ok "load-demo" || fail "load-demo"
 DEMO_LIST="$(curl -s -b "$JAR" "$BASE/api/firewalls" || true)"
 printf '%s' "$DEMO_LIST" | grep -q 'Valdoran HQ' && ok "demo firewalls listed" || fail "demo firewalls listed"
@@ -126,9 +126,9 @@ if [ -n "$DEMO_ID" ]; then
   curl -s -b "$JAR" "$BASE/api/firewalls/$DEMO_ID/data" | grep -q '"vendor":"fortigate"' \
     && ok "demo firewall parses" || fail "demo firewall parses"
 fi
-docker exec "$NAME" /rampart load-demo -data /data 2>&1 | grep -q 'already exists' \
+docker exec "$NAME" /rampart load-demo 2>&1 | grep -q 'already exists' \
   && ok "load-demo is idempotent" || fail "load-demo is idempotent"
-docker exec "$NAME" /rampart remove-demo -data /data >/dev/null 2>&1 \
+docker exec "$NAME" /rampart remove-demo >/dev/null 2>&1 \
   && ok "remove-demo" || fail "remove-demo"
 curl -s -b "$JAR" "$BASE/api/firewalls" | grep -q 'Valdoran HQ' \
   && fail "demo firewalls gone after remove-demo" || ok "demo firewalls gone after remove-demo"

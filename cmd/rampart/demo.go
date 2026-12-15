@@ -40,7 +40,7 @@ func runLoadDemo(args []string) int {
 		fmt.Printf("[=] Tenant %q already exists; nothing changed (rampart remove-demo deletes it)\n", server.DemoTenantName)
 		return 0
 	}
-	fmt.Printf("[+] Loaded %d demo firewalls into tenant %q; every active system admin is a tenant admin there\n", len(fws), server.DemoTenantName)
+	fmt.Printf("[+] Loaded %d demo firewalls into tenant %q\n", len(fws), server.DemoTenantName)
 	return 0
 }
 

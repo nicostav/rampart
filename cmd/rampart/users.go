@@ -102,7 +102,7 @@ func setSystemAdmin(st *server.Store, name string, on bool) error {
 // database, which a typo in -data or a missing argument must not leave behind.
 func openForUsers(cmd string, args []string, extra func(*flag.FlagSet), check func() string) (*server.Store, int) {
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
-	dataDir := fs.String("data", "data", "runtime data directory")
+	dataDir := fs.String("data", envOr("FW_DATA", "data"), "runtime data directory (env FW_DATA)")
 	if extra != nil {
 		extra(fs)
 	}

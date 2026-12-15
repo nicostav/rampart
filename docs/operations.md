@@ -15,6 +15,7 @@ and what sits in front of it, is up to you.
 | `FW_ADMIN_PASSWORD` | – | creates the first account (system admin, root) on first start (min. 8 characters); ignored once users exist |
 | `FW_ADMIN_NAME` | `admin` | name of that account |
 | `FW_ADDR` | `0.0.0.0:8000` (image) | listen address inside the container |
+| `FW_DATA` | `/data` (image), `data` otherwise | data directory used by `serve` and the CLI commands; `-data` overrides it |
 | `FW_TRUSTED_PROXIES` | none | comma-separated IPs/CIDRs of reverse proxies whose `X-Forwarded-*` is trusted |
 | `TZ` | `UTC` | time zone for logs and timestamps |
 
@@ -166,11 +167,11 @@ revoked) and logs to the audit trail as user `cli`. Passwords are read from the
 environment, never from arguments:
 
 ```bash
-docker exec rampart /rampart list-users -data /data
+docker exec rampart /rampart list-users
 docker exec -e FW_NEW_PASSWORD='a-temporary-password' rampart \
-  /rampart reset-password -name alice -data /data
-docker exec rampart /rampart set-system-admin -name alice -data /data        # grant + enable
-docker exec rampart /rampart set-system-admin -name alice -off -data /data   # revoke
+  /rampart reset-password -name alice
+docker exec rampart /rampart set-system-admin -name alice        # grant + enable
+docker exec rampart /rampart set-system-admin -name alice -off   # revoke
 ```
 
 `reset-password` revokes all sessions and forces a new password at the next
@@ -185,8 +186,8 @@ see VPN links and end-to-end paths. The PAN-OS pair is hand-written and
 experimental, and the set shows the limits of the review as well as its features.
 
 ```bash
-docker exec rampart /rampart load-demo -data /data
-docker exec rampart /rampart remove-demo -data /data    # delete the tenant again
+docker exec rampart /rampart load-demo
+docker exec rampart /rampart remove-demo    # delete the tenant again
 ```
 
 Every active system admin becomes tenant admin of "Demo" (a system admin has no
