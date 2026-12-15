@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
 )
 
 // bsObjects is the pfSense/OPNsense address/service catalog implementing

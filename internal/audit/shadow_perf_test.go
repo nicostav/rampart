@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
 )
 
 // refPolicyCovers is the pre-optimisation implementation, kept as the

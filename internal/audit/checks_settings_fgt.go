@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"strings"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
-	"fwreview/internal/vendors"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
+	"rampart/internal/vendors"
 )
 
 // FortiGate settings checks (CIS FortiGate Benchmark style) over the raw tree.

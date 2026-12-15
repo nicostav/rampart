@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"fwreview/internal/model"
+	"rampart/internal/model"
 )
 
 func buildText(t *testing.T, vendor, text string) *model.Site {

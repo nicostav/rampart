@@ -10,8 +10,8 @@ import (
 	"slices"
 	"strings"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
 )
 
 // mtBuild is the port of mikrotik.py build().

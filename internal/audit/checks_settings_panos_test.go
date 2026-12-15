@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/project"
-	"fwreview/internal/vendors"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/project"
+	"rampart/internal/vendors"
 )
 
 // panosRun builds a PAN-OS sample end-to-end and returns findings by rule key.

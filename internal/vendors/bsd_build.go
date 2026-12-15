@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
 )
 
 // bsBuild is the pfSense/OPNsense Build: parse config.xml file(s) and

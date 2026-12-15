@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/vendors"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/vendors"
 )
 
 const fgAdminAccessSample = `

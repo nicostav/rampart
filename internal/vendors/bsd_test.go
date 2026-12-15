@@ -7,8 +7,8 @@ import (
 	"slices"
 	"testing"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
 )
 
 func TestBsSniff(t *testing.T) {

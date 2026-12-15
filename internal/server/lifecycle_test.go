@@ -124,7 +124,7 @@ func TestPublicErrStripsPaths(t *testing.T) {
 	}
 	defer st.Close()
 	s := New(st, "../../web")
-	raw := errors.New(`open ` + st.DataDir + `/uploads/0123456789abcdef/cfg.rsc: permission denied; also "` + st.DataDir + `/fw-reviewer.db"`)
+	raw := errors.New(`open ` + st.DataDir + `/uploads/0123456789abcdef/cfg.rsc: permission denied; also "` + st.DataDir + `/rampart.db"`)
 	got := s.publicErr(raw)
 	if strings.Contains(got, st.DataDir) || strings.Contains(got, "uploads/") {
 		t.Errorf("path leaked: %s", got)
@@ -138,7 +138,7 @@ func TestServerErrIsGenericAndLogged(t *testing.T) {
 	buf := captureLog(t)
 	rec := httptest.NewRecorder()
 	serverErr(rec, httptest.NewRequest("DELETE", "/api/firewalls/x", nil), 500, "delete_failed", "could not delete firewall",
-		errors.New("sqlite: disk I/O error at /data/fw-reviewer.db"))
+		errors.New("sqlite: disk I/O error at /data/rampart.db"))
 	if strings.Contains(rec.Body.String(), "sqlite") || strings.Contains(rec.Body.String(), "/data") {
 		t.Errorf("internal error text reached the client: %s", rec.Body)
 	}

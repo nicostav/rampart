@@ -4,7 +4,7 @@ import (
 	"net/netip"
 	"testing"
 
-	"fwreview/internal/model"
+	"rampart/internal/model"
 )
 
 // An earlier deny on the same tunnel must remove the path.

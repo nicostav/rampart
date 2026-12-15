@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"fwreview/internal/model"
+	"rampart/internal/model"
 )
 
 // traceCtx: zones LAN (lanNet) and WAN (kind wan, no subnets), objects named

@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"fwreview/internal/fwanalysis"
+	"rampart/internal/fwanalysis"
 )
 
 const fgtHostile = `config firewall address

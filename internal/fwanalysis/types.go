@@ -4,7 +4,7 @@ import (
 	"net/netip"
 	"slices"
 
-	"fwreview/internal/model"
+	"rampart/internal/model"
 )
 
 // Atom is a (proto, lo, hi) service tuple; proto "any" means any service.

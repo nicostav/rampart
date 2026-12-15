@@ -7,9 +7,9 @@ import (
 	"sort"
 	"strings"
 
-	"fwreview/internal/audit"
-	"fwreview/internal/model"
-	"fwreview/internal/project"
+	"rampart/internal/audit"
+	"rampart/internal/model"
+	"rampart/internal/project"
 )
 
 // runAudit implements the `audit` subcommand: parse the given export files and
@@ -17,7 +17,7 @@ import (
 // (human table, or JSON with --json); --fail-on SEVERITY exits non-zero when
 // a finding of that severity or worse exists (for CI).
 //
-//	fwreview audit [-s Name files...] [-c files...] [-j counters.json]
+//	rampart audit [-s Name files...] [-c files...] [-j counters.json]
 //	               [-v auto|<vendor>] [-rules FILE] [--json]
 //	               [--fail-on critical|high|medium|low|info]
 func runAudit(args []string) int {

@@ -3,9 +3,9 @@ package audit
 import (
 	"strings"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
-	"fwreview/internal/vendors"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
+	"rampart/internal/vendors"
 )
 
 // MikroTik settings checks (CIS RouterOS Benchmark style) over the raw tree.

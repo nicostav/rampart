@@ -3,7 +3,7 @@ package audit
 import (
 	"testing"
 
-	"fwreview/internal/model"
+	"rampart/internal/model"
 )
 
 // MT-2: a RouterOS jump/passthrough rule matches without deciding, so it must not shadow

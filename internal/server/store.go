@@ -200,7 +200,7 @@ func OpenStore(dataDir string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Join(dataDir, "uploads"), 0o700); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(dataDir, "fw-reviewer.db")))
+	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(dataDir, "rampart.db")))
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +224,7 @@ func (s *Store) tightenPerms() {
 		}
 	}
 	chmod(s.DataDir, 0o700)
-	for _, f := range []string{"fw-reviewer.db", "fw-reviewer.db-wal", "fw-reviewer.db-shm"} {
+	for _, f := range []string{"rampart.db", "rampart.db-wal", "rampart.db-shm"} {
 		chmod(filepath.Join(s.DataDir, f), 0o600)
 	}
 	up := filepath.Join(s.DataDir, "uploads")

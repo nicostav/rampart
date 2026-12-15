@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"fwreview/internal/model"
+	"rampart/internal/model"
 )
 
 func l(v ...string) []any {

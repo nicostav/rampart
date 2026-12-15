@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
 )
 
 // VPN / crypto checks over model.VPN (settings maps as exported).

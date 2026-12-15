@@ -1,18 +1,18 @@
-// Command fwreview is the Go rewrite of app.py: a firewall config review
+// Command rampart is the Go rewrite of app.py: a firewall config review
 // server with upload, plus a `parse` CLI subcommand that mirrors the old
 // `python3 app.py` CLI (used for sanity checks and golden tests).
 //
-//	fwreview parse [-s Name files...] [-c files...] [-j counters.json]
+//	rampart parse [-s Name files...] [-c files...] [-j counters.json]
 //	               [-v auto|<vendor>] [-o out.json | --build-only]
-//	fwreview audit [-s Name files...] [-c files...] [-j counters.json]
+//	rampart audit [-s Name files...] [-c files...] [-j counters.json]
 //	               [-v auto|<vendor>] [-rules FILE] [--json]
 //	               [--fail-on critical|high|medium|low|info]
-//	fwreview trace -s Name files... [-s Name files...] --src IP --dst IP --proto tcp --port N
+//	rampart trace -s Name files... [-s Name files...] --src IP --dst IP --proto tcp --port N
 //	               [--from SITE] [--src-zone Z] [--dst-zone Z] [--all] [--json]
-//	fwreview serve [-addr 127.0.0.1:8000] [-data data/]
-//	fwreview init-admin -name admin   (phase 3)
-//	fwreview list-users | reset-password | set-system-admin   (recovery, see users.go)
-//	fwreview load-demo | remove-demo   (synthetic demo tenant, see demo.go)
+//	rampart serve [-addr 127.0.0.1:8000] [-data data/]
+//	rampart init-admin -name admin   (phase 3)
+//	rampart list-users | reset-password | set-system-admin   (recovery, see users.go)
+//	rampart load-demo | remove-demo   (synthetic demo tenant, see demo.go)
 package main
 
 import (
@@ -20,7 +20,7 @@ import (
 	"os"
 	"strings"
 
-	"fwreview/internal/vendors"
+	"rampart/internal/vendors"
 )
 
 // version is stamped at build time: -ldflags "-X main.version=1.2.3".
@@ -54,7 +54,7 @@ func main() {
 	case "remove-demo":
 		code = runRemoveDemo(os.Args[2:])
 	case "version":
-		fmt.Println("fwreview", version)
+		fmt.Println("rampart", version)
 	case "healthcheck":
 		code = runHealthcheck(os.Args[2:])
 	default:
@@ -65,21 +65,21 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintf(os.Stderr, `fwreview — firewall config review server (Go rewrite)
+	fmt.Fprintf(os.Stderr, `rampart — firewall config review server
 
 Usage:
-  fwreview parse [flags]   parse export files, print the data.json payload
-  fwreview audit [flags]   run the YAML-configured config audit over export files
-  fwreview trace [flags]   follow one flow (src, dst, proto, port) through the sites
-  fwreview serve [flags]   run the HTTP server (phase 3)
-  fwreview init-admin      create the first admin user (phase 3)
-  fwreview list-users      list accounts, flags and tenant memberships   [-data DIR]
-  fwreview reset-password  recovery: set a new password (FW_NEW_PASSWORD) [-name NAME -data DIR]
-  fwreview set-system-admin  recovery: grant/revoke the system admin role [-name NAME [-off] -data DIR]
-  fwreview load-demo       create the "Demo" tenant with synthetic firewalls of every vendor   [-data DIR]
-  fwreview remove-demo     delete the "Demo" tenant again   [-force -data DIR]
-  fwreview version         print the build version
-  fwreview healthcheck     probe a running server (exit 0 = healthy; for container healthchecks)
+  rampart parse [flags]   parse export files, print the data.json payload
+  rampart audit [flags]   run the YAML-configured config audit over export files
+  rampart trace [flags]   follow one flow (src, dst, proto, port) through the sites
+  rampart serve [flags]   run the HTTP server (phase 3)
+  rampart init-admin      create the first admin user (phase 3)
+  rampart list-users      list accounts, flags and tenant memberships   [-data DIR]
+  rampart reset-password  recovery: set a new password (FW_NEW_PASSWORD) [-name NAME -data DIR]
+  rampart set-system-admin  recovery: grant/revoke the system admin role [-name NAME [-off] -data DIR]
+  rampart load-demo       create the "Demo" tenant with synthetic firewalls of every vendor   [-data DIR]
+  rampart remove-demo     delete the "Demo" tenant again   [-force -data DIR]
+  rampart version         print the build version
+  rampart healthcheck     probe a running server (exit 0 = healthy; for container healthchecks)
 
 parse flags:
   -s, --site NAME_OR_FILE...   one site: optional name followed by its files (repeatable)

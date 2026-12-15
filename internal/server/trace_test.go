@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"fwreview/internal/fwanalysis"
+	"rampart/internal/fwanalysis"
 )
 
 func uploadSamplePair(t *testing.T, c *client) map[string]string {

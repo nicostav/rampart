@@ -14,9 +14,9 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
-	"fwreview/internal/vendors"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
+	"rampart/internal/vendors"
 )
 
 // rules.default.yaml is the built-in rule set, embedded in the binary.

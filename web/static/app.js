@@ -154,7 +154,7 @@ function showLoadError(e) {
                 "The uploaded configuration could not be read. Check that it is a complete export and that the firewall's vendor is set correctly, or upload a new config."],
     network:   ["Couldn't reach the server", "Check your connection and try again."],
     server:    ["Something went wrong", "The server failed to load this firewall. Try again; if it persists, check the server log."],
-    static:    ["No data to show", "Open the firewall list in server mode, or build static/data.json with `fwreview parse --build-only`."],
+    static:    ["No data to show", "Open the firewall list in server mode, or build static/data.json with `rampart parse --build-only`."],
   }[e.kind];
   $("#subtitle").textContent = "";
   $("#app-body").classList.add("no-sidebar");
@@ -1613,7 +1613,7 @@ function renderAudit() {
   const note = $("#audit-rules-note");
   if (!res) {
     $("#audit-count").textContent = "";
-    note.textContent = "No audit data in static mode — use the server (or `fwreview audit` on the CLI).";
+    note.textContent = "No audit data in static mode — use the server (or `rampart audit` on the CLI).";
     return;
   }
   const findings = res.findings || [];

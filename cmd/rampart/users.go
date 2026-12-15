@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	"fwreview/internal/server"
+	"rampart/internal/server"
 )
 
 // Recovery commands for operators with access to the data volume — for when
@@ -16,9 +16,9 @@ import (
 // same store transactions as the API, so the "last active system admin" rule
 // holds here too, and every change is written to the audit log as user "cli".
 //
-//	fwreview list-users        -data DIR
-//	fwreview reset-password    -name NAME -data DIR     (new password in FW_NEW_PASSWORD)
-//	fwreview set-system-admin  -name NAME [-off] -data DIR
+//	rampart list-users        -data DIR
+//	rampart reset-password    -name NAME -data DIR     (new password in FW_NEW_PASSWORD)
+//	rampart set-system-admin  -name NAME [-off] -data DIR
 
 // listUsers prints one line per account: name, flags, memberships.
 func listUsers(st *server.Store, w io.Writer) error {
@@ -60,7 +60,7 @@ func resetPassword(st *server.Store, name, password string) error {
 		return err
 	}
 	if u == nil {
-		return fmt.Errorf("no such user %q (see: fwreview list-users)", name)
+		return fmt.Errorf("no such user %q (see: rampart list-users)", name)
 	}
 	hash, err := server.HashPassword(password)
 	if err != nil {
@@ -82,7 +82,7 @@ func setSystemAdmin(st *server.Store, name string, on bool) error {
 		return err
 	}
 	if u == nil {
-		return fmt.Errorf("no such user %q (see: fwreview list-users)", name)
+		return fmt.Errorf("no such user %q (see: rampart list-users)", name)
 	}
 	var disabled *bool
 	if on {

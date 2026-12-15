@@ -15,6 +15,6 @@ a broken file keeps the last good set and shows a warning.
 Where to read the findings:
 
 - UI: the Audit section of a site view (`GET /api/firewalls/<id>/audit`).
-- CLI: `fwreview audit` (same rules); `--json` and `--fail-on <severity>` for CI.
+- CLI: `rampart audit` (same rules); `--json` and `--fail-on <severity>` for CI.
 
 Findings are not part of the `data.json` payload.

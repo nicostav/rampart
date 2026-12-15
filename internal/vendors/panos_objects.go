@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
 )
 
 // panObjects is the PAN-OS address/service catalog implementing

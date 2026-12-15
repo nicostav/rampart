@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
 )
 
 func fgBuildText(t *testing.T, text string) (*fwanalysis.Ctx, *model.Site) {

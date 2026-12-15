@@ -20,10 +20,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"fwreview/internal/audit"
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
-	"fwreview/internal/vendors"
+	"rampart/internal/audit"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
+	"rampart/internal/vendors"
 )
 
 const maxUploadBytes = 64 << 20 // 64 MB total per request

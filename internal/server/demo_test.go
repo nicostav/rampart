@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"fwreview/internal/demo"
+	"rampart/internal/demo"
 )
 
 func demoSet(t *testing.T) []DemoFirewall {

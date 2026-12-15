@@ -1,4 +1,4 @@
-module fwreview
+module rampart
 
 go 1.27.5
 

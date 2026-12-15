@@ -13,8 +13,8 @@ package audit
 import (
 	"sort"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
 )
 
 // Severity levels (order = display rank).

@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"strings"
 
-	"fwreview/internal/fwanalysis"
-	"fwreview/internal/model"
+	"rampart/internal/fwanalysis"
+	"rampart/internal/model"
 )
 
 // zoneB is the per-zone build state; z is shared with Data.Zones and the ctx
