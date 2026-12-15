@@ -1,0 +1,50 @@
+// Package demo embeds a small set of synthetic firewall exports that
+// `fwreview load-demo` puts into a "Demo" tenant, so a fresh installation has
+// something to look at. All data is synthetic (documentation address ranges,
+// *.example domains, placeholder secrets). The files are copies of selected
+// samples/ files (samples/ itself is not part of the image); a test keeps them
+// parseable.
+package demo
+
+import (
+	"embed"
+	"fmt"
+)
+
+//go:embed files/*
+var files embed.FS
+
+// Firewall is one demo firewall with its single config export.
+type Firewall struct {
+	Name   string
+	Vendor string
+	File   string
+	Data   []byte
+}
+
+type entry struct{ name, vendor, file string }
+
+// The sets that belong together (and link into end-to-end VPN paths) when
+// reviewed together: Valdoran HQ/BR1/BR2, Bern/Zurich, PAN-OS HQ/Branch.
+var set = []entry{
+	{"Valdoran HQ", "fortigate", "valdoran_hq_fortigate.conf"},
+	{"Valdoran Branch 1", "opnsense", "valdoran_br1_opnsense.xml"},
+	{"Valdoran Branch 2", "mikrotik", "valdoran_br2_mikrotik.rsc"},
+	{"Bern", "pfsense", "config-fw-bern-01-pfsense.xml"},
+	{"Zurich", "opnsense", "config-fw-zrh-01-opnsense.xml"},
+	{"PAN-OS HQ (experimental)", "panos", "panos_hq.xml"},
+	{"PAN-OS Branch (experimental)", "panos", "panos_branch.xml"},
+}
+
+// Set returns the demo firewalls with their file contents.
+func Set() ([]Firewall, error) {
+	out := make([]Firewall, 0, len(set))
+	for _, e := range set {
+		b, err := files.ReadFile("files/" + e.file)
+		if err != nil {
+			return nil, fmt.Errorf("demo file %s: %w", e.file, err)
+		}
+		out = append(out, Firewall{Name: e.name, Vendor: e.vendor, File: e.file, Data: b})
+	}
+	return out, nil
+}
