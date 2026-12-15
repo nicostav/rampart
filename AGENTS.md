@@ -18,6 +18,11 @@ of one firewall, policies/zones/objects/IPsec/GlobalProtect/NAT, PAN-OS settings
 The sample pair is hand-written (no real export was available), so verify field layouts
 against a real device export before trusting edge cases; no hit counters, no Panorama.
 **Features:** flow tester — `internal/fwanalysis/trace.go` (`Trace`: hop-by-hop, every policy listed as decisive/shadowed/skipped/maybe/passthrough; egress by longest prefix of tunnel remote selectors vs zone subnets, WAN fallback; peer found by selector intersection; synthesized tunnel rules last; default deny, accept on MikroTik; input/output chains ignored; no NAT, IPv4 only), `POST /api/trace` (`handleTrace`, shares `reviewSites` authz with `/api/review`), CLI `fwreview trace` (exit 3 = not reachable), UI `#trace` section in `app.js` (`setupTrace`/`drawTrace`, only inside a site view, server mode).
+**Keeping this file true:** describe what exists and the rules, never status (no
+merge state, branch names or "done" markers; that belongs in the changelog and PRs). When a change
+alters behaviour, commands, layout or a rule stated here or in README/`docs/`, update
+them in the same commit. `scripts/check-docs.py` (CI job `docs`) catches broken links,
+missing repo paths and status wording.
 Next work = improvements on top of this. **Branching rule: never commit directly to
 `main`** — each improvement lands on its own new branch off the current tip of `main`.
 The **app runs only inside the Docker container** (see Dockerfile; compose files are examples) —
@@ -58,7 +63,7 @@ node --check web/static/app.js web/static/dashboard.js web/static/login.js web/s
 go run ./cmd/fwreview parse -s HQ samples/mt_hq.rsc -s BR samples/mt_branch.rsc   # CLI parse (no server)
 ```
 
-CI: GitHub Actions in `.github/workflows/` (`ci.yml` = jobs `fmt-vet` (gofmt/vet), `test` (`go test -race`), `static-analysis` (staticcheck/govulncheck), `js` (`node --check` on all of `web/static/*.js`) and `docker` (image build + Trivy scan); `release.yml` = tag-triggered: build amd64+arm64 without secrets (buildx, arm64 cross-compiled via `TARGETARCH`), Trivy-scan the tarballs, then after approval of the `release` environment push exactly those bytes with crane to Docker Hub and GHCR and merge them into one multi-arch tag; `scheduled-scan.yml` = weekly scan of `latest`). Actions are pinned to commit SHAs and updated by Dependabot (`.github/dependabot.yml`); the Dockerfile only runs `go test` with `--build-arg RUN_TESTS=1`, and base images are pinned by digest. Protect `main` with a ruleset requiring the checks `fmt-vet`, `test`, `static-analysis`, `js` and `docker`. Keep `gofmt -l .` empty — it is enforced in CI.
+CI: GitHub Actions in `.github/workflows/` (`ci.yml` = jobs `fmt-vet` (gofmt/vet), `test` (`go test -race`), `static-analysis` (staticcheck/govulncheck), `docs` (`scripts/check-docs.py`), `js` (`node --check` on all of `web/static/*.js`) and `docker` (image build + Trivy scan); `release.yml` = tag-triggered: build amd64+arm64 without secrets (buildx, arm64 cross-compiled via `TARGETARCH`), Trivy-scan the tarballs, then after approval of the `release` environment push exactly those bytes with crane to Docker Hub and GHCR and merge them into one multi-arch tag; `scheduled-scan.yml` = weekly scan of `latest`). Actions are pinned to commit SHAs and updated by Dependabot (`.github/dependabot.yml`); the Dockerfile only runs `go test` with `--build-arg RUN_TESTS=1`, and base images are pinned by digest. Protect `main` with a ruleset requiring the checks `fmt-vet`, `test`, `static-analysis`, `docs`, `js` and `docker`. Keep `gofmt -l .` empty — it is enforced in CI.
 
 Golden fixtures (`testdata/golden/*.json`, captured from the Python app) are the frozen
 reference — re-baseline only deliberately via the Go CLI, see `testdata/golden/README.md`.

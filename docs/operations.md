@@ -249,9 +249,10 @@ Workflows live in `.github/workflows/`; `ci` runs on pull requests and pushes to
 to a commit SHA and Dependabot keeps them current. Jobs run on GitHub-hosted
 runners with a read-only `GITHUB_TOKEN`.
 
-- `ci.yml`: five independent jobs (the status checks to require): `fmt-vet`
+- `ci.yml`: six independent jobs (the status checks to require): `fmt-vet`
   (`gofmt -l .` must be empty, `go vet ./...`), `test` (`go test -race ./...`,
-  golden tests included), `static-analysis` (staticcheck + govulncheck), `js`
+  golden tests included), `static-analysis` (staticcheck + govulncheck), `docs` (`scripts/check-docs.py`: broken
+  Markdown links, missing repo paths, stale status text in `AGENTS.md`), `js`
   (`node --check` on every script in `web/static/`), and `docker` (builds the
   image, which proves the Dockerfile still works, then scans it with Trivy:
   HIGH/CRITICAL findings that have a fix fail the build). The server tests lower

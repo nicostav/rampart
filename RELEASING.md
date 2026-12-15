@@ -19,8 +19,9 @@ Images are published to Docker Hub (`nicostav/rampart`) and mirrored to GHCR
 
 ## Cut a release
 
-1. Make sure `main` is green (`fmt-vet`, `test`, `static-analysis`, `js`,
-   `docker` incl. the Trivy scan).
+1. Make sure `main` is green (`fmt-vet`, `test`, `static-analysis`, `docs`, `js`,
+   `docker` incl. the Trivy scan), and skim `README.md` and `AGENTS.md` for claims
+   that are no longer true (the `docs` job only catches broken links and paths).
 2. `git tag -s v1.2.3 && git push origin v1.2.3`
 3. The workflow builds both architectures without secrets, scans them (HIGH/CRITICAL
    with a fix fail the release), waits for your approval of the `release`
