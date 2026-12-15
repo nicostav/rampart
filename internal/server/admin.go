@@ -12,8 +12,7 @@ import (
 	"time"
 )
 
-// Tenant, membership and user administration (phase 3 of
-// docs/user-management-plan.md). Who may do what:
+// Tenant, membership and user administration. Who may do what:
 //
 //	system admin   tenants CRUD, user CRUD/disable/reset, memberships of any tenant;
 //	               NO access to firewall data

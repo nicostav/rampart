@@ -157,9 +157,6 @@ admins (and tenant admins of every migrated tenant), firewalls owned by an admin
 go to **Default**, and each other user gets a personal tenant (named after
 them, they are its tenant admin) that receives their firewalls.
 
-The design and its rules are in
-[user-management-plan.md](user-management-plan.md).
-
 ### Recovery from the command line
 
 If nobody can sign in (forgotten password, the only admin disabled), use the CLI

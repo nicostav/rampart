@@ -10,8 +10,7 @@ policy/object/zone/VPN + CIS-style settings checks, severities
 critical|high|medium|low|info, served via `/api/firewalls/<id>/audit` + `audits` in
 `/api/review`, CLI `fwreview audit`, UI Audit section (see `internal/audit` below).
 **Features:** multi-tenant user management — tenants,
-per-tenant roles, user/tenant admin API + UI, audit log viewer, recovery CLI; design,
-rules and phase status in `docs/user-management-plan.md`, operator view in
+per-tenant roles, user/tenant admin API + UI, audit log viewer, recovery CLI; operator view in
 `docs/operations.md`. Only automated browser tests are missing (UI was verified by hand
 against the Docker image).
 **Features:** Palo Alto PAN-OS vendor (`panos`) — XML export
