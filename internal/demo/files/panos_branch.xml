@@ -1,0 +1,219 @@
+<?xml version="1.0"?>
+<!--
+  Synthetic PAN-OS 10.2 configuration export (single firewall, vsys1) for fw-br-01.
+  Hand-written to follow the PAN-OS XML schema layout; NOT taken from a real device.
+  Pair: panos_hq.xml (IPsec tunnel tun-hq <-> tun-br). All secrets are fake.
+-->
+<config version="10.2.0" urldb="paloaltonetworks" detail-version="10.2.3">
+  <devices>
+    <entry name="localhost.localdomain">
+      <network>
+        <interface>
+          <ethernet>
+            <entry name="ethernet1/1">
+              <layer3>
+                <ip>
+                  <entry name="198.51.100.10/29"/>
+                </ip>
+              </layer3>
+            </entry>
+            <entry name="ethernet1/2">
+              <layer3>
+                <ip>
+                  <entry name="10.20.0.1/24"/>
+                </ip>
+              </layer3>
+            </entry>
+          </ethernet>
+          <tunnel>
+            <units>
+              <entry name="tunnel.1"/>
+            </units>
+          </tunnel>
+        </interface>
+        <virtual-router>
+          <entry name="default">
+            <routing-table>
+              <ip>
+                <static-route>
+                  <entry name="default-route">
+                    <destination>0.0.0.0/0</destination>
+                    <interface>ethernet1/1</interface>
+                    <nexthop>
+                      <ip-address>198.51.100.9</ip-address>
+                    </nexthop>
+                  </entry>
+                  <entry name="to-hq">
+                    <destination>10.10.0.0/16</destination>
+                    <interface>tunnel.1</interface>
+                  </entry>
+                </static-route>
+              </ip>
+            </routing-table>
+          </entry>
+        </virtual-router>
+        <ike>
+          <crypto-profiles>
+            <ike-crypto-profiles>
+              <entry name="ike-aes256-sha256-g14">
+                <encryption><member>aes-256-cbc</member></encryption>
+                <hash><member>sha256</member></hash>
+                <dh-group><member>group14</member></dh-group>
+              </entry>
+            </ike-crypto-profiles>
+            <ipsec-crypto-profiles>
+              <entry name="ipsec-aes256-g14">
+                <esp>
+                  <encryption><member>aes-256-cbc</member></encryption>
+                  <authentication><member>sha256</member></authentication>
+                </esp>
+                <dh-group>group14</dh-group>
+              </entry>
+            </ipsec-crypto-profiles>
+          </crypto-profiles>
+          <gateway>
+            <entry name="gw-hq">
+              <authentication>
+                <pre-shared-key>
+                  <key>-AQ==SYNTHETIC0PSK0HQ0NOT0REAL==</key>
+                </pre-shared-key>
+              </authentication>
+              <protocol>
+                <ikev2>
+                  <ike-crypto-profile>ike-aes256-sha256-g14</ike-crypto-profile>
+                </ikev2>
+                <version>ikev2</version>
+              </protocol>
+              <local-address>
+                <interface>ethernet1/1</interface>
+              </local-address>
+              <peer-address>
+                <ip>203.0.113.2</ip>
+              </peer-address>
+            </entry>
+          </gateway>
+        </ike>
+        <tunnel>
+          <ipsec>
+            <entry name="tun-hq">
+              <auto-key>
+                <ike-gateway>
+                  <entry name="gw-hq"/>
+                </ike-gateway>
+                <ipsec-crypto-profile>ipsec-aes256-g14</ipsec-crypto-profile>
+                <proxy-id>
+                  <entry name="bern-to-lan">
+                    <protocol><any/></protocol>
+                    <local>10.20.0.0/24</local>
+                    <remote>10.10.0.0/16</remote>
+                  </entry>
+                </proxy-id>
+              </auto-key>
+              <tunnel-interface>tunnel.1</tunnel-interface>
+            </entry>
+          </ipsec>
+        </tunnel>
+      </network>
+      <deviceconfig>
+        <system>
+          <hostname>fw-br-01</hostname>
+        </system>
+      </deviceconfig>
+      <vsys>
+        <entry name="vsys1">
+          <zone>
+            <entry name="untrust">
+              <network><layer3><member>ethernet1/1</member></layer3></network>
+            </entry>
+            <entry name="trust">
+              <network><layer3><member>ethernet1/2</member></layer3></network>
+            </entry>
+            <entry name="vpn">
+              <network><layer3><member>tunnel.1</member></layer3></network>
+            </entry>
+          </zone>
+          <address>
+            <entry name="Net-LAN">
+              <ip-netmask>10.20.0.0/24</ip-netmask>
+            </entry>
+            <entry name="Net-HQ-LAN">
+              <ip-netmask>10.10.0.0/16</ip-netmask>
+            </entry>
+          </address>
+          <service>
+            <entry name="svc-ssh">
+              <protocol><tcp><port>22</port></tcp></protocol>
+            </entry>
+            <entry name="svc-rdp">
+              <protocol><tcp><port>3389</port></tcp></protocol>
+            </entry>
+          </service>
+          <service-group>
+            <entry name="grp-mgmt">
+              <members>
+                <member>svc-ssh</member>
+                <member>svc-rdp</member>
+              </members>
+            </entry>
+          </service-group>
+          <rulebase>
+            <security>
+              <rules>
+                <entry name="allow-lan-internet">
+                  <from><member>trust</member></from>
+                  <to><member>untrust</member></to>
+                  <source><member>Net-LAN</member></source>
+                  <destination><member>any</member></destination>
+                  <application><member>web-browsing</member><member>ssl</member></application>
+                  <service><member>application-default</member></service>
+                  <action>allow</action>
+                  <log-end>yes</log-end>
+                  <profile-setting><group><member>default-profiles</member></group></profile-setting>
+                </entry>
+                <entry name="allow-hq-admin">
+                  <from><member>vpn</member></from>
+                  <to><member>trust</member></to>
+                  <source><member>Net-HQ-LAN</member></source>
+                  <destination><member>Net-LAN</member></destination>
+                  <application><member>ssh</member><member>ms-rdp</member></application>
+                  <service><member>grp-mgmt</member></service>
+                  <action>allow</action>
+                  <log-end>yes</log-end>
+                  <description>Admin access from HQ</description>
+                </entry>
+                <entry name="allow-lan-to-hq">
+                  <from><member>trust</member></from>
+                  <to><member>vpn</member></to>
+                  <source><member>Net-LAN</member></source>
+                  <destination><member>Net-HQ-LAN</member></destination>
+                  <application><member>any</member></application>
+                  <service><member>any</member></service>
+                  <action>allow</action>
+                  <log-end>yes</log-end>
+                  <description>Branch to HQ</description>
+                </entry>
+              </rules>
+            </security>
+            <nat>
+              <rules>
+                <entry name="outbound-pat">
+                  <from><member>trust</member></from>
+                  <to><member>untrust</member></to>
+                  <source><member>any</member></source>
+                  <destination><member>any</member></destination>
+                  <source-translation>
+                    <dynamic-ip-and-port>
+                      <interface-address>
+                        <interface>ethernet1/1</interface>
+                      </interface-address>
+                    </dynamic-ip-and-port>
+                  </source-translation>
+                </entry>
+              </rules>
+            </nat>
+          </rulebase>
+        </entry>
+      </vsys>
+    </entry>
+  </devices>
+</config>

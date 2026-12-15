@@ -1,0 +1,1085 @@
+<?xml version="1.0"?>
+<!-- Valdoran Freight AG - Branch 1 -->
+<opnsense>
+  <version>24.7</version>
+  <theme>opnsense</theme>
+  <system>
+    <hostname>vf-br1-fw01</hostname><domain>valdoran.example</domain><timezone>Etc/UTC</timezone>
+    <webgui><protocol>https</protocol><port>443</port><nohttpreferercheck>1</nohttpreferercheck></webgui>
+    <ssh><enabled>enabled</enabled><permitrootlogin>1</permitrootlogin><passwordauth>1</passwordauth></ssh>
+    <user><name>root</name><descr>System Administrator</descr><scope>system</scope><uid>0</uid><password>$2y$10$demoHashNotARealPasswordHashxxxxxxxxxxxxxxxxxxxxxxxx</password></user>
+  </system>
+  <interfaces>
+    <wan><enable>1</enable><if>igb0</if><descr>WAN</descr><ipaddr>198.51.100.20</ipaddr><subnet>29</subnet><gateway>WAN_GW</gateway><blockpriv>1</blockpriv><blockbogons>1</blockbogons></wan>
+    <lan><enable>1</enable><if>vlan0.10</if><descr>USERS</descr><ipaddr>10.20.10.1</ipaddr><subnet>24</subnet></lan>
+    <opt1><enable>1</enable><if>vlan0.20</if><descr>SERVERS</descr><ipaddr>10.20.20.1</ipaddr><subnet>24</subnet></opt1>
+    <opt2><enable>1</enable><if>vlan0.30</if><descr>VOIP</descr><ipaddr>10.20.30.1</ipaddr><subnet>24</subnet></opt2>
+    <opt3><enable>1</enable><if>vlan0.40</if><descr>PRINTERS</descr><ipaddr>10.20.40.1</ipaddr><subnet>24</subnet></opt3>
+    <opt4><enable>1</enable><if>vlan0.120</if><descr>GUEST</descr><ipaddr>192.168.120.1</ipaddr><subnet>24</subnet></opt4>
+    <opt5><enable>1</enable><if>vlan0.99</if><descr>MGMT</descr><ipaddr>10.20.0.1</ipaddr><subnet>24</subnet></opt5>
+    <opt6><enable>1</enable><if>vlan0.50</if><descr>CCTV</descr><ipaddr>10.20.50.1</ipaddr><subnet>24</subnet></opt6>
+    <opt7><enable>1</enable><if>vlan0.60</if><descr>IOT</descr><ipaddr>10.20.60.1</ipaddr><subnet>24</subnet></opt7>
+    <opt8><enable>1</enable><if>vlan0.70</if><descr>WIFI_CORP</descr><ipaddr>10.20.70.1</ipaddr><subnet>24</subnet></opt8>
+    <opt9><enable>1</enable><if>vlan0.110</if><descr>KIOSK_DMZ</descr><ipaddr>172.20.10.1</ipaddr><subnet>24</subnet></opt9>
+    <opt10><enable>1</enable><if>vlan0.90</if><descr>LAB</descr><ipaddr>10.20.90.1</ipaddr><subnet>24</subnet></opt10>
+  </interfaces>
+  <vlans>
+    <vlan uuid="313aca45-a502-54a3-8702-5f5685250ace"><if>igb1</if><tag>10</tag><pcp>0</pcp><descr>USERS</descr><vlanif>vlan0.10</vlanif></vlan>
+    <vlan uuid="3611d524-7211-524d-850d-6d325a93d695"><if>igb1</if><tag>20</tag><pcp>0</pcp><descr>SERVERS</descr><vlanif>vlan0.20</vlanif></vlan>
+    <vlan uuid="89858e00-a8b2-5034-9929-9c1ac76cba24"><if>igb1</if><tag>30</tag><pcp>0</pcp><descr>VOIP</descr><vlanif>vlan0.30</vlanif></vlan>
+    <vlan uuid="914cfb99-374b-51f8-a894-bcb2406100e0"><if>igb1</if><tag>40</tag><pcp>0</pcp><descr>PRINTERS</descr><vlanif>vlan0.40</vlanif></vlan>
+    <vlan uuid="1e8fcadb-fd35-5fbd-8dbd-80a85bfdbf54"><if>igb1</if><tag>120</tag><pcp>0</pcp><descr>GUEST</descr><vlanif>vlan0.120</vlanif></vlan>
+    <vlan uuid="f8d1c7fb-a9f7-5911-9b45-8d8a1d8d8fc9"><if>igb1</if><tag>99</tag><pcp>0</pcp><descr>MGMT</descr><vlanif>vlan0.99</vlanif></vlan>
+    <vlan uuid="aec97152-84c6-553f-817b-9db680cd3ee5"><if>igb1</if><tag>50</tag><pcp>0</pcp><descr>CCTV</descr><vlanif>vlan0.50</vlanif></vlan>
+    <vlan uuid="6fca8301-94b1-52a7-92bc-6d8abe95de1b"><if>igb1</if><tag>60</tag><pcp>0</pcp><descr>IOT</descr><vlanif>vlan0.60</vlanif></vlan>
+    <vlan uuid="1cd4d7e9-5b77-5f61-af80-5a6d17e86b86"><if>igb1</if><tag>70</tag><pcp>0</pcp><descr>WIFI_CORP</descr><vlanif>vlan0.70</vlanif></vlan>
+    <vlan uuid="413ab337-da0a-58d9-af51-814a9e623637"><if>igb1</if><tag>110</tag><pcp>0</pcp><descr>KIOSK_DMZ</descr><vlanif>vlan0.110</vlanif></vlan>
+    <vlan uuid="4cd9b463-5880-5fa2-aa3e-15d5d4dafe40"><if>igb1</if><tag>90</tag><pcp>0</pcp><descr>LAB</descr><vlanif>vlan0.90</vlanif></vlan>
+  </vlans>
+  <gateways><gateway_item><interface>wan</interface><gateway>198.51.100.17</gateway><name>WAN_GW</name><defaultgw>1</defaultgw><ipprotocol>inet</ipprotocol></gateway_item></gateways>
+  <filter>
+    <rule uuid="d2e7b077-35c7-551a-b528-563086166d21">
+      <type>block</type>
+      <interface>wan</interface>
+      <floating>yes</floating>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>Block GeoIP inbound</descr>
+      <source><address>GEO_BLOCK</address></source>
+      <destination><any>1</any></destination>
+      <log>1</log>
+    </rule>
+    <rule uuid="9247e0a9-dd61-5aec-80d9-a8fa52abd288">
+      <type>block</type>
+      <interface>wan</interface>
+      <floating>yes</floating>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>Block Spamhaus DROP</descr>
+      <source><address>SPAMHAUS_DROP</address></source>
+      <destination><any>1</any></destination>
+      <log>1</log>
+    </rule>
+    <rule uuid="02772c0e-5edc-591b-aa0a-6b3553a14f9e">
+      <type>pass</type>
+      <interface>lan,opt1,opt2,opt3,opt5,opt6,opt7,opt8,opt10</interface>
+      <floating>yes</floating>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>icmp</protocol>
+      <statetype>keep state</statetype>
+      <descr>Allow ICMP everywhere</descr>
+      <source><any>1</any></source>
+      <destination><any>1</any></destination>
+    </rule>
+    <rule uuid="a4787a4b-695f-50a9-8208-ad811800a636">
+      <type>block</type>
+      <interface>lan,opt8</interface>
+      <floating>yes</floating>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>no SSH to HQ DMZ</descr>
+      <source><any>1</any></source>
+      <destination><address>HQ_DMZ</address><port>22</port></destination>
+    </rule>
+    <rule uuid="3daa4e03-2f4a-5f64-a0aa-ac26f68e53c9">
+      <type>pass</type>
+      <interface>wan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>udp</protocol>
+      <statetype>keep state</statetype>
+      <descr>IKE from HQ</descr>
+      <source><address>203.0.113.10</address></source>
+      <destination><network>wanip</network><port>500</port></destination>
+    </rule>
+    <rule uuid="9dc110ba-af8f-59b3-ab14-c14ad3b93765">
+      <type>pass</type>
+      <interface>wan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>udp</protocol>
+      <statetype>keep state</statetype>
+      <descr>NAT-T from HQ</descr>
+      <source><address>203.0.113.10</address></source>
+      <destination><network>wanip</network><port>4500</port></destination>
+    </rule>
+    <rule uuid="327c1554-dba3-530f-8999-ce2fec7ffce1">
+      <type>pass</type>
+      <interface>wan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>esp</protocol>
+      <statetype>keep state</statetype>
+      <descr>ESP from HQ</descr>
+      <source><address>203.0.113.10</address></source>
+      <destination><network>wanip</network></destination>
+    </rule>
+    <rule uuid="2eb3912f-d09b-5ece-9bcb-b57a74de69d9">
+      <type>pass</type>
+      <interface>wan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>udp</protocol>
+      <statetype>keep state</statetype>
+      <descr>IKE from BR2</descr>
+      <source><address>192.0.2.30</address></source>
+      <destination><network>wanip</network><port>500</port></destination>
+    </rule>
+    <rule uuid="5e2ea0ff-3f84-56d0-bc7d-041c2cb6c3da">
+      <type>pass</type>
+      <interface>wan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>esp</protocol>
+      <statetype>keep state</statetype>
+      <descr>ESP from BR2</descr>
+      <source><address>192.0.2.30</address></source>
+      <destination><network>wanip</network></destination>
+    </rule>
+    <rule uuid="dd58cc09-d896-59ba-be4c-6cb1609f8f73">
+      <type>pass</type>
+      <interface>wan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>Remote admin GUI - temp for MSP</descr>
+      <source><any>1</any></source>
+      <destination><network>wanip</network><port>443</port></destination>
+    </rule>
+    <rule uuid="98de92b9-82c5-5bb8-91cf-eab3d1188936">
+      <type>pass</type>
+      <interface>wan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>NAT kiosk web</descr>
+      <source><any>1</any></source>
+      <destination><address>KIOSK_WEB</address><port>443</port></destination>
+    </rule>
+    <rule uuid="77490796-cbb1-50e7-9832-1b24631eb994">
+      <type>pass</type>
+      <interface>wan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>debug - allow all</descr>
+      <source><any>1</any></source>
+      <destination><any>1</any></destination>
+      <disabled>1</disabled>
+    </rule>
+    <rule uuid="a34aa7e6-b855-5505-a16b-44f6e9b3f1eb">
+      <type>pass</type>
+      <interface>lan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp/udp</protocol>
+      <statetype>keep state</statetype>
+      <descr>DNS to firewall</descr>
+      <source><network>lan</network></source>
+      <destination><network>lanip</network><port>53</port></destination>
+    </rule>
+    <rule uuid="a8e32aaf-acfc-5d92-b169-41d1f4f3fdf6">
+      <type>pass</type>
+      <interface>lan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp/udp</protocol>
+      <statetype>keep state</statetype>
+      <descr>AD to HQ DCs</descr>
+      <source><network>lan</network></source>
+      <destination><address>HQ_DC</address><port>AD_PORTS</port></destination>
+    </rule>
+    <rule uuid="dd1ec63c-1813-5fb7-a607-84b56d48504f">
+      <type>pass</type>
+      <interface>lan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp/udp</protocol>
+      <statetype>keep state</statetype>
+      <descr>AD to local RODC</descr>
+      <source><network>lan</network></source>
+      <destination><address>RODC</address><port>AD_PORTS</port></destination>
+    </rule>
+    <rule uuid="66fd9fb7-9ce8-58d0-8d94-4f07ca752377">
+      <type>pass</type>
+      <interface>lan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>SMB HQ file</descr>
+      <source><network>lan</network></source>
+      <destination><address>HQ_FILE</address><port>445</port></destination>
+    </rule>
+    <rule uuid="e2957152-1647-5108-bfee-f058d5a7c9cb">
+      <type>pass</type>
+      <interface>lan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>ERP</descr>
+      <source><network>lan</network></source>
+      <destination><address>HQ_ERP</address><port>443</port></destination>
+    </rule>
+    <rule uuid="c3c69932-9ea7-5f74-84e1-678a4e256658">
+      <type>pass</type>
+      <interface>lan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>Exchange</descr>
+      <source><network>lan</network></source>
+      <destination><address>HQ_EXCHANGE</address><port>MAIL_PORTS</port></destination>
+    </rule>
+    <rule uuid="d64adb08-70ae-5852-86d0-dcf6c473bd0e">
+      <type>pass</type>
+      <interface>lan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>Intranet</descr>
+      <source><network>lan</network></source>
+      <destination><address>HQ_INTRANET</address><port>WEB_PORTS</port></destination>
+    </rule>
+    <rule uuid="7ce40afb-3ba7-509a-8280-11c486c20876">
+      <type>pass</type>
+      <interface>lan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>HQ proxy</descr>
+      <source><network>lan</network></source>
+      <destination><address>HQ_PROXY</address><port>8080</port></destination>
+    </rule>
+    <rule uuid="569e7ee3-1631-5855-a5c3-47751e9c1366">
+      <type>pass</type>
+      <interface>lan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>Users to local servers (all)</descr>
+      <source><network>lan</network></source>
+      <destination><network>opt1</network></destination>
+    </rule>
+    <rule uuid="c55211a5-3be8-52c0-b08a-d096106235a6">
+      <type>pass</type>
+      <interface>lan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>printing</descr>
+      <source><network>lan</network></source>
+      <destination><network>opt3</network><port>PRINT_PORTS</port></destination>
+    </rule>
+    <rule uuid="25bc225d-da69-5c84-a692-dd6ab1d72bf4">
+      <type>pass</type>
+      <interface>lan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>SMB to BR2 (legacy share)</descr>
+      <source><network>lan</network></source>
+      <destination><address>BR2_NET</address><port>445</port></destination>
+    </rule>
+    <rule uuid="2e3f4514-c0c7-5b33-bb4e-584a35f73611">
+      <type>block</type>
+      <interface>lan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>block other HQ</descr>
+      <source><network>lan</network></source>
+      <destination><address>HQ_NET</address></destination>
+      <log>1</log>
+    </rule>
+    <rule uuid="d066de0a-ba68-5e14-96be-bb77bd05fe91">
+      <type>pass</type>
+      <interface>lan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>Local Internet breakout</descr>
+      <source><network>lan</network></source>
+      <destination><address>RFC1918</address><not>1</not><port>WEB_PORTS</port></destination>
+    </rule>
+    <rule uuid="be99926d-5329-5605-8b25-025ac47a77eb">
+      <type>pass</type>
+      <interface>lan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>RDP to DC - helpdesk</descr>
+      <source><network>lan</network></source>
+      <destination><address>HQ_DC</address><port>3389</port></destination>
+    </rule>
+    <rule uuid="73b10bb4-a980-5cad-81d5-cd4ddded0f12">
+      <type>block</type>
+      <interface>lan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>default deny USERS</descr>
+      <source><any>1</any></source>
+      <destination><any>1</any></destination>
+      <log>1</log>
+    </rule>
+    <rule uuid="7f09fa1c-6c85-5d09-8aa1-ee6b26674390">
+      <type>pass</type>
+      <interface>opt1</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp/udp</protocol>
+      <statetype>keep state</statetype>
+      <descr>RODC replication</descr>
+      <source><address>RODC</address></source>
+      <destination><address>HQ_DC</address><port>AD_REPL_PORTS</port></destination>
+    </rule>
+    <rule uuid="227c3875-64f2-568b-b4dd-395226b1096d">
+      <type>pass</type>
+      <interface>opt1</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp/udp</protocol>
+      <statetype>keep state</statetype>
+      <descr>logs to SIEM</descr>
+      <source><network>opt1</network></source>
+      <destination><address>HQ_SIEM</address><port>LOG_PORTS</port></destination>
+    </rule>
+    <rule uuid="2d271915-e976-5f61-ae1f-6f24e01bb400">
+      <type>pass</type>
+      <interface>opt1</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>WSUS</descr>
+      <source><network>opt1</network></source>
+      <destination><address>HQ_WSUS</address><port>8530:8531</port></destination>
+    </rule>
+    <rule uuid="14922daf-013c-5c8e-8a1f-701619f200a0">
+      <type>pass</type>
+      <interface>opt1</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>updates</descr>
+      <source><network>opt1</network></source>
+      <destination><any>1</any><port>443</port></destination>
+    </rule>
+    <rule uuid="9c820151-681c-5039-ac87-448e472ec5b8">
+      <type>pass</type>
+      <interface>opt1</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>servers to users</descr>
+      <source><network>opt1</network></source>
+      <destination><network>lan</network></destination>
+    </rule>
+    <rule uuid="ae3b4544-19a6-5171-b4f6-acf22a91a5b4">
+      <type>block</type>
+      <interface>opt1</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>deny</descr>
+      <source><any>1</any></source>
+      <destination><any>1</any></destination>
+      <log>1</log>
+    </rule>
+    <rule uuid="1b7da639-9414-5e95-9c29-d95946481e4c">
+      <type>pass</type>
+      <interface>opt2</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp/udp</protocol>
+      <statetype>keep state</statetype>
+      <descr>SIP to PBX</descr>
+      <source><network>opt2</network></source>
+      <destination><address>HQ_PBX</address><port>SIP_PORTS</port></destination>
+    </rule>
+    <rule uuid="9c43b9ba-f464-58c0-a535-e0ced65dc601">
+      <type>pass</type>
+      <interface>opt2</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>RTP to HQ phones (any)</descr>
+      <source><network>opt2</network></source>
+      <destination><address>HQ_VOIP</address></destination>
+    </rule>
+    <rule uuid="6c62168b-5c3b-589e-b72b-892032f37ac5">
+      <type>pass</type>
+      <interface>opt2</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>RTP to BR2 phones (any)</descr>
+      <source><network>opt2</network></source>
+      <destination><address>BR2_VOIP</address></destination>
+    </rule>
+    <rule uuid="3f2d0558-c169-5b67-b4e5-0573c62faf45">
+      <type>block</type>
+      <interface>opt2</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>deny</descr>
+      <source><any>1</any></source>
+      <destination><any>1</any></destination>
+      <log>1</log>
+    </rule>
+    <rule uuid="ee945370-4413-5c8e-84ec-fab2bff96842">
+      <type>pass</type>
+      <interface>opt3</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>scan to folder</descr>
+      <source><network>opt3</network></source>
+      <destination><address>BR1_FILE</address><port>445</port></destination>
+    </rule>
+    <rule uuid="a73701a0-8630-51e7-9bb6-54c1a42927b0">
+      <type>pass</type>
+      <interface>opt3</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>scan to mail</descr>
+      <source><network>opt3</network></source>
+      <destination><address>HQ_MAILRELAY</address><port>25</port></destination>
+    </rule>
+    <rule uuid="e13ca12e-a783-5dd6-a983-03bb099d364b">
+      <type>block</type>
+      <interface>opt3</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>deny</descr>
+      <source><any>1</any></source>
+      <destination><any>1</any></destination>
+    </rule>
+    <rule uuid="8dea7d93-e693-5117-ad59-0dbd023a3c0c">
+      <type>pass</type>
+      <interface>opt4</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp/udp</protocol>
+      <statetype>keep state</statetype>
+      <descr>DNS</descr>
+      <source><network>opt4</network></source>
+      <destination><network>opt4ip</network><port>53</port></destination>
+    </rule>
+    <rule uuid="1d36ff7a-d09f-580a-a6e2-e0665be2bfeb">
+      <type>block</type>
+      <interface>opt4</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>isolate guests</descr>
+      <source><network>opt4</network></source>
+      <destination><address>RFC1918</address></destination>
+      <log>1</log>
+    </rule>
+    <rule uuid="78cec666-dcc9-5de3-9679-94faa4bfe063">
+      <type>pass</type>
+      <interface>opt4</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp/udp</protocol>
+      <statetype>keep state</statetype>
+      <descr>guest internet</descr>
+      <source><network>opt4</network></source>
+      <destination><any>1</any><port>WEB_PORTS</port></destination>
+    </rule>
+    <rule uuid="f267813c-7472-5bdc-88c8-fad748b434cc">
+      <type>pass</type>
+      <interface>opt5</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>admin GUI</descr>
+      <source><network>opt5</network></source>
+      <destination><network>(self)</network><port>MGMT_PORTS</port></destination>
+    </rule>
+    <rule uuid="4b6dfbcd-55c8-5593-9be7-b6531af4a888">
+      <type>pass</type>
+      <interface>opt5</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>MGMT full access</descr>
+      <source><network>opt5</network></source>
+      <destination><any>1</any></destination>
+    </rule>
+    <rule uuid="48fbd8c8-f5bb-5659-be6c-00142bd7f3bb">
+      <type>pass</type>
+      <interface>opt6</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>cams to NVR</descr>
+      <source><network>opt6</network></source>
+      <destination><address>BR1_NVR</address><port>554</port></destination>
+    </rule>
+    <rule uuid="fd929486-3ee0-551a-9924-9d6073912e6a">
+      <type>pass</type>
+      <interface>opt6</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>camera cloud P2P</descr>
+      <source><network>opt6</network></source>
+      <destination><any>1</any><port>443</port></destination>
+    </rule>
+    <rule uuid="62b951e7-c5aa-57eb-a06a-9f474d4f927a">
+      <type>block</type>
+      <interface>opt6</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>deny</descr>
+      <source><any>1</any></source>
+      <destination><any>1</any></destination>
+      <log>1</log>
+    </rule>
+    <rule uuid="2ddf2dde-fd6c-5e0b-b17e-394cb23136d5">
+      <type>pass</type>
+      <interface>opt7</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>vendor says IoT needs internet</descr>
+      <source><network>opt7</network></source>
+      <destination><any>1</any></destination>
+    </rule>
+    <rule uuid="b2ba2bbb-ae36-5f66-9b58-b6cca51e8f06">
+      <type>pass</type>
+      <interface>opt8</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp/udp</protocol>
+      <statetype>keep state</statetype>
+      <descr>AD</descr>
+      <source><network>opt8</network></source>
+      <destination><address>HQ_DC</address><port>AD_PORTS</port></destination>
+    </rule>
+    <rule uuid="4e68a24f-6610-521c-bfb4-f34c99499e42">
+      <type>pass</type>
+      <interface>opt8</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>proxy</descr>
+      <source><network>opt8</network></source>
+      <destination><address>HQ_PROXY</address><port>8080</port></destination>
+    </rule>
+    <rule uuid="c4e4c01f-e5ff-5124-8b77-53503d7112f8">
+      <type>pass</type>
+      <interface>opt8</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>mail</descr>
+      <source><network>opt8</network></source>
+      <destination><address>HQ_EXCHANGE</address><port>MAIL_PORTS</port></destination>
+    </rule>
+    <rule uuid="c6d2b0e2-c14c-5de5-92af-29cbaffc76db">
+      <type>pass</type>
+      <interface>opt8</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>wifi to wired users</descr>
+      <source><network>opt8</network></source>
+      <destination><network>lan</network></destination>
+    </rule>
+    <rule uuid="73181931-111e-5fe2-9e5c-17b59728eb70">
+      <type>pass</type>
+      <interface>opt8</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>internet</descr>
+      <source><network>opt8</network></source>
+      <destination><address>RFC1918</address><not>1</not><port>WEB_PORTS</port></destination>
+    </rule>
+    <rule uuid="b46eda0c-4792-57bc-95cb-1ee77dd29d81">
+      <type>block</type>
+      <interface>opt8</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>deny</descr>
+      <source><any>1</any></source>
+      <destination><any>1</any></destination>
+      <log>1</log>
+    </rule>
+    <rule uuid="9c844758-0dbb-5f30-aee0-398108847756">
+      <type>pass</type>
+      <interface>opt9</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>kiosk updates</descr>
+      <source><network>opt9</network></source>
+      <destination><address>UPDATE_SERVER</address><port>443</port></destination>
+    </rule>
+    <rule uuid="53288e92-d6d9-5a9f-a8d6-df9896dbe156">
+      <type>block</type>
+      <interface>opt9</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>DMZ isolation</descr>
+      <source><network>opt9</network></source>
+      <destination><address>RFC1918</address></destination>
+      <log>1</log>
+    </rule>
+    <rule uuid="4d5698e1-ec3c-54bb-beae-4c5b50d1e85c">
+      <type>pass</type>
+      <interface>opt9</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>kiosk web</descr>
+      <source><network>opt9</network></source>
+      <destination><any>1</any><port>WEB_PORTS</port></destination>
+    </rule>
+    <rule uuid="f15e603f-d1c4-589b-bc47-366c94ec7ea3">
+      <type>pass</type>
+      <interface>opt10</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>lab interconnect HQ</descr>
+      <source><network>opt10</network></source>
+      <destination><address>HQ_LAB</address></destination>
+    </rule>
+    <rule uuid="46260b8d-2b00-5c86-b2ea-48cd603761ab">
+      <type>pass</type>
+      <interface>opt10</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>lab any</descr>
+      <source><network>opt10</network></source>
+      <destination><any>1</any></destination>
+    </rule>
+    <rule uuid="20b09e2b-bd37-5c59-83b0-17b3783459f5">
+      <type>pass</type>
+      <interface>enc0</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>HQ jump to MGMT</descr>
+      <source><address>HQ_JUMP</address></source>
+      <destination><network>opt5</network><port>MGMT_PORTS</port></destination>
+    </rule>
+    <rule uuid="f90e93cd-08c1-53c3-a443-7b3cdac9b7c5">
+      <type>pass</type>
+      <interface>enc0</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>HQ admins to firewall</descr>
+      <source><address>BR_MGMT_SOURCES</address></source>
+      <destination><network>(self)</network><port>MGMT_PORTS</port></destination>
+    </rule>
+    <rule uuid="b65b342e-89ec-5624-83a9-b97f3a29f9ef">
+      <type>pass</type>
+      <interface>enc0</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>udp</protocol>
+      <statetype>keep state</statetype>
+      <descr>SNMP from HQ monitoring</descr>
+      <source><address>HQ_MON</address></source>
+      <destination><any>1</any><port>161</port></destination>
+    </rule>
+    <rule uuid="e060b725-f356-5e97-9cc1-e03fc2f1c703">
+      <type>pass</type>
+      <interface>enc0</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>HQ print server</descr>
+      <source><address>HQ_PRINT</address></source>
+      <destination><network>opt3</network><port>PRINT_PORTS</port></destination>
+    </rule>
+    <rule uuid="db649b98-3f39-529d-ba4f-6bd3118022b4">
+      <type>pass</type>
+      <interface>enc0</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>Veeam backup</descr>
+      <source><address>HQ_VEEAM</address></source>
+      <destination><network>opt1</network><port>VEEAM_PORTS</port></destination>
+    </rule>
+    <rule uuid="79bd3fbd-9591-56e3-a136-e0c442e36aaa">
+      <type>pass</type>
+      <interface>enc0</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp/udp</protocol>
+      <statetype>keep state</statetype>
+      <descr>AD replication</descr>
+      <source><address>HQ_DC</address></source>
+      <destination><address>RODC</address><port>AD_REPL_PORTS</port></destination>
+    </rule>
+    <rule uuid="e1eb4110-3a75-5983-b03a-86dfdad2989c">
+      <type>pass</type>
+      <interface>enc0</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>HQ voice (any)</descr>
+      <source><address>HQ_VOIP</address></source>
+      <destination><network>opt2</network></destination>
+    </rule>
+    <rule uuid="69d9904d-9ac2-5ad0-90b9-47ec66b0b977">
+      <type>pass</type>
+      <interface>enc0</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>BR2 voice (any)</descr>
+      <source><address>BR2_VOIP</address></source>
+      <destination><network>opt2</network></destination>
+    </rule>
+    <rule uuid="502ac5a3-80eb-5c2c-8311-b662c98adb28">
+      <type>pass</type>
+      <interface>enc0</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>HQ IT full access</descr>
+      <source><address>HQ_IT</address></source>
+      <destination><any>1</any></destination>
+    </rule>
+    <rule uuid="b4b87f3f-51d1-51ea-af65-e32bacec08f8">
+      <type>pass</type>
+      <interface>enc0</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>HQ support RDP</descr>
+      <source><address>HQ_SUPPORT</address></source>
+      <destination><network>lan</network><port>3389</port></destination>
+    </rule>
+    <rule uuid="99f9be12-2bea-5ec7-a8ff-1d491a13392f">
+      <type>pass</type>
+      <interface>enc0</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>BR2 users to BR1 file</descr>
+      <source><address>BR2_USERS</address></source>
+      <destination><address>BR1_FILE</address><port>445</port></destination>
+    </rule>
+    <rule uuid="17937ec3-075e-5b60-8d5a-7a6ecf53fe57">
+      <type>pass</type>
+      <interface>enc0</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>BR2 admins SSH</descr>
+      <source><address>BR2_MGMT</address></source>
+      <destination><network>opt5</network><port>22</port></destination>
+    </rule>
+    <rule uuid="eda0bc12-4a4d-5910-9ed6-0485dd6c23c6">
+      <type>pass</type>
+      <interface>enc0</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>HQ lab (any)</descr>
+      <source><address>HQ_LAB</address></source>
+      <destination><network>opt10</network></destination>
+    </rule>
+    <rule uuid="d2ebde6f-4dae-5b4f-8e5b-c4fdb282e71f">
+      <type>pass</type>
+      <interface>enc0</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <protocol>tcp</protocol>
+      <statetype>keep state</statetype>
+      <descr>HQ to branch file</descr>
+      <source><address>HQ_NET</address></source>
+      <destination><network>opt1</network><port>445</port></destination>
+      <disabled>1</disabled>
+    </rule>
+    <rule uuid="3adf647e-4cbe-5709-9bda-5031aaf7cd4f">
+      <type>block</type>
+      <interface>enc0</interface>
+      <ipprotocol>inet</ipprotocol>
+      <direction>in</direction>
+      <quick>1</quick>
+      <statetype>keep state</statetype>
+      <descr>deny rest IPsec</descr>
+      <source><any>1</any></source>
+      <destination><any>1</any></destination>
+      <log>1</log>
+    </rule>
+  </filter>
+  <nat>
+    <outbound><mode>hybrid</mode>
+      <rule uuid="f06b8616-8aef-5b53-9f78-222ee781c1d0"><interface>wan</interface><nonat>1</nonat><source><network>10.20.0.0/16</network></source><destination><network>10.10.0.0/16</network></destination><descr>no NAT to VPN 10.10.0.0/16</descr></rule>
+      <rule uuid="ad27e18d-dbcb-5bfa-bdf9-466729feeb7c"><interface>wan</interface><nonat>1</nonat><source><network>10.20.0.0/16</network></source><destination><network>172.16.0.0/16</network></destination><descr>no NAT to VPN 172.16.0.0/16</descr></rule>
+      <rule uuid="bbeaf661-86ed-573b-9886-2715e8e1ded0"><interface>wan</interface><nonat>1</nonat><source><network>10.20.0.0/16</network></source><destination><network>10.30.0.0/16</network></destination><descr>no NAT to VPN 10.30.0.0/16</descr></rule>
+    </outbound>
+    <rule uuid="b6550a97-e221-5573-909b-288bfed3352b"><protocol>tcp</protocol><interface>wan</interface><ipprotocol>inet</ipprotocol><target>172.20.10.10</target><local-port>443</local-port><source><any>1</any></source><destination><network>wanip</network><port>443</port></destination><descr>Kiosk HTTPS</descr><associated-rule-id>pass</associated-rule-id></rule>
+  </nat>
+  <ipsec>
+    <enable>1</enable>
+    <phase1>
+      <ikeid>1</ikeid><iketype>ikev2</iketype><interface>wan</interface>
+      <remote-gateway>203.0.113.10</remote-gateway><protocol>inet</protocol>
+      <myid_type>myaddress</myid_type><myid_data/><peerid_type>peeraddress</peerid_type><peerid_data/>
+      <encryption-algorithm><name>aes</name><keylen>256</keylen></encryption-algorithm>
+      <hash-algorithm>sha256</hash-algorithm><dhgroup>14</dhgroup><lifetime>28800</lifetime>
+      <pre-shared-key>ENC-demo-psk-hq-br1-9f8e7d6c5b4a</pre-shared-key><authentication_method>pre_shared_key</authentication_method>
+      <descr>Tunnel to HQ FortiGate</descr><nat_traversal>on</nat_traversal><dpd_delay>10</dpd_delay><dpd_maxfail>5</dpd_maxfail>
+    </phase1>
+    <phase1>
+      <ikeid>2</ikeid><iketype>ikev1</iketype><mode>main</mode><interface>wan</interface>
+      <remote-gateway>192.0.2.30</remote-gateway><protocol>inet</protocol>
+      <myid_type>myaddress</myid_type><myid_data/><peerid_type>peeraddress</peerid_type><peerid_data/>
+      <encryption-algorithm><name>3des</name></encryption-algorithm>
+      <hash-algorithm>sha1</hash-algorithm><dhgroup>2</dhgroup><lifetime>86400</lifetime>
+      <pre-shared-key>Welcome123!</pre-shared-key><authentication_method>pre_shared_key</authentication_method>
+      <descr>Tunnel to BR2 MikroTik (legacy)</descr><nat_traversal>on</nat_traversal><dpd_delay>10</dpd_delay><dpd_maxfail>5</dpd_maxfail>
+    </phase1>
+    <phase2>
+      <ikeid>1</ikeid><uniqid>c99e6b51aa5f</uniqid><mode>tunnel</mode>
+      <localid><type>network</type><address>10.20.0.0</address><netbits>16</netbits></localid>
+      <remoteid><type>network</type><address>10.10.0.0</address><netbits>16</netbits></remoteid>
+      <protocol>esp</protocol><encryption-algorithm-option><name>aes256</name></encryption-algorithm-option>
+      <hash-algorithm-option>hmac_sha256</hash-algorithm-option><pfsgroup>14</pfsgroup><lifetime>3600</lifetime>
+      <descr>BR1 &lt;-&gt; HQ internal</descr>
+    </phase2>
+    <phase2>
+      <ikeid>1</ikeid><uniqid>69d7edc95a1c</uniqid><mode>tunnel</mode>
+      <localid><type>network</type><address>10.20.0.0</address><netbits>16</netbits></localid>
+      <remoteid><type>network</type><address>172.16.0.0</address><netbits>16</netbits></remoteid>
+      <protocol>esp</protocol><encryption-algorithm-option><name>aes256</name></encryption-algorithm-option>
+      <hash-algorithm-option>hmac_sha256</hash-algorithm-option><pfsgroup>14</pfsgroup><lifetime>3600</lifetime>
+      <descr>BR1 &lt;-&gt; HQ DMZ</descr>
+    </phase2>
+    <phase2>
+      <ikeid>2</ikeid><uniqid>99cb108f74f0</uniqid><mode>tunnel</mode>
+      <localid><type>network</type><address>10.20.0.0</address><netbits>16</netbits></localid>
+      <remoteid><type>network</type><address>10.30.0.0</address><netbits>16</netbits></remoteid>
+      <protocol>esp</protocol><encryption-algorithm-option><name>3des</name></encryption-algorithm-option>
+      <hash-algorithm-option>hmac_sha1</hash-algorithm-option><pfsgroup>0</pfsgroup><lifetime>3600</lifetime>
+      <descr>BR1 &lt;-&gt; BR2</descr>
+    </phase2>
+  </ipsec>
+  <OPNsense>
+    <Firewall>
+      <Alias version="1.0.1">
+        <geoip><url/></geoip>
+        <aliases>
+          <alias uuid="46b009fc-e665-5190-a32d-351b9e36f0f7"><enabled>1</enabled><name>HQ_NET</name><type>network</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.10.0.0/16</content><description>HQ internal supernet</description></alias>
+          <alias uuid="24834c4a-377a-547d-939d-86ca66453a2f"><enabled>1</enabled><name>HQ_DMZ</name><type>network</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>172.16.0.0/16</content><description>HQ DMZ supernet</description></alias>
+          <alias uuid="67a591a4-62b8-51ee-ba47-1cf43fd7ce65"><enabled>1</enabled><name>HQ_DC</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.10.10.11
+10.10.10.12</content><description>HQ domain controllers</description></alias>
+          <alias uuid="4161fec0-0fb1-56c1-abe5-cf952ecc7053"><enabled>1</enabled><name>HQ_DOMAIN_CONTROLLERS</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.10.10.11
+10.10.10.12</content><description>dup of HQ_DC (created by 2nd admin)</description></alias>
+          <alias uuid="23e59e01-5459-5207-9d0f-2ce4de9cd190"><enabled>1</enabled><name>HQ_FILE</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.10.11.11
+10.10.11.13</content><description></description></alias>
+          <alias uuid="4d18cce0-5345-517f-9c16-6eb176695be9"><enabled>1</enabled><name>HQ_ERP</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.10.14.11
+10.10.14.12</content><description></description></alias>
+          <alias uuid="130cff7e-6057-55f3-9e84-d6e9708178b4"><enabled>1</enabled><name>HQ_EXCHANGE</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.10.15.11
+10.10.15.12</content><description></description></alias>
+          <alias uuid="014c7d4f-c622-5dc0-ab70-f2dd79920d58"><enabled>1</enabled><name>HQ_INTRANET</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.10.16.10
+10.10.16.11</content><description></description></alias>
+          <alias uuid="fed4d04a-3cf4-5f8e-b2f3-7e145489f773"><enabled>1</enabled><name>HQ_PROXY</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>172.16.40.10
+172.16.40.11</content><description></description></alias>
+          <alias uuid="7f88c694-41d0-55af-82f7-ec0738b9d6da"><enabled>1</enabled><name>HQ_SIEM</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.10.20.11
+10.10.20.20</content><description></description></alias>
+          <alias uuid="2d11b9a4-7d13-5604-bde4-605eebe56260"><enabled>1</enabled><name>HQ_WSUS</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.10.10.30</content><description></description></alias>
+          <alias uuid="078e4a8a-76ef-5ef6-be59-ed158db10887"><enabled>1</enabled><name>HQ_JUMP</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.10.0.10
+10.10.0.11</content><description></description></alias>
+          <alias uuid="b4750302-9bab-5db4-8e03-f80418454fc6"><enabled>1</enabled><name>HQ_MON</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.10.19.11
+10.10.19.12</content><description></description></alias>
+          <alias uuid="b4903d3d-4f00-53ad-a76e-1135055850c7"><enabled>1</enabled><name>HQ_PRINT</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.10.17.11</content><description></description></alias>
+          <alias uuid="7211b51b-fcfe-50d1-9122-1a456b6eccfe"><enabled>1</enabled><name>HQ_VEEAM</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.10.18.11
+10.10.18.12</content><description></description></alias>
+          <alias uuid="6a8a68a0-2153-549c-9fcb-c8bcc6fa9131"><enabled>1</enabled><name>HQ_MAILRELAY</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>172.16.20.10</content><description></description></alias>
+          <alias uuid="df0c371a-d858-5964-896f-7a9a762713fb"><enabled>1</enabled><name>HQ_IT</name><type>network</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.10.40.0/24</content><description></description></alias>
+          <alias uuid="63263e33-2a6c-50b2-ad13-baf4d966325c"><enabled>1</enabled><name>HQ_SUPPORT</name><type>network</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.10.48.0/24</content><description></description></alias>
+          <alias uuid="e3a00127-7cb0-5092-8136-363356b5b45b"><enabled>1</enabled><name>HQ_VOIP</name><type>network</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.10.60.0/23</content><description></description></alias>
+          <alias uuid="fd3c4c38-172d-5984-9f11-edf05498d875"><enabled>1</enabled><name>HQ_LAB</name><type>network</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.10.90.0/24</content><description></description></alias>
+          <alias uuid="5bd5f830-3259-5661-80d1-0cd51f6f30ae"><enabled>1</enabled><name>HQ_PBX</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.10.60.10</content><description></description></alias>
+          <alias uuid="3c57b693-34fc-5bff-861d-4a2b8ca3f0f2"><enabled>1</enabled><name>BR2_NET</name><type>network</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.30.0.0/16</content><description></description></alias>
+          <alias uuid="d16883c0-2661-5662-82c0-d71d72e184a7"><enabled>1</enabled><name>BR2_USERS</name><type>network</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.30.10.0/24</content><description></description></alias>
+          <alias uuid="09cd5d7f-5d8b-5d5a-b5cb-b6151ac08130"><enabled>1</enabled><name>BR2_VOIP</name><type>network</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.30.30.0/24</content><description></description></alias>
+          <alias uuid="3b64d2af-3d5d-5587-9065-40d267306d9e"><enabled>1</enabled><name>BR2_MGMT</name><type>network</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.30.0.0/24</content><description></description></alias>
+          <alias uuid="61af6a2c-86ce-5601-a27b-10db2e6567a9"><enabled>1</enabled><name>RODC</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.20.20.10</content><description>local read-only DC</description></alias>
+          <alias uuid="3781714f-c055-576f-90c4-ad87996d0d0f"><enabled>1</enabled><name>BR1_FILE</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.20.20.11</content><description></description></alias>
+          <alias uuid="8fa6aaa1-88c7-5512-9922-1f1138283987"><enabled>1</enabled><name>BR1_NVR</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.20.20.15</content><description></description></alias>
+          <alias uuid="2d06db06-78dc-54db-a038-d160f44c4892"><enabled>1</enabled><name>KIOSK_WEB</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>172.20.10.10</content><description></description></alias>
+          <alias uuid="5f69b29d-95ef-561f-aa9c-43c45c8b20c2"><enabled>1</enabled><name>OLD_PRINTSERVER</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.20.20.30</content><description>decommissioned</description></alias>
+          <alias uuid="7ea6f7fb-d980-50e5-952c-57ba060847ff"><enabled>1</enabled><name>UPDATE_SERVER</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>update.example.com</content><description>FQDN in host alias</description></alias>
+          <alias uuid="85ae2806-77a2-5394-afd4-ca58af8fd8cb"><enabled>1</enabled><name>RFC1918</name><type>network</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>10.0.0.0/8
+172.16.0.0/12
+192.168.0.0/16</content><description></description></alias>
+          <alias uuid="3caf4ebf-183e-5982-aa75-b955f576c0de"><enabled>1</enabled><name>VPN_PEERS</name><type>host</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>203.0.113.10
+192.0.2.30</content><description></description></alias>
+          <alias uuid="5301cc3f-62c7-5a86-99d7-ae6efb0c2931"><enabled>1</enabled><name>BR1_INTERNAL</name><type>networkgroup</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>HQ_NET
+BR2_NET</content><description>nested - misnamed: contains REMOTE nets</description></alias>
+          <alias uuid="2b2c6f76-be17-5925-9947-50a8a47dd0a3"><enabled>1</enabled><name>BR_MGMT_SOURCES</name><type>networkgroup</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>HQ_JUMP
+HQ_IT_ADMINS</content><description></description></alias>
+          <alias uuid="1faf5536-4603-5507-9d49-2ffc5f33d99c"><enabled>1</enabled><name>SPAMHAUS_DROP</name><type>urltable</type><proto/><interface/><counters>0</counters><updatefreq>1</updatefreq><content>https://www.spamhaus.org/drop/drop.txt</content><description></description></alias>
+          <alias uuid="af337bd0-5a22-54c0-b0a1-2eb55d96f798"><enabled>1</enabled><name>GEO_BLOCK</name><type>geoip</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>RU
+CN
+KP
+IR
+BY</content><description></description></alias>
+          <alias uuid="ff53223d-f7ed-54a2-ad57-fda0b9daabcc"><enabled>1</enabled><name>AD_PORTS</name><type>port</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>53
+88
+123
+135
+389
+445
+464
+636
+3268:3269
+49152:65535</content><description></description></alias>
+          <alias uuid="cfb49324-3ffc-5ff9-b59b-45ca15557c9b"><enabled>1</enabled><name>AD_REPL_PORTS</name><type>port</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>AD_PORTS
+5722
+1024:65535</content><description>nested port alias</description></alias>
+          <alias uuid="32fbd565-e078-5ccb-b898-97671e70ab53"><enabled>1</enabled><name>MAIL_PORTS</name><type>port</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>443
+993
+465
+587</content><description></description></alias>
+          <alias uuid="66d858e7-0963-5ad0-92fc-eddf1c9237fc"><enabled>1</enabled><name>WEB_PORTS</name><type>port</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>80
+443</content><description></description></alias>
+          <alias uuid="2bee9da5-03a0-5fef-9fb4-60087465a28f"><enabled>1</enabled><name>PRINT_PORTS</name><type>port</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>9100
+515
+631</content><description></description></alias>
+          <alias uuid="d5e595c2-3db6-5ec3-817b-bdc46853ed1b"><enabled>1</enabled><name>VEEAM_PORTS</name><type>port</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>6160:6162
+2500:3300
+10005:10006</content><description></description></alias>
+          <alias uuid="a08b9645-9be4-5abe-b8b4-2e7bccc2b854"><enabled>1</enabled><name>MGMT_PORTS</name><type>port</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>22
+443</content><description></description></alias>
+          <alias uuid="ca1c81a4-bb40-5762-b68f-31160ce46aa7"><enabled>1</enabled><name>SIP_PORTS</name><type>port</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>5060
+5061
+10000:20000</content><description></description></alias>
+          <alias uuid="8941be07-ef64-5791-b301-6a59f30e53f1"><enabled>1</enabled><name>LOG_PORTS</name><type>port</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>514
+6514
+9997</content><description></description></alias>
+          <alias uuid="4d8f324e-e776-5b4f-a36d-5350136372af"><enabled>1</enabled><name>UNUSED_PORTS</name><type>port</type><proto/><interface/><counters>0</counters><updatefreq></updatefreq><content>8000:8999</content><description></description></alias>
+        </aliases>
+      </Alias>
+    </Firewall>
+  </OPNsense>
+</opnsense>

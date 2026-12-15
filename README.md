@@ -37,47 +37,24 @@ docker run -d --name rampart --restart unless-stopped \
 ```
 
 Open http://127.0.0.1:8000/ and log in as `admin` (or `FW_ADMIN_NAME`) with that
-password. It is only used on first start. The image ships no sample data.
+password, which is only used on first start. Rampart speaks plain HTTP: keep the
+port on loopback, or put a reverse proxy in front for other devices.
 
-Firewalls belong to tenants; people get a role (viewer, editor, tenant admin) per
-tenant, and system admins manage tenants and users without seeing any firewall
-data. Create tenants and users under **Tenants** / **Users** after logging in;
-the permission model and the recovery commands for a locked-out admin are in
-[docs/operations.md](docs/operations.md#users-tenants-and-permissions).
-
-Rampart speaks plain HTTP. Keep the port on loopback (as above) or reach it over
-an SSH tunnel/VPN; for access from other devices put a reverse proxy of your
-choice in front. Proxy setup, the environment variables, Docker Compose and a
-ready-made Caddy example are in [docs/operations.md](docs/operations.md).
-
-Quick local check of the image: `scripts/smoke.sh`.
-
-### Development
-
-To build the image from a checkout, run `docker build -t rampart:latest .`. To
-rebuild from the working tree and run it (host networking, see
-[`compose.dev.yaml`](compose.dev.yaml)):
+No exports at hand? Load a demo tenant with synthetic firewalls for each vendor.
+They show up on the dashboard under the tenant "Demo":
 
 ```bash
-cp .env.example .env && $EDITOR .env   # once: set FW_ADMIN_PASSWORD
-docker compose -f docker-compose.yml -f compose.dev.yaml up -d --build
-docker compose logs -f rampart         # logs
-docker compose down                    # stop (data stays in the rampart_data volume)
+docker exec rampart /fwreview load-demo      # remove-demo deletes it again
 ```
 
-The UI in `web/` has no build step, but it is baked into the image, so re-run
-the `up -d --build` line after editing it.
-
-Any uploaded file ending in `.json` (case-insensitive) is treated as the
-counters file, everything else as a config; if several `.json` files exist the
-last one by name is used. Parsing is bounded (file/line/depth limits, and a
-30 s budget per parse after which the request gets an error). If no parser
-recognizes a file, auto-detection fails with an error instead of guessing.
+Proxy setup, environment variables, Compose, users and tenants, backup and
+recovery are in [docs/operations.md](docs/operations.md).
 
 ## Usage
 
 1. Click **Add firewall**, pick the vendor, name it.
-2. Open **⋯ → Manage configs** and upload the export (one file is active at a time).
+2. Open **⋯ → Manage configs** and upload the export (one file is active at a time;
+   an uploaded `.json` is read as the counters file).
 3. Click **Review**.
 
 Each site view has a network map (Flows, Zone map, Matrix), a policy table
@@ -138,14 +115,10 @@ before trusting a result. More in [docs/how-it-works.md](docs/how-it-works.md).
 
 ## Documentation
 
-- [docs/operations.md](docs/operations.md): networking, TLS, users and tenants, recovery, backup/reset, CI
+- [docs/operations.md](docs/operations.md): networking, TLS, users and tenants, demo data, recovery, backup/reset, CI
 - [docs/audit.md](docs/audit.md): rule set and overrides
 - [docs/how-it-works.md](docs/how-it-works.md): how zones, tunnels and paths are derived, vendor notes
-- [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), [RELEASING.md](RELEASING.md)
-
-To add a vendor, create `internal/vendors/<name>.go` with `Build(files, counters)`
-and `Sniff(text)` and register it with `vendors.Register` in `init()`. See
-[AGENTS.md](AGENTS.md) for the architecture.
+- [CONTRIBUTING.md](CONTRIBUTING.md) (build from source, add a vendor), [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), [RELEASING.md](RELEASING.md)
 
 ## License
 

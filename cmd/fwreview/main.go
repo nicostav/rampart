@@ -12,6 +12,7 @@
 //	fwreview serve [-addr 127.0.0.1:8000] [-data data/]
 //	fwreview init-admin -name admin   (phase 3)
 //	fwreview list-users | reset-password | set-system-admin   (recovery, see users.go)
+//	fwreview load-demo | remove-demo   (synthetic demo tenant, see demo.go)
 package main
 
 import (
@@ -48,6 +49,10 @@ func main() {
 		code = runResetPassword(os.Args[2:])
 	case "set-system-admin":
 		code = runSetSystemAdmin(os.Args[2:])
+	case "load-demo":
+		code = runLoadDemo(os.Args[2:])
+	case "remove-demo":
+		code = runRemoveDemo(os.Args[2:])
 	case "version":
 		fmt.Println("fwreview", version)
 	case "healthcheck":
@@ -71,6 +76,8 @@ Usage:
   fwreview list-users      list accounts, flags and tenant memberships   [-data DIR]
   fwreview reset-password  recovery: set a new password (FW_NEW_PASSWORD) [-name NAME -data DIR]
   fwreview set-system-admin  recovery: grant/revoke the system admin role [-name NAME [-off] -data DIR]
+  fwreview load-demo       create the "Demo" tenant with synthetic firewalls of every vendor   [-data DIR]
+  fwreview remove-demo     delete the "Demo" tenant again   [-force -data DIR]
   fwreview version         print the build version
   fwreview healthcheck     probe a running server (exit 0 = healthy; for container healthchecks)
 
