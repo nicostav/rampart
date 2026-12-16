@@ -112,6 +112,7 @@ func TestFirewallAuthorizationMatrix(t *testing.T) {
 		{"data", "GET", "/api/firewalls/%s/data", nil},
 		{"audit", "GET", "/api/firewalls/%s/audit", nil},
 		{"review", "POST", "/api/review", "review"},
+		{"auditexport", "POST", "/api/audit/export", "auditexport"},
 		{"trace", "POST", "/api/trace", "trace"},
 		{"patch", "PATCH", "/api/firewalls/%s", map[string]string{"name": "renamed"}},
 		{"upload", "POST", "/api/firewalls/%s/upload", map[string]string{}},
@@ -126,6 +127,7 @@ func TestFirewallAuthorizationMatrix(t *testing.T) {
 		"data":        {deny404, allow, allow, allow},
 		"audit":       {deny404, allow, allow, allow},
 		"review":      {deny404, allow, allow, allow},
+		"auditexport": {deny404, allow, allow, allow},
 		"trace":       {deny404, allow, allow, allow},
 		"patch":       {deny404, deny403, allow, allow},
 		"upload":      {deny404, deny403, allow, allow},
@@ -157,12 +159,15 @@ func TestFirewallAuthorizationMatrix(t *testing.T) {
 		for _, c := range callers {
 			id := f.firewall(t, f.t1)
 			path := e.path
-			if e.path != "/api/review" && e.path != "/api/trace" {
+			if e.path != "/api/review" && e.path != "/api/trace" && e.path != "/api/audit/export" {
 				path = fmt.Sprintf(e.path, id)
 			}
 			body := e.body
 			if body == "review" {
 				body = map[string]any{"ids": []string{id}}
+			}
+			if body == "auditexport" {
+				body = map[string]any{"ids": []string{id}, "format": "csv"}
 			}
 			if body == "trace" {
 				body = map[string]any{"ids": []string{id}, "from": id, "src": "10.0.0.1", "dst": "10.0.0.2", "proto": "tcp", "port": 80}

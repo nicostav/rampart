@@ -49,6 +49,7 @@ let zoneColor = {};
 const state = { search: "", zoneAny: "", zoneSide: null, terms: [], sort: "seq", dir: 1, mapRouter: false, mapNoDeny: false, mapView: "sankey", section: "map" };
 const xstate = { search: "", dir: "", any: false, link: -1 }; // link = index into RAW.links, -1 = all
 const astate = { search: "", sev: "", cat: "" };
+const rstate = { search: "", site: "", sev: "", cat: "" }; // review-wide audit table
 
 // ---------- boot ----------
 // Data source: server mode via URL hash — #fw=<id>[/section] for one firewall,
@@ -272,7 +273,7 @@ function init() {
   });
   // tabs live in the sticky top bar and are always rendered (constant top-bar height)
   // sidebar section nav: point links at the current hash target
-  $$("#section-nav a").forEach(a => a.addEventListener("click", e => {
+  $$("#section-nav a, #overview-nav a").forEach(a => a.addEventListener("click", e => {
     e.preventDefault();
     goSection(a.dataset.section);
   }));
@@ -289,9 +290,13 @@ function init() {
 function selectSection(sec) {
   state.section = SECTIONS.includes(sec) ? sec : "map";
   const overview = VIEW === "overview";
-  $("#overview").hidden = !overview;
+  const ovAudit = overview && state.section === "audit"; // the review-wide audit; any other section = overview
+  $("#overview").hidden = !overview || ovAudit;
+  $("#review-audit").hidden = !ovAudit;
   $$(".site-view").forEach(s => { s.hidden = overview || s.id !== state.section; });
   $$("#section-nav a").forEach(a => a.classList.toggle("active", !overview && a.dataset.section === state.section));
+  $$("#overview-nav a").forEach(a => a.classList.toggle("active", overview && (a.dataset.section === "audit") === ovAudit));
+  if (ovAudit) renderReviewAudit();
   if (!overview) {
     if (state.section === "map") { renderNetwork(); }
     else if (state.section === "policies") renderPolicies();
@@ -332,13 +337,19 @@ function selectView(v) {
   $$(".site-view").forEach(s => { s.hidden = overview || s.id !== state.section; });
   // the sidebar exists only inside a site context; toggling it as a whole (plus the
   // no-sidebar grid class) keeps the top bar and its entries perfectly still
-  $("#sidebar").hidden = overview;
-  $("#app-body").classList.toggle("no-sidebar", overview);
+  $("#sidebar").hidden = false;
+  $("#app-body").classList.remove("no-sidebar");
+  $("#overview-nav").hidden = !overview;
+  $("#section-nav").hidden = overview;
   if (overview) {
+    $("#side-name").textContent = "Review";
+    $("#side-meta").textContent = `${RAW.sites.length} sites`;
+    $("#side-site").title = "";
     // keep the top-bar line short enough to never ellipsize; full detail on hover
     $("#subtitle").textContent = `${RAW.sites.length} sites · ${RAW.links.length} ${RAW.links.length === 1 ? "tunnel" : "tunnels"}`;
     $("#subtitle").title = `sites: ${RAW.sites.map(s => s.id).join(", ")} · generated ${RAW.generated}`;
     renderOverview();
+    selectSection(state.section);
   } else {
     DATA = SITES[v];
     const m = DATA.meta;
@@ -1546,9 +1557,24 @@ function renderVpn() {
 // set. Static/CLI mode (data.json) has no audits. Findings are listed in
 // the table only, never marked in the graphics.
 function setupAuditFilters() {
+  if (!parseHash()) { // static data.json: no server to render exports or audits
+    $$("#a-fmt, #a-export, #ra-fmt, #ra-export").forEach(x => { (x.closest("label") || x).hidden = true; });
+    $("#overview-nav a[data-section=audit]").hidden = true;
+  }
   $("#a-search").addEventListener("input", e => { astate.search = e.target.value.trim().toLowerCase(); renderAudit(); });
   $("#a-sev").addEventListener("change", e => { astate.sev = e.target.value; renderAudit(); });
   $("#a-cat").addEventListener("change", e => { astate.cat = e.target.value; renderAudit(); });
+  $("#a-export").addEventListener("click", () => exportAudit("a", siteExportIds(), astate));
+  $("#ra-export").addEventListener("click", () => exportAudit("ra", traceIds(), rstate));
+  $("#ra-search").addEventListener("input", e => { rstate.search = e.target.value.trim().toLowerCase(); renderReviewAudit(); });
+  for (const [id, key] of [["#ra-site", "site"], ["#ra-sev", "sev"], ["#ra-cat", "cat"]]) {
+    $(id).addEventListener("change", e => { rstate[key] = e.target.value; renderReviewAudit(); });
+  }
+  $("#ra-reset").addEventListener("click", () => {
+    Object.assign(rstate, { search: "", site: "", sev: "", cat: "" });
+    $("#ra-search").value = ""; $("#ra-site").value = ""; $("#ra-sev").value = ""; $("#ra-cat").value = "";
+    renderReviewAudit();
+  });
   $("#a-reset").addEventListener("click", () => {
     Object.assign(astate, { search: "", sev: "", cat: "" });
     $("#a-search").value = ""; $("#a-sev").value = ""; $("#a-cat").value = "";
@@ -1605,6 +1631,101 @@ function auditRefLink(ref) {
   return span;
 }
 
+// Same predicate as Filter.Match in internal/auditexport: the export follows the table filters.
+function auditMatch(f, st) {
+  if (st.sev && f.severity !== st.sev) return false;
+  if (st.cat && f.category !== st.cat) return false;
+  if (st.search) {
+    const hay = `${f.key} ${f.title} ${f.text} ${f.ref} ${f.cis || ""} ${f.category}`.toLowerCase();
+    if (!hay.includes(st.search)) return false;
+  }
+  return true;
+}
+
+// Review-wide audit (overview sidebar): the findings of every site of the review
+// in one table, including the cross-site findings the review merges in.
+function renderReviewAudit() {
+  const tb = $("#ra-table tbody");
+  tb.replaceChildren();
+  const sel = $("#ra-site");
+  if (sel.options.length <= 1) RAW.sites.forEach(s => sel.append(new Option(s.id, s.id)));
+  sel.value = rstate.site;
+  const all = [];
+  for (const s of RAW.sites) {
+    if (rstate.site && s.id !== rstate.site) continue;
+    for (const f of (AUDITS[s.id]?.findings || [])) if (auditMatch(f, rstate)) all.push({ site: s.id, f });
+  }
+  const sevRank = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
+  all.sort((x, y) => (sevRank[x.f.severity] ?? 5) - (sevRank[y.f.severity] ?? 5));
+  const total = RAW.sites.reduce((n, s) => n + (AUDITS[s.id]?.findings || []).length, 0);
+  $("#ra-count").textContent = `${all.length} of ${total} findings`;
+  for (const { site, f } of all) {
+    const tr = el("tr");
+    const sev = el("span", `flag sev-${f.severity}`, f.severity);
+    sev.title = f.cis ? `${f.key} — ${f.cis}` : f.key;
+    const sevTd = el("td"); sevTd.append(sev);
+    const siteTd = el("td"); // clicking the site opens its own audit section
+    const link = el("a", null, site);
+    link.href = "#";
+    link.addEventListener("click", e => { e.preventDefault(); selectView(site); goSection("audit"); });
+    siteTd.append(link);
+    const fTd = el("td");
+    fTd.append(el("div", "pname", f.title || f.key), el("div", "psum", f.text));
+    const refTd = el("td"); refTd.append(el("span", "mono", f.ref || ""));
+    tr.append(sevTd, siteTd, el("td", null, f.category), fTd, refTd);
+    tb.append(tr);
+  }
+  if (!all.length) {
+    const tr = el("tr");
+    const td = el("td", "muted", "No findings match the filters.");
+    td.colSpan = 5;
+    tr.append(td);
+    tb.append(tr);
+  }
+}
+
+// Firewall id(s) behind the site being viewed: the hash lists the ids in the
+// same order as RAW.sites (the server builds the review in request order).
+function siteExportIds() {
+  const ids = traceIds();
+  const i = RAW.sites.findIndex(s => s.id === (DATA && DATA.id));
+  return i >= 0 && ids[i] ? [ids[i]] : ids;
+}
+
+// Download the audit as json/csv/pdf. The server renders it (one place, tested)
+// with the same filters the table shows; the browser only saves the bytes.
+async function exportAudit(prefix, ids, st) {
+  const btn = $(`#${prefix}-export`);
+  const format = $(`#${prefix}-fmt`).value;
+  const filter = { severity: st.sev, category: st.cat, search: st.search };
+  if (prefix === "ra" && st.site) { // one site picked in the review table: export just that one
+    const i = RAW.sites.findIndex(s => s.id === st.site);
+    if (i >= 0 && ids[i]) ids = [ids[i]];
+  }
+  btn.disabled = true;
+  try {
+    $(prefix === "ra" ? "#ra-note" : "#audit-rules-note").textContent = "";
+    const r = await fetch("/api/audit/export", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids, format, filter }),
+    });
+    if (!r.ok) {
+      const body = await r.json().catch(() => ({}));
+      throw new Error(body.error || `HTTP ${r.status}`);
+    }
+    const name = (r.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/)?.[1] || `rampart-audit.${format}`;
+    const url = URL.createObjectURL(await r.blob());
+    const a = el("a");
+    a.href = url; a.download = name;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch (err) {
+    $(prefix === "ra" ? "#ra-note" : "#audit-rules-note").textContent = `Export failed: ${err.message}`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 function renderAudit() {
   if (!DATA) return;
   const tb = $("#audit-table tbody");
@@ -1619,15 +1740,7 @@ function renderAudit() {
   const findings = res.findings || [];
   const warns = res.rules_warnings || [];
   note.textContent = warns.length ? `Rule warnings: ${warns.join("; ")}` : "";
-  const rows = findings.filter(f => {
-    if (astate.sev && f.severity !== astate.sev) return false;
-    if (astate.cat && f.category !== astate.cat) return false;
-    if (astate.search) {
-      const hay = `${f.key} ${f.title} ${f.text} ${f.ref} ${f.cis || ""} ${f.category}`.toLowerCase();
-      if (!hay.includes(astate.search)) return false;
-    }
-    return true;
-  });
+  const rows = findings.filter(f => auditMatch(f, astate));
   $("#audit-count").textContent = `${rows.length} of ${findings.length} findings`;
   for (const f of rows) {
     const tr = el("tr");

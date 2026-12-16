@@ -5,7 +5,7 @@
 //	rampart parse [-s Name files...] [-c files...] [-j counters.json]
 //	               [-v auto|<vendor>] [-o out.json | --build-only]
 //	rampart audit [-s Name files...] [-c files...] [-j counters.json]
-//	               [-v auto|<vendor>] [-rules FILE] [--json]
+//	               [-v auto|<vendor>] [-rules FILE] [--json|--csv|--pdf] [-o FILE]
 //	               [--fail-on critical|high|medium|low|info]
 //	rampart trace -s Name files... [-s Name files...] --src IP --dst IP --proto tcp --port N
 //	               [--from SITE] [--src-zone Z] [--dst-zone Z] [--all] [--json]
@@ -92,7 +92,11 @@ parse flags:
 
 audit flags: same as parse, plus:
   -rules, --rules FILE         audit rules YAML (default: embedded rules only)
-      --json                   machine-readable output
+      --json | --csv | --pdf   export the findings (pdf needs -o)
+  -o, --output FILE            write the export to FILE (default: stdout)
+      --severity S             export only this severity
+      --category C             export only this category
+      --search TEXT            export only findings containing TEXT
       --fail-on SEVERITY       exit 3 if a finding of that severity or worse exists
 
 trace flags: -s/-c/-j/-v as for parse, plus:

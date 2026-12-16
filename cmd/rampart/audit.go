@@ -1,13 +1,15 @@
 package main
 
 import (
-	"encoding/json"
+	"bytes"
 	"fmt"
 	"os"
 	"sort"
 	"strings"
+	"time"
 
 	"rampart/internal/audit"
+	"rampart/internal/auditexport"
 	"rampart/internal/model"
 	"rampart/internal/project"
 )
@@ -18,13 +20,15 @@ import (
 // a finding of that severity or worse exists (for CI).
 //
 //	rampart audit [-s Name files...] [-c files...] [-j counters.json]
-//	               [-v auto|<vendor>] [-rules FILE] [--json]
+//	               [-v auto|<vendor>] [-rules FILE] [--json|--csv|--pdf] [-o FILE]
+//	               [--severity S] [--category C] [--search TEXT]
 //	               [--fail-on critical|high|medium|low|info]
 func runAudit(args []string) int {
 	var siteGroups [][]string
 	var configArgs []string
 	counters, vendor, rulesPath := "", "auto", ""
-	asJSON := false
+	format, outPath := "", ""
+	var filter auditexport.Filter
 	failOn := ""
 
 	takeValues := func(i *int, name string) []string {
@@ -79,9 +83,17 @@ func runAudit(args []string) int {
 		case strings.HasPrefix(a, "-rules=") || strings.HasPrefix(a, "--rules="):
 			rulesPath = strings.SplitN(a, "=", 2)[1]
 			i++
-		case a == "--json":
-			asJSON = true
+		case a == "--json" || a == "--csv" || a == "--pdf":
+			format = a[2:]
 			i++
+		case a == "-o" || a == "--output" || a == "--out":
+			outPath = takeOne(&i, a)
+		case a == "--severity":
+			filter.Severity = takeOne(&i, a)
+		case a == "--category":
+			filter.Category = takeOne(&i, a)
+		case a == "--search":
+			filter.Search = takeOne(&i, a)
 		case a == "--fail-on":
 			failOn = takeOne(&i, a)
 		case strings.HasPrefix(a, "--fail-on="):
@@ -133,15 +145,39 @@ func runAudit(args []string) int {
 		}
 	}
 
-	if asJSON {
-		out := map[string]any{
-			"rules_version":  rs.Version,
-			"rules_warnings": rs.Warnings,
-			"sites":          results,
+	if format != "" {
+		rep := &auditexport.Report{
+			Generated:     time.Now().UTC().Format("2006-01-02 15:04:05 UTC"),
+			Version:       version,
+			RulesVersion:  rs.Version,
+			RulesWarnings: rs.Warnings,
+			Filter:        filter,
 		}
-		data, _ := json.MarshalIndent(out, "", " ")
-		os.Stdout.Write(data)
-		fmt.Println()
+		for i, res := range results {
+			rep.Sites = append(rep.Sites, auditexport.Site{
+				Site: res.Site, Vendor: res.Vendor,
+				ConfigDate: top.Sites[i].Meta.ConfigDate,
+				Findings:   filter.Apply(res.Findings),
+				Data:       &top.Sites[i],
+			})
+		}
+		var buf bytes.Buffer
+		if err := auditexport.Write(&buf, format, rep); err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			return 1
+		}
+		if outPath == "" && format == "pdf" {
+			fmt.Fprintln(os.Stderr, "error: --pdf needs -o FILE")
+			return 2
+		}
+		if outPath != "" {
+			if err := os.WriteFile(outPath, buf.Bytes(), 0o644); err != nil {
+				fmt.Fprintln(os.Stderr, "error:", err)
+				return 1
+			}
+		} else {
+			os.Stdout.Write(buf.Bytes())
+		}
 	} else {
 		for _, res := range results {
 			fmt.Printf("== %s (%s): %d findings ==\n", res.Site, res.Vendor, len(res.Findings))

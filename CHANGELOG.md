@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 
 ## [Unreleased]
 
+### Added
+- Export of the config audit as PDF, CSV or JSON from the Audit section of a site and from the new review-wide Audit view. The export follows the table filters. Server: `POST /api/audit/export`; CLI: `rampart audit --json|--csv|--pdf [-o FILE] [--severity S] [--category C] [--search TEXT]`.
+- With two or more sites, the overview now has a sidebar with an **Audit** entry that lists the findings of all sites, including the cross-site findings, with a site filter. The PDF export starts with the logo and a per-site overview table of findings by severity.
+
 ### Changed
 - New logo mark (arc and dot) in the top bar and as favicon, with a dark and a light variant that follow the theme.
 
