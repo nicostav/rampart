@@ -461,19 +461,6 @@ func orStr(a, b string) string {
 	return b
 }
 
-func countText(c map[string]int) string {
-	var p []string
-	for _, s := range sevOrder {
-		if c[s] > 0 {
-			p = append(p, fmt.Sprintf("%d %s", c[s], s))
-		}
-	}
-	if len(p) == 0 {
-		return "none"
-	}
-	return strings.Join(p, ", ")
-}
-
 // emitPDF serialises the objects: 1 catalog, 2 pages, 3/4 fonts, 5 info,
 // 6/7 the logo (RGB + soft mask), then a content stream + page object per page.
 func emitPDF(w io.Writer, pages []*page, generated string) error {

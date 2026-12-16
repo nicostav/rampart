@@ -257,7 +257,7 @@ func TestPDFPaginationAndHostileText(t *testing.T) {
 		t.Error("table header missing")
 	}
 	// text goes out as hex strings, so parentheses/backslashes can't break the stream
-	if strings.Count(string(b.Bytes()), "endobj") < 6 {
+	if strings.Count(b.String(), "endobj") < 6 {
 		t.Error("too few objects")
 	}
 }
