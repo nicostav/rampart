@@ -185,10 +185,49 @@ func TestPDFStructure(t *testing.T) {
 		}
 	}
 	txt := pdfText(t, data)
-	for _, want := range []string{"Rampart - config audit", "Any to any", "HQ (mikrotik) - 2 findings", "BR (fortigate) - 0 findings", "No findings.", "Page 1 of 1"} {
+	for _, want := range []string{"Rampart", "Config audit report", "Overview", "All sites", "TOTAL", "CRITICAL", "HQ (mikrotik)", "2 findings", "BR (fortigate)", "Any to any", "No findings.", "Page 1 of 1"} {
 		if !strings.Contains(txt, want) {
 			t.Errorf("PDF text lacks %q", want)
 		}
+	}
+}
+
+func TestRefLabel(t *testing.T) {
+	d := &model.Site{
+		Policies:  []model.Policy{{ID: "3", Name: "Allow web"}, {ID: "4", Chain: "forward"}, {ID: "5"}},
+		Addresses: map[string]model.Address{"net": {Type: "ipmask", Kind: "address"}},
+		Zones:     []*model.Zone{{Name: "wan1", Kind: "wan"}},
+	}
+	for ref, want := range map[string]string{
+		"policy:3":        "policy:3 · Allow web",
+		"policy:4":        "policy:4 · forward rule",
+		"policy:5":        "policy:5 · (no name)",
+		"policy:9":        "policy:9",
+		"object:net":      "object:net · ipmask",
+		"zone:wan1":       "zone:wan1 · WAN",
+		"setting:ip/http": "setting:ip/http",
+		"":                "",
+	} {
+		if got := RefLabel(ref, d); got != want {
+			t.Errorf("RefLabel(%q) = %q, want %q", ref, got, want)
+		}
+	}
+	if RefLabel("policy:3", nil) != "policy:3" {
+		t.Error("nil data must leave the ref unchanged")
+	}
+}
+
+func TestPDFHasLogo(t *testing.T) {
+	var b bytes.Buffer
+	if err := WritePDF(&b, sample()); err != nil {
+		t.Fatal(err)
+	}
+	data := b.Bytes()
+	if !bytes.Contains(data, []byte("/Subtype /Image /Width 256 /Height 256")) || !bytes.Contains(data, []byte("/SMask 7 0 R")) {
+		t.Error("logo image missing")
+	}
+	if lg := loadLogo(); lg == nil || len(lg.rgb) != 256*256*3 || len(lg.alpha) != 256*256 {
+		t.Fatal("embedded logo does not decode to 256x256")
 	}
 }
 

@@ -66,12 +66,13 @@ func (s *Server) handleAuditExport(w http.ResponseWriter, r *http.Request) {
 		RulesWarnings: rs.Warnings,
 		Filter:        body.Filter,
 	}
-	for _, sd := range siteData {
+	for i, sd := range siteData {
 		rep.Sites = append(rep.Sites, auditexport.Site{
 			Site:       sd.ID,
 			Vendor:     sd.Meta.Vendor,
 			ConfigDate: sd.Meta.ConfigDate,
 			Findings:   body.Filter.Apply(audits[sd.ID]),
+			Data:       &siteData[i],
 		})
 	}
 	var buf bytes.Buffer

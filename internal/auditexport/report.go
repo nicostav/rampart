@@ -23,6 +23,51 @@ type Site struct {
 	Vendor     string          `json:"vendor"`
 	ConfigDate string          `json:"config_date,omitempty"`
 	Findings   []model.Finding `json:"findings"`
+	// Data is the parsed site; the PDF uses it to name what a finding refers
+	// to (policy name, object type, zone kind), like the UI's audit table.
+	Data *model.Site `json:"-"`
+}
+
+var kindLabel = map[string]string{"internal": "internal", "wan": "WAN", "ipsec": "IPsec tunnel", "sslvpn": "SSL-VPN", "wireguard": "WireGuard"}
+
+// RefLabel is the reference as the UI's audit table shows it: policy:<id>
+// gets the policy name, object:<name> its type, zone:<name> its kind. Other
+// refs, or any ref when data is nil or has no match, are returned unchanged.
+// Same logic as auditRefLink in web/static/app.js.
+func RefLabel(ref string, d *model.Site) string {
+	kind, val, ok := strings.Cut(ref, ":")
+	if d == nil || !ok || val == "" {
+		return ref
+	}
+	switch kind {
+	case "policy":
+		for _, p := range d.Policies {
+			if p.ID != val {
+				continue
+			}
+			switch {
+			case p.Name != "":
+				return ref + " · " + p.Name
+			case p.Chain != "":
+				return ref + " · " + p.Chain + " rule"
+			}
+			return ref + " · (no name)"
+		}
+	case "object":
+		if a, ok := d.Addresses[val]; ok {
+			return ref + " · " + orStr(a.Type, a.Kind)
+		}
+		if s, ok := d.Services[val]; ok {
+			return ref + " · " + s.Kind
+		}
+	case "zone":
+		for _, z := range d.Zones {
+			if z != nil && z.Name == val {
+				return ref + " · " + orStr(kindLabel[z.Kind], z.Kind)
+			}
+		}
+	}
+	return ref
 }
 
 // Report is what gets rendered. Filter describes what was applied (for the

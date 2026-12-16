@@ -32,7 +32,7 @@ read the firewall can export (`POST /api/audit/export`, same authorization as `/
 - **CSV**: one row per finding, columns `site, vendor, severity, category, rule, title, detail,
   reference, related, cis`. Cells that start with `=`, `+`, `-`, `@`, a tab or a carriage return
   get a leading `'`, because config text is untrusted and spreadsheets would run it as a formula.
-- **PDF**: A4 landscape report with a summary header, one table per site and page numbers. It is
+- **PDF**: A4 landscape report with a summary header, logo, an overview table (findings per severity for each site), one table per site (the reference column names the policy, object type or zone kind, as the UI does) and page numbers. It is
   written without dependencies using the standard Helvetica fonts, so characters outside Latin-1
   (plus common punctuation) appear as `?`.
 

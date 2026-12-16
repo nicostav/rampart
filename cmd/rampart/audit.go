@@ -158,6 +158,7 @@ func runAudit(args []string) int {
 				Site: res.Site, Vendor: res.Vendor,
 				ConfigDate: top.Sites[i].Meta.ConfigDate,
 				Findings:   filter.Apply(res.Findings),
+				Data:       &top.Sites[i],
 			})
 		}
 		var buf bytes.Buffer
