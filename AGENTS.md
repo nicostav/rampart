@@ -43,6 +43,7 @@ The image defaults to `FW_ADDR=0.0.0.0:8000`, has its own `HEALTHCHECK`, and set
 (`--read-only --cap-drop ALL …`) are passed by whoever runs it, not baked in.
 
 ```bash
+scripts/screenshots.sh                                          # regenerate assets/*.png (README screenshots) from the demo tenant: app image + Playwright container, host net; what is shot is listed in scripts/screenshots/shoot.mjs (UI selectors and the trace query depend on the demo data: update both together)
 scripts/smoke.sh                                                # build rampart:smoke + end-to-end check via docker run (host net default; SMOKE_NETWORK=bridge)
 cp .env.example .env && vim .env                                # set FW_ADMIN_PASSWORD (first start auto-creates admin)
 docker compose -f docker-compose.yml -f compose.dev.yaml up -d --build   # dev: builds here, host networking (sandbox has no bridge/veth)

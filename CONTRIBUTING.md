@@ -37,6 +37,9 @@ for f in web/static/*.js; do node --check "$f"; done
 # end-to-end check: builds an image and exercises it with docker run
 scripts/smoke.sh
 
+# regenerate the README screenshots in assets/ from the demo data (Docker + Playwright)
+scripts/screenshots.sh
+
 # run the app for manual testing
 cp .env.example .env    # set FW_ADMIN_PASSWORD
 docker compose -f docker-compose.yml -f compose.dev.yaml up -d --build
