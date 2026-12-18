@@ -25,7 +25,7 @@ RUN if [ "$RUN_TESTS" = "1" ]; then go test ./...; fi
 # timetzdata embeds the zone database so TZ works in the scratch image
 RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} go build -trimpath -tags timetzdata \
       -ldflags="-s -w -X main.version=${VERSION}" -o /out/rampart ./cmd/rampart \
- && mkdir -p /data && chown 65534:65534 /data
+ && mkdir -p /data /backups && chown 65534:65534 /data /backups
 
 FROM scratch
 ARG VERSION=dev
@@ -40,6 +40,8 @@ COPY --from=build /src/web /app/web
 # /data keeps its 65534 ownership when a named volume is first mounted there
 # (COPY resets ownership, hence --chown)
 COPY --from=build --chown=65534:65534 /data /data
+# empty mount point for scheduled backups (FW_BACKUP_DIR=/backups), same ownership reasoning
+COPY --from=build --chown=65534:65534 /backups /backups
 USER 65534:65534
 WORKDIR /app
 VOLUME ["/data"]

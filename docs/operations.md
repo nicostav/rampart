@@ -18,6 +18,7 @@ and what sits in front of it, is up to you.
 | `FW_DATA` | `/data` (image), `data` otherwise | data directory used by `serve` and the CLI commands; `-data` overrides it |
 | `FW_TRUSTED_PROXIES` | none | comma-separated IPs/CIDRs of reverse proxies whose `X-Forwarded-*` is trusted |
 | `FW_COOKIE_SECURE` | `auto` | `Secure` flag of the session cookie: `auto` (only when the request is HTTPS), `always` or `never`; see [Reaching it from other devices](#reaching-it-from-other-devices) |
+| `FW_BACKUP_DIR` | unset | Directory for scheduled backups (separate volume recommended); unset = off; see [Scheduled backups](#scheduled-backups) |
 | `TZ` | `UTC` | time zone for logs and timestamps |
 
 ### Image and tags
@@ -66,6 +67,11 @@ Docker bridge networking:
 ```bash
 docker compose -f docker-compose.yml -f compose.dev.yaml up -d --build
 ```
+
+The dev override also mounts a separate volume `rampart_backups` at `/backups` and
+sets `FW_BACKUP_DIR=/backups`, so scheduled backups can be tried right away. The
+image ships `/backups` owned by the container user, which is what makes a fresh
+volume writable.
 
 ### Reaching it from other devices
 
@@ -248,7 +254,83 @@ container and replace `rampart.db` with the copy (delete `rampart.db-wal` and
 uploaded configs and password hashes; keep them as protected as the configs
 themselves.
 
+### Backup archive (CLI)
+
+`rampart backup -dir DIR` (or `FW_BACKUP_DIR`) writes
+`rampart-backup-<UTC time>.tar.gz` (mode 0600) containing a consistent snapshot of
+`rampart.db`, every upload and a `manifest.json` with sizes and SHA-256 sums. It
+can run while the server is up, e.g. `docker exec rampart /rampart backup -dir /backups`.
+Snapshot and uploads are not taken at the same instant: a file deleted in
+between leaves a database row without a file (restore reports it as a warning);
+a file uploaded in between is an unreferenced extra. A failed run leaves no
+partial archive and touches no older one. A directory on the same filesystem as
+the data prints a warning, since it does not survive loss of that disk. The
+archive holds all configs and password hashes, protect it accordingly.
+
+Restoring an archive is described under [Restore](#restore).
+
+### Scheduled backups
+
+In the web UI this is the **Backups** tab of the admin page (system admins only).
+With `FW_BACKUP_DIR` set (flag `-backup-dir`, ideally a separate volume or host
+mount, e.g. `-v /srv/rampart-backups:/backups -e FW_BACKUP_DIR=/backups`),
+`serve` writes the same archives on a schedule. Without it the feature is off and
+switching it on is refused. Scheduling is on by default (daily at 03:00, 7 copies), so
+setting `FW_BACKUP_DIR` is all it takes to start; an admin can switch it off. The location can only be set by the operator, never over
+the API. System admins (and nobody else) manage it:
+
+| Request | Meaning |
+|---|---|
+| `GET /api/admin/backup` | settings, last result, next run, running flag, `same_disk` warning, `alert` after 3 failures in a row |
+| `PUT /api/admin/backup` | `enabled`, `interval` (`6h`, `daily`, `weekly`), `time` (`HH:MM`, server time zone `TZ`), `weekday` (0 = Sunday, weekly), `keep` (1-365, default 7); unset fields stay |
+| `GET /api/admin/backups` | archives in the backup directory, newest first |
+| `POST /api/admin/backups` | start a backup now (202; one at a time, at least 10 s apart) |
+
+The next run is derived from the last successful backup, so a restart does not
+trigger one; after downtime exactly one catch-up run happens. The first run after
+setting the location is immediate. A failed run leaves older archives untouched and is retried
+after an hour; pruning to `keep` archives happens only after a successful run.
+Leftover `.partial` files from a crash are removed at start. Results appear in the
+audit log as `backup-ok` / `backup-failed`.
+
+In the compose examples `/backups` is the named volume `backups`, which lives on the
+same disk as `data`; set `FW_BACKUP_SOURCE` (in `.env`) to a host directory on another
+disk or a NAS mount, owned by uid 65534, to survive a disk failure. The panel warns
+while both share a disk.
+
 ### Restore
+
+#### From a backup archive (`rampart-backup-*.tar.gz`)
+
+Restore only with the server stopped. `restore` checks layout, sizes, hashes,
+schema version and database integrity before it touches anything. It refuses a
+data directory that already has a database or uploads unless you pass `-force`,
+which moves them to `<data>/pre-restore-<time>/` instead of deleting them.
+
+```bash
+docker stop rampart
+# list the archives (the compose examples use the volume "backups"; with
+# FW_BACKUP_SOURCE use that host path instead)
+docker run --rm -v rampart_backups:/backups alpine ls -l /backups
+
+# restore into the existing data volume, keeping what is there in pre-restore-*
+docker run --rm -v rampart_data:/data -v rampart_backups:/backups \
+  rampart:latest restore -force /backups/rampart-backup-<time>.tar.gz
+# or into a new, empty volume (no -force needed): -v rampart_restored:/data
+
+docker start rampart
+```
+
+Use the image you actually run (`docker inspect -f '{{.Config.Image}}' rampart`:
+`rampart:dev`, `nicostav/rampart:<version>`, ...), not an old local `rampart:latest`.
+An image without the `backup`/`restore` commands (older than this feature) just prints
+the help text; `docker run --rm IMAGE version` shows what an image is. The volume names carry the compose project prefix, `docker volume ls` shows them.
+With `docker run` the entrypoint is already `/rampart`, so the command starts at
+`restore`. Check afterwards that you can log in and the firewalls list is complete.
+
+#### From a volume tarball
+
+For a tarball of the whole `data` volume (made with `tar czf fw-data.tgz /data`, see the top of this section):
 
 ```bash
 docker rm -f rampart

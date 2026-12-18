@@ -21,6 +21,10 @@ services:
       - "${FW_BIND:-127.0.0.1:8000}:8000"
     volumes:
       - data:/data   # SQLite db + uploaded configs (never served over HTTP)
+      # scheduled backups (daily, 7 copies, see docs/operations.md). A named volume
+      # shares the disk with /data: set FW_BACKUP_SOURCE to a host path on another
+      # disk (writable by uid 65534) or a NAS mount for real protection
+      - ${FW_BACKUP_SOURCE:-backups}:/backups
     environment:
       # compose reads .env automatically (a missing .env is fine)
       FW_ADMIN_PASSWORD: ${FW_ADMIN_PASSWORD:-}   # first start auto-creates the admin
@@ -29,6 +33,7 @@ services:
       FW_TRUSTED_PROXIES: ${FW_TRUSTED_PROXIES:-}
       # Secure flag of the session cookie: auto (HTTPS requests only), always (behind a TLS proxy) or never
       FW_COOKIE_SECURE: ${FW_COOKIE_SECURE:-auto}
+      FW_BACKUP_DIR: /backups
       TZ: ${TZ:-UTC}
     read_only: true
     cap_drop: [ALL]
@@ -39,3 +44,4 @@ services:
 
 volumes:
   data:
+  backups:

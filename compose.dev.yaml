@@ -17,5 +17,14 @@ services:
     image: rampart:dev
     network_mode: host
     ports: !reset []   # ignored in host mode
+    # scheduled backups are always available here: a separate named volume, so
+    # the Backups tab works out of the box. Inspect it with
+    #   docker run --rm -v rampart_backups:/b alpine ls -l /b
+    volumes:
+      - backups:/backups
     environment:
       FW_ADDR: ${FW_ADDR:-127.0.0.1:8000}
+      FW_BACKUP_DIR: /backups
+
+volumes:
+  backups:

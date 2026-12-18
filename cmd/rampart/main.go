@@ -12,6 +12,7 @@
 //	rampart serve [-addr 127.0.0.1:8000] [-data data/]
 //	rampart init-admin -name admin   (phase 3)
 //	rampart list-users | reset-password | set-system-admin   (recovery, see users.go)
+//	rampart backup | restore   (see backup.go)
 //	rampart load-demo | remove-demo   (synthetic demo tenant, see demo.go)
 package main
 
@@ -53,6 +54,10 @@ func main() {
 		code = runLoadDemo(os.Args[2:])
 	case "remove-demo":
 		code = runRemoveDemo(os.Args[2:])
+	case "backup":
+		code = runBackup(os.Args[2:])
+	case "restore":
+		code = runRestore(os.Args[2:])
 	case "version":
 		fmt.Println("rampart", version)
 	case "healthcheck":
@@ -78,6 +83,8 @@ Usage:
   rampart set-system-admin  recovery: grant/revoke the system admin role [-name NAME [-off] -data DIR]
   rampart load-demo       create the "Demo" tenant with synthetic firewalls of every vendor   [-data DIR]
   rampart remove-demo     delete the "Demo" tenant again   [-force -data DIR]
+  rampart backup          write a backup archive (database + uploads)   [-dir DIR -data DIR; DIR defaults to FW_BACKUP_DIR]
+  rampart restore         restore an archive into the data directory (server stopped)   [-force -data DIR] ARCHIVE
   rampart version         print the build version
   rampart healthcheck     probe a running server (exit 0 = healthy; for container healthchecks)
 

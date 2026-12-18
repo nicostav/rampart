@@ -5,7 +5,7 @@
    Shared helpers live in common.js. */
 "use strict";
 
-const SECTIONS = ["tenants", "users", "audit"];
+const SECTIONS = ["tenants", "users", "audit", "backups"];
 let TENANTS = [];          // tenants shown in the Tenants table
 let USERS = [];
 let MEMBERS_TENANT = null; // tenant whose members dialog is open
@@ -20,7 +20,7 @@ function showSection() {
   if (!k) { location.href = "/dashboard.html"; return; }
   SECTIONS.forEach(s => { $("#sec-" + s).hidden = s !== k; });
   setActiveTab(k);
-  const load = { tenants: loadTenants, users: loadUsers, audit: loadAuditPage }[k];
+  const load = { tenants: loadTenants, users: loadUsers, audit: loadAuditPage, backups: loadBackups }[k];
   load().catch(e => { if (e.message !== "unauthorized") toast(e.message, "err"); });
 }
 
@@ -463,6 +463,103 @@ async function loadAudit(reset) {
   $("#audit-more").hidden = !AUDIT.next;
 }
 
+// ---------------------------------------------------------------- backups
+let BACKUP_TIMER = null;
+
+const fmtBytes = n => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KiB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MiB` : `${(n / 1073741824).toFixed(2)} GiB`;
+
+async function loadBackups() {
+  clearTimeout(BACKUP_TIMER);
+  const [v, list] = await Promise.all([apiJSON("/api/admin/backup"), apiJSON("/api/admin/backups")]);
+  renderBackups(v, list);
+  // while a run is going (scheduled or started here) follow it until it ends
+  if (v.running && !$("#sec-backups").hidden) BACKUP_TIMER = setTimeout(() => loadBackups().catch(() => {}), 2000);
+}
+
+function renderBackups(v, list) {
+  const s = v.settings;
+  $("#backup-run").disabled = !v.configured || v.running;
+  $("#backup-run").textContent = v.running ? "Running…" : "Run now";
+  const alerts = $("#backup-alerts");
+  alerts.replaceChildren();
+  const flag = (cls, text) => { const p = el("p", "badge " + cls, text); alerts.append(p); };
+  if (!v.configured) flag("warning", "Off: FW_BACKUP_DIR is not set on the server");
+  if (v.alert) flag("error", `The last ${v.status.failures} backups failed`);
+  if (v.same_disk) flag("warning", "The backup location is on the same disk as the data");
+
+  const kv = $("#backup-status");
+  kv.replaceChildren();
+  const row = (k, val, cls) => { kv.append(el("dt", null, k), el("dd", cls || null, val)); };
+  row("Location", v.configured ? v.dir : "not set", v.configured ? "mono" : "muted");
+  const st = v.status;
+  row("Last backup", st.last_success && !st.last_success.startsWith("0001")
+    ? `${fmtTime(st.last_success)} · ${fmtBytes(st.last_size || 0)} · ${st.last_name}` : "never", "mono");
+  if (st.last_error) row("Last error", `${fmtTime(st.last_error_time)} · ${st.last_error}`, "mono");
+  row("Next run", s.enabled && v.next_run ? fmtTime(v.next_run) : "not scheduled", "mono");
+
+  $("#backup-enabled").checked = s.enabled;
+  $("#backup-interval").value = s.interval;
+  $("#backup-weekday").value = String(s.weekday);
+  $("#backup-time").value = s.time;
+  $("#backup-keep").value = s.keep;
+  $("#backup-enabled").disabled = !v.configured && !s.enabled;
+  syncBackupForm();
+
+  const tb = $("#backup-table tbody");
+  tb.replaceChildren();
+  if (!list.length) {
+    const tr = el("tr");
+    const td = el("td", "muted", "No backups yet.");
+    td.colSpan = 3;
+    tr.append(td);
+    tb.append(tr);
+  }
+  for (const f of list) {
+    const tr = el("tr");
+    tr.append(el("td", "mono", f.name), el("td", "num", fmtBytes(f.size)), el("td", "mono time", fmtTime(f.modified)));
+    tb.append(tr);
+  }
+}
+
+// show only the fields the chosen interval uses
+function syncBackupForm() {
+  const i = $("#backup-interval").value;
+  $("#backup-time-wrap").hidden = i === "6h";
+  $("#backup-weekday-wrap").hidden = i !== "weekly";
+}
+
+async function saveBackup(e) {
+  e.preventDefault();
+  setError("#backup-error");
+  const btn = $("#backup-save");
+  btn.disabled = true;
+  try {
+    await apiJSON("/api/admin/backup", jsonReq("PUT", {
+      enabled: $("#backup-enabled").checked,
+      interval: $("#backup-interval").value,
+      time: $("#backup-time").value || "03:00",
+      weekday: parseInt($("#backup-weekday").value, 10),
+      keep: parseInt($("#backup-keep").value, 10),
+    }));
+    toast("backup settings saved");
+    await loadBackups();
+  } catch (x) {
+    setError("#backup-error", x.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function runBackupNow() {
+  setError("#backup-error");
+  try {
+    await apiJSON("/api/admin/backups", { method: "POST" });
+    await loadBackups();
+  } catch (x) {
+    setError("#backup-error", x.message);
+  }
+}
+
 // ---------------------------------------------------------------- wiring
 (async () => {
   try {
@@ -471,7 +568,7 @@ async function loadAudit(reset) {
     return; // api() already redirected to login
   }
   const acc = adminAccess();
-  if (!acc.tenants && !acc.users && !acc.audit) { location.href = "/dashboard.html"; return; }
+  if (!acc.tenants && !acc.users && !acc.audit && !acc.backups) { location.href = "/dashboard.html"; return; }
   initTopbar(null);
 
   // tenants
@@ -523,6 +620,11 @@ async function loadAudit(reset) {
     $(id).addEventListener("keydown", e => { if (e.key === "Enter") $("#audit-apply").click(); });
   }
   $("#audit-tenant").addEventListener("change", () => $("#audit-apply").click());
+
+  // backups
+  $("#backup-form").addEventListener("submit", saveBackup);
+  $("#backup-interval").addEventListener("change", syncBackupForm);
+  $("#backup-run").addEventListener("click", runBackupNow);
 
   window.addEventListener("hashchange", showSection);
   showSection();

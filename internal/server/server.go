@@ -42,6 +42,7 @@ type Server struct {
 	cookieSecure  CookieSecure       // when the session cookie gets the Secure flag (default: auto)
 	fwLocksMu     sync.Mutex         // guards fwLocks
 	fwLocks       map[string]*fwLock // firewall id -> lock; present only while held or awaited
+	backup        backupState        // scheduled backups (backup_sched.go)
 	version       string             // build version shown in the About dialog ("dev" when unstamped)
 }
 
@@ -89,6 +90,12 @@ func (s *Server) Handler() http.Handler {
 	authed.HandleFunc("POST /api/tenants/{tid}/members", s.handleAddMember)
 	authed.HandleFunc("PATCH /api/tenants/{tid}/members/{uid}", s.handleUpdateMember)
 	authed.HandleFunc("DELETE /api/tenants/{tid}/members/{uid}", s.handleRemoveMember)
+
+	// scheduled backups: platform data (all tenants), system admins only
+	authed.HandleFunc("GET /api/admin/backup", s.requireSystemAdmin(s.handleBackupStatus))
+	authed.HandleFunc("PUT /api/admin/backup", s.requireSystemAdmin(s.handleBackupSettings))
+	authed.HandleFunc("GET /api/admin/backups", s.requireSystemAdmin(s.handleBackupList))
+	authed.HandleFunc("POST /api/admin/backups", s.requireSystemAdmin(s.handleBackupRun))
 
 	authed.HandleFunc("GET /api/firewalls", s.handleListFirewalls)
 	authed.HandleFunc("POST /api/firewalls", s.handleCreateFirewall)
@@ -199,6 +206,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	stop := make(chan struct{})
 	defer close(stop)
 	go s.housekeeping(stop, time.Hour)
+	go s.backupLoop(stop)
 
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()
@@ -217,6 +225,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	if err := <-errc; err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
+	s.backup.wg.Wait() // let a running backup finish before the store is closed
 	return nil
 }
 

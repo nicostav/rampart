@@ -88,7 +88,11 @@ const jsonReq = (method, body) => ({
 
 function toast(msg, kind = "ok") {
   let t = $("#toast");
-  if (!t) { t = el("div", "toast"); t.id = "toast"; t.hidden = true; document.body.append(t); }
+  if (!t) {
+    t = el("div", "toast"); t.id = "toast"; t.hidden = true;
+    t.setAttribute("role", "status"); // announced by screen readers
+    document.body.append(t);
+  }
   t.textContent = msg;
   t.className = "toast " + kind;
   t.hidden = false;
@@ -267,12 +271,13 @@ function adminAccess() {
     tenants: ME.system_admin || adminTenants.length > 0,
     users: !!ME.system_admin,
     audit: ME.system_admin || adminTenants.length > 0,
+    backups: !!ME.system_admin,
     adminTenants,
   };
 }
 
 // initTopbar fills the constant slots: subtitle, tabs (Firewalls is always first),
-// and the password / log out buttons. active = "firewalls" | "tenants" | "users" | "audit".
+// and the password / log out buttons. active = "firewalls" | "tenants" | "users" | "audit" | "backups".
 function initTopbar(active) {
   $("#subtitle").textContent = `signed in as ${ME.name}${ME.system_admin ? " (system admin)" : ""}`;
   const nav = $("nav.tabs");
@@ -289,6 +294,7 @@ function initTopbar(active) {
   if (acc.tenants) tab("tenants", "Tenants", "/admin.html#tenants");
   if (acc.users) tab("users", "Users", "/admin.html#users");
   if (acc.audit) tab("audit", "Audit log", "/admin.html#audit");
+  if (acc.backups) tab("backups", "Backups", "/admin.html#backups");
 
   const side = $(".topbar-side");
   const pw = el("button", "ghost", "Password");

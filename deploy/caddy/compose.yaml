@@ -19,6 +19,8 @@ name: rampart-caddy
 #                      acme (Let's Encrypt; public DNS name + ports 80/443 reachable)
 #                      or file (./certs/fullchain.pem + ./certs/privkey.pem)
 #   RAMPART_HTTP_PORT / RAMPART_HTTPS_PORT   default 80 / 443
+#   FW_BACKUP_SOURCE   where scheduled backups go: a host path on another disk (owned
+#                      by uid 65534) or a named volume (default: volume "backups")
 #
 # Requires Docker bridge networking and a rampart image: pull the published one
 # via RAMPART_IMAGE or build it (see ../../docker-compose.yml).
@@ -29,11 +31,13 @@ services:
     restart: unless-stopped
     volumes:
       - data:/data
+      - ${FW_BACKUP_SOURCE:-backups}:/backups   # scheduled backups; host path on another disk recommended
     environment:
       FW_ADMIN_PASSWORD: ${FW_ADMIN_PASSWORD:-}
       FW_ADMIN_NAME: ${FW_ADMIN_NAME:-}
       # trust exactly the Caddy container (fixed address below), nothing else
       FW_TRUSTED_PROXIES: 172.30.88.2
+      FW_BACKUP_DIR: /backups
       TZ: ${TZ:-UTC}
     networks:
       - proxy
@@ -88,5 +92,6 @@ networks:
 
 volumes:
   data:
+  backups:
   caddy-data:
   caddy-config:

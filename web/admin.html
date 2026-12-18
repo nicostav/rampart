@@ -103,6 +103,54 @@
           </section>
         </section>
 
+        <!-- ===== Backups (system admin) ===== -->
+        <section id="sec-backups" hidden>
+          <div class="dash-toolbar">
+            <h2>Backups</h2>
+            <div class="dash-actions">
+              <button id="backup-run" class="primary" type="button">Run now</button>
+            </div>
+          </div>
+          <section>
+            <div id="backup-alerts" class="backup-alerts" role="status"></div>
+            <dl id="backup-status" class="kv"></dl>
+            <form id="backup-form" class="backup-form">
+              <label class="check"><input id="backup-enabled" type="checkbox"> Scheduled backups</label>
+              <label>Interval
+                <select id="backup-interval" aria-label="Interval">
+                  <option value="6h">Every 6 hours</option>
+                  <option value="daily">Daily</option>
+                  <option value="weekly">Weekly</option>
+                </select>
+              </label>
+              <label id="backup-weekday-wrap">Day
+                <select id="backup-weekday" aria-label="Day of the week">
+                  <option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option>
+                  <option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option>
+                  <option value="0">Sunday</option>
+                </select>
+              </label>
+              <label id="backup-time-wrap">Time (server time)
+                <input id="backup-time" type="time" required aria-label="Time of day">
+              </label>
+              <label>Copies to keep
+                <input id="backup-keep" type="number" min="1" max="365" required aria-label="Copies to keep">
+              </label>
+              <button type="submit" class="primary" id="backup-save">Save</button>
+            </form>
+            <div class="dialog-error" id="backup-error" role="alert"></div>
+          </section>
+          <section>
+            <h3>Archives</h3>
+            <div class="table-wrap">
+              <table id="backup-table" class="admin-table">
+                <thead><tr><th>Name</th><th class="num">Size</th><th>Created</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
       </main>
       </div>
     </div>
