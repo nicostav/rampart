@@ -13,6 +13,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 - Failed logins: the audit log records the typed name only for existing accounts or for names that look like a username (at most 32 characters, no whitespace or control characters). Anything else is logged as "(unknown user)", so a password pasted into the name field no longer ends up in the log. The login response is unchanged.
 - New logo mark (arc and dot) in the top bar and as favicon, with a dark and a light variant that follow the theme.
 
+### Fixed
+- An upload or a firewall update that waited for the per-firewall lock while the firewall was deleted now answers 404 instead of recreating its upload directory; updating the active file now takes the same lock as uploads and file deletes. The lock table no longer grows with every firewall ever created.
+
 ## [0.2.0] - 2026-12-15
 
 ### Added
