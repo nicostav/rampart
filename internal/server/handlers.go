@@ -18,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"rampart/internal/audit"
@@ -131,7 +132,13 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	releaseScrypt()
 	// disabled accounts get the same answer as a wrong password
 	if u == nil || !ok || u.Disabled {
-		s.Store.Audit(truncate(body.Name, 64), "login-failed", ip)
+		who := "(unknown user)"
+		if u != nil {
+			who = u.Name
+		} else if looksLikeUserName(body.Name) {
+			who = body.Name
+		}
+		s.Store.Audit(who, "login-failed", ip)
 		writeErr(w, http.StatusUnauthorized, "invalid name or password")
 		return
 	}
@@ -875,6 +882,21 @@ func sha256Sum(s string) string {
 }
 
 // truncate shortens s to at most n bytes without splitting a UTF-8 rune.
+// maxLoggedUnknownName bounds the typed name of an unknown account that is
+// written to the audit log.
+const maxLoggedUnknownName = 32
+
+// looksLikeUserName reports whether a typed name that matches no account may
+// be logged as typed (guessed names such as "admin" or "root" stay visible).
+// Anything longer, with whitespace or odd characters is more likely a pasted
+// password or junk and is logged as "(unknown user)" instead.
+func looksLikeUserName(n string) bool {
+	if !validUserName(n) || utf8.RuneCountInString(n) > maxLoggedUnknownName {
+		return false
+	}
+	return !strings.ContainsFunc(n, unicode.IsSpace)
+}
+
 func truncate(s string, n int) string {
 	if len(s) <= n {
 		return s
