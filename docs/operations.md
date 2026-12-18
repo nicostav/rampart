@@ -321,8 +321,10 @@ docker run --rm -v rampart_data:/data -v rampart_backups:/backups \
 docker start rampart
 ```
 
-Use the image you run (`rampart:latest`, `rampart:dev` or `nicostav/rampart:<version>`);
-the volume names carry the compose project prefix, `docker volume ls` shows them.
+Use the image you actually run (`docker inspect -f '{{.Config.Image}}' rampart`:
+`rampart:dev`, `nicostav/rampart:<version>`, ...), not an old local `rampart:latest`.
+An image without the `backup`/`restore` commands (older than this feature) just prints
+the help text; `docker run --rm IMAGE version` shows what an image is. The volume names carry the compose project prefix, `docker volume ls` shows them.
 With `docker run` the entrypoint is already `/rampart`, so the command starts at
 `restore`. Check afterwards that you can log in and the firewalls list is complete.
 
