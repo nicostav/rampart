@@ -124,4 +124,4 @@ before trusting a result. More in [docs/how-it-works.md](docs/how-it-works.md).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The name "Rampart" and the logo are not licensed for use as the identity of a derived product. Bundled fonts are under the SIL OFL 1.1, see [web/static/fonts/LICENSES.md](web/static/fonts/LICENSES.md).

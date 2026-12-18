@@ -1,5 +1,5 @@
 /* Self-hosted faces (CSP: font-src 'self'). Inter = UI, Source Serif 4 = titles/headings, IBM Plex Mono = identifiers.
-   Inter and Source Serif 4: SIL Open Font License 1.1, see fonts/LICENSE-*.txt. Files from @fontsource (Inter 5.3.1, Source Serif 4 5.3.2). */
+   All three: SIL Open Font License 1.1, see fonts/LICENSE-*.txt and fonts/LICENSES.md. Files from @fontsource (Inter 5.3.1, Source Serif 4 5.3.2, IBM Plex Mono). */
 @font-face {
   font-family: 'Inter';
   font-style: normal;
