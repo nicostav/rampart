@@ -269,6 +269,7 @@ unless `-force`, which moves them to `<data>/pre-restore-<time>/`.
 
 ### Scheduled backups
 
+In the web UI this is the **Backups** tab of the admin page (system admins only).
 With `FW_BACKUP_DIR` set (flag `-backup-dir`, ideally a separate volume or host
 mount, e.g. `-v /srv/rampart-backups:/backups -e FW_BACKUP_DIR=/backups`),
 `serve` writes the same archives on a schedule. Without it the feature is off and

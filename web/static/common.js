@@ -267,12 +267,13 @@ function adminAccess() {
     tenants: ME.system_admin || adminTenants.length > 0,
     users: !!ME.system_admin,
     audit: ME.system_admin || adminTenants.length > 0,
+    backups: !!ME.system_admin,
     adminTenants,
   };
 }
 
 // initTopbar fills the constant slots: subtitle, tabs (Firewalls is always first),
-// and the password / log out buttons. active = "firewalls" | "tenants" | "users" | "audit".
+// and the password / log out buttons. active = "firewalls" | "tenants" | "users" | "audit" | "backups".
 function initTopbar(active) {
   $("#subtitle").textContent = `signed in as ${ME.name}${ME.system_admin ? " (system admin)" : ""}`;
   const nav = $("nav.tabs");
@@ -289,6 +290,7 @@ function initTopbar(active) {
   if (acc.tenants) tab("tenants", "Tenants", "/admin.html#tenants");
   if (acc.users) tab("users", "Users", "/admin.html#users");
   if (acc.audit) tab("audit", "Audit log", "/admin.html#audit");
+  if (acc.backups) tab("backups", "Backups", "/admin.html#backups");
 
   const side = $(".topbar-side");
   const pw = el("button", "ghost", "Password");
