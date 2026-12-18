@@ -405,7 +405,14 @@ func extractBackup(archive, staging string) (*BackupManifest, error) {
 		if _, dup := got[h.Name]; dup {
 			return nil, fmt.Errorf("duplicate entry %q in the archive", h.Name)
 		}
+		// belt and braces on top of validBackupPath: the target must stay inside staging
+		if strings.Contains(h.Name, "..") || !filepath.IsLocal(filepath.FromSlash(h.Name)) {
+			return nil, fmt.Errorf("unsafe path %q in the archive", h.Name)
+		}
 		dst := filepath.Join(staging, filepath.FromSlash(h.Name))
+		if !strings.HasPrefix(dst, filepath.Clean(staging)+string(os.PathSeparator)) {
+			return nil, fmt.Errorf("unsafe path %q in the archive", h.Name)
+		}
 		if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
 			return nil, err
 		}
