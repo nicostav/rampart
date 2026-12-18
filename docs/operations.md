@@ -248,6 +248,24 @@ container and replace `rampart.db` with the copy (delete `rampart.db-wal` and
 uploaded configs and password hashes; keep them as protected as the configs
 themselves.
 
+### Backup archive (CLI)
+
+`rampart backup -dir DIR` (or `FW_BACKUP_DIR`) writes
+`rampart-backup-<UTC time>.tar.gz` (mode 0600) containing a consistent snapshot of
+`rampart.db`, every upload and a `manifest.json` with sizes and SHA-256 sums. It
+can run while the server is up, e.g. `docker exec rampart /rampart backup -dir /backups`.
+Snapshot and uploads are not taken at the same instant: a file deleted in
+between leaves a database row without a file (restore reports it as a warning);
+a file uploaded in between is an unreferenced extra. A failed run leaves no
+partial archive and touches no older one. A directory on the same filesystem as
+the data prints a warning, since it does not survive loss of that disk. The
+archive holds all configs and password hashes, protect it accordingly.
+
+Restore with the server stopped: `rampart restore [-force] ARCHIVE`. It checks
+layout, sizes, hashes, schema version and database integrity before touching
+anything, and refuses a data directory that already has a database or uploads
+unless `-force`, which moves them to `<data>/pre-restore-<time>/`.
+
 ### Restore
 
 ```bash
