@@ -20,6 +20,8 @@ func runServe(args []string) int {
 		"comma-separated CIDRs/IPs of reverse proxies whose X-Forwarded-For is trusted (default: none; env FW_TRUSTED_PROXIES)")
 	cookieSecure := fs.String("cookie-secure", envOr("FW_COOKIE_SECURE", "auto"),
 		"Secure flag of the session cookie: auto (when the request is HTTPS), always or never (env FW_COOKIE_SECURE)")
+	backupDir := fs.String("backup-dir", os.Getenv("FW_BACKUP_DIR"),
+		"directory for scheduled backups; empty = scheduled backups off (env FW_BACKUP_DIR)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -78,6 +80,7 @@ func runServe(args []string) int {
 	srv.SetVersion(version)
 	srv.SetTrustedProxies(trusted)
 	srv.SetCookieSecure(cookieMode)
+	srv.SetBackupDir(*backupDir)
 	if cookieMode != server.CookieSecureAlways && len(trusted) == 0 {
 		fmt.Fprintln(os.Stderr, "[!] serving plain HTTP: the session cookie is not Secure. Keep the port on loopback, or put a TLS proxy in front")
 		fmt.Fprintln(os.Stderr, "    (FW_TRUSTED_PROXIES, optionally FW_COOKIE_SECURE=always); see docs/operations.md")

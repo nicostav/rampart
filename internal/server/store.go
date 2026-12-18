@@ -156,6 +156,11 @@ CREATE INDEX IF NOT EXISTS idx_audit_ts ON audit(ts);`)
 	},
 	// 3: tenants, memberships, account state, tenant-scoped firewalls/audit
 	migrateTenants,
+	// 4: key/value settings (scheduled backups)
+	func(tx *sql.Tx) error {
+		_, err := tx.Exec("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+		return err
+	},
 }
 
 // backupDirName is the directory (inside the data dir) that receives the

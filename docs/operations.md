@@ -18,6 +18,7 @@ and what sits in front of it, is up to you.
 | `FW_DATA` | `/data` (image), `data` otherwise | data directory used by `serve` and the CLI commands; `-data` overrides it |
 | `FW_TRUSTED_PROXIES` | none | comma-separated IPs/CIDRs of reverse proxies whose `X-Forwarded-*` is trusted |
 | `FW_COOKIE_SECURE` | `auto` | `Secure` flag of the session cookie: `auto` (only when the request is HTTPS), `always` or `never`; see [Reaching it from other devices](#reaching-it-from-other-devices) |
+| `FW_BACKUP_DIR` | unset | Directory for scheduled backups (separate volume recommended); unset = off; see [Scheduled backups](#scheduled-backups) |
 | `TZ` | `UTC` | time zone for logs and timestamps |
 
 ### Image and tags
@@ -265,6 +266,28 @@ Restore with the server stopped: `rampart restore [-force] ARCHIVE`. It checks
 layout, sizes, hashes, schema version and database integrity before touching
 anything, and refuses a data directory that already has a database or uploads
 unless `-force`, which moves them to `<data>/pre-restore-<time>/`.
+
+### Scheduled backups
+
+With `FW_BACKUP_DIR` set (flag `-backup-dir`, ideally a separate volume or host
+mount, e.g. `-v /srv/rampart-backups:/backups -e FW_BACKUP_DIR=/backups`),
+`serve` writes the same archives on a schedule. Without it the feature is off and
+enabling it is refused. The location can only be set by the operator, never over
+the API. System admins (and nobody else) manage it:
+
+| Request | Meaning |
+|---|---|
+| `GET /api/admin/backup` | settings, last result, next run, running flag, `same_disk` warning, `alert` after 3 failures in a row |
+| `PUT /api/admin/backup` | `enabled`, `interval` (`6h`, `daily`, `weekly`), `time` (`HH:MM`, server time zone `TZ`), `weekday` (0 = Sunday, weekly), `keep` (1-365, default 7); unset fields stay |
+| `GET /api/admin/backups` | archives in the backup directory, newest first |
+| `POST /api/admin/backups` | start a backup now (202; one at a time, at least 10 s apart) |
+
+The next run is derived from the last successful backup, so a restart does not
+trigger one; after downtime exactly one catch-up run happens. The first run after
+enabling is immediate. A failed run leaves older archives untouched and is retried
+after an hour; pruning to `keep` archives happens only after a successful run.
+Leftover `.partial` files from a crash are removed at start. Results appear in the
+audit log as `backup-ok` / `backup-failed`.
 
 ### Restore
 
