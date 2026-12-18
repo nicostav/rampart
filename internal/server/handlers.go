@@ -398,6 +398,13 @@ func (s *Server) handleUpdateFirewall(w http.ResponseWriter, r *http.Request) {
 	if fw == nil {
 		return
 	}
+	// the file list read below must not change under us (a concurrent file
+	// delete could leave active_file pointing at a removed file)
+	fw, unlock := s.lockedFW(w, fw)
+	if fw == nil {
+		return
+	}
+	defer unlock()
 	var body struct {
 		Name       string  `json:"name"`
 		Vendor     string  `json:"vendor"`
@@ -504,7 +511,10 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 
 	// one writer per firewall: concurrent uploads/deletes of the same file
 	// must not interleave (and the quotas below must see a stable file set)
-	unlock := s.lockFW(fw.ID)
+	fw, unlock := s.lockedFW(w, fw)
+	if fw == nil {
+		return // deleted while this request waited for the lock
+	}
 	dir := s.Store.uploadDir(fw.ID)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		unlock()
@@ -661,13 +671,57 @@ func uploadReadError(err error) (int, string) {
 	return http.StatusInternalServerError, "write failed"
 }
 
-// lockFW serializes mutations (upload, delete) of one firewall's files.
-// It returns the unlock func.
+// fwLock is one firewall's mutation lock. refs counts the requests holding or
+// waiting for it, so the map entry can be removed when the last one is done.
+type fwLock struct {
+	mu   sync.Mutex
+	refs int
+}
+
+// lockFW serializes mutations (upload, update, delete) of one firewall's files.
+// It returns the unlock func. The entry exists only while somebody holds or
+// waits for it, so the map does not grow with every firewall ever created.
 func (s *Server) lockFW(id string) func() {
-	v, _ := s.fwLocks.LoadOrStore(id, &sync.Mutex{})
-	mu := v.(*sync.Mutex)
-	mu.Lock()
-	return mu.Unlock
+	s.fwLocksMu.Lock()
+	if s.fwLocks == nil {
+		s.fwLocks = map[string]*fwLock{}
+	}
+	l := s.fwLocks[id]
+	if l == nil {
+		l = &fwLock{}
+		s.fwLocks[id] = l
+	}
+	l.refs++
+	s.fwLocksMu.Unlock()
+
+	l.mu.Lock()
+	return func() {
+		l.mu.Unlock()
+		s.fwLocksMu.Lock()
+		if l.refs--; l.refs == 0 {
+			delete(s.fwLocks, id)
+		}
+		s.fwLocksMu.Unlock()
+	}
+}
+
+// lockedFW takes the firewall's lock and re-reads the firewall: getFW ran
+// before the lock, so a delete may have won in between. It returns nil (lock
+// released, error written) when the firewall is gone.
+func (s *Server) lockedFW(w http.ResponseWriter, fw *Firewall) (*Firewall, func()) {
+	unlock := s.lockFW(fw.ID)
+	cur, err := s.Store.GetFirewall(fw.ID)
+	if err != nil {
+		unlock()
+		writeErr(w, http.StatusInternalServerError, "db error")
+		return nil, nil
+	}
+	if cur == nil {
+		unlock()
+		writeErr(w, http.StatusNotFound, "no such firewall")
+		return nil, nil
+	}
+	return cur, unlock
 }
 
 func (s *Server) handleListFiles(w http.ResponseWriter, r *http.Request) {

@@ -37,11 +37,12 @@ type Server struct {
 	userLimiter *rateLimiter
 	// createLimiter bounds account creation by tenant admins (system admins exempt)
 	createLimiter *rateLimiter
-	rules         *audit.Store   // YAML rule set, hot-reloaded from <DataDir>/rules.yaml
-	trusted       []netip.Prefix // proxies whose X-Forwarded-For is honored (default: none)
-	cookieSecure  CookieSecure   // when the session cookie gets the Secure flag (default: auto)
-	fwLocks       sync.Map       // firewall id -> *sync.Mutex, serializes file mutations
-	version       string         // build version shown in the About dialog ("dev" when unstamped)
+	rules         *audit.Store       // YAML rule set, hot-reloaded from <DataDir>/rules.yaml
+	trusted       []netip.Prefix     // proxies whose X-Forwarded-For is honored (default: none)
+	cookieSecure  CookieSecure       // when the session cookie gets the Secure flag (default: auto)
+	fwLocksMu     sync.Mutex         // guards fwLocks
+	fwLocks       map[string]*fwLock // firewall id -> lock; present only while held or awaited
+	version       string             // build version shown in the About dialog ("dev" when unstamped)
 }
 
 // SetVersion records the build version reported by GET /api/about.

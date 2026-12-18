@@ -9,9 +9,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 - With two or more sites, the overview now has a sidebar with an **Audit** entry that lists the findings of all sites, including the cross-site findings, with a site filter. The PDF export starts with the logo and a per-site overview table of findings by severity.
 
 ### Changed
+- Before a schema migration changes an existing database, Rampart writes a copy to `backups/` in the data directory (newest three kept). If the copy cannot be written the start is refused and the database is left as it was.
 - `FW_COOKIE_SECURE` (`auto`, `always`, `never`; flag `-cookie-secure`) sets when the session cookie gets the `Secure` flag. `auto` keeps the previous behaviour (HTTPS requests only), so plain-HTTP setups keep working; `always` is for deployments behind a TLS proxy. `serve` now logs a warning when it runs without TLS and without trusted proxies.
 - Failed logins: the audit log records the typed name only for existing accounts or for names that look like a username (at most 32 characters, no whitespace or control characters). Anything else is logged as "(unknown user)", so a password pasted into the name field no longer ends up in the log. The login response is unchanged.
 - New logo mark (arc and dot) in the top bar and as favicon, with a dark and a light variant that follow the theme.
+
+### Fixed
+- An upload or a firewall update that waited for the per-firewall lock while the firewall was deleted now answers 404 instead of recreating its upload directory; updating the active file now takes the same lock as uploads and file deletes. The lock table no longer grows with every firewall ever created.
 
 ## [0.2.0] - 2026-12-15
 
