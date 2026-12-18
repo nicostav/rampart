@@ -224,7 +224,9 @@ members); a review covers at most 20 firewalls. Exceeding a limit returns HTTP
 ## Backup and reset
 
 Everything lives in the volume: `rampart.db` (users, sessions, firewalls,
-audit trail) and `uploads/<firewall_id>/`.
+audit trail), `uploads/<firewall_id>/` and `backups/` (the automatic copies of
+the database made before a schema migration, see below; they hold password
+hashes like the database).
 
 ```bash
 # backup
