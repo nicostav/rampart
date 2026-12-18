@@ -678,7 +678,6 @@ a.btn-primary, a.btn-primary:hover { color: var(--text-on-brand); text-decoratio
 .backup-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 18px; margin-bottom: 6px; }
 .backup-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .backup-form label.check { flex-direction: row; align-items: center; gap: 8px; }
-.backup-form label.check input { width: auto; accent-color: var(--brand); }
 .backup-form input[type=number] { width: 90px; }
 .backup-form [hidden] { display: none; }
 #sec-backups h3 { margin: var(--space-4) 0 var(--space-2); }
