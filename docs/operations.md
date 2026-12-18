@@ -267,10 +267,7 @@ partial archive and touches no older one. A directory on the same filesystem as
 the data prints a warning, since it does not survive loss of that disk. The
 archive holds all configs and password hashes, protect it accordingly.
 
-Restore with the server stopped: `rampart restore [-force] ARCHIVE`. It checks
-layout, sizes, hashes, schema version and database integrity before touching
-anything, and refuses a data directory that already has a database or uploads
-unless `-force`, which moves them to `<data>/pre-restore-<time>/`.
+Restoring an archive is described under [Restore](#restore).
 
 ### Scheduled backups
 
@@ -302,6 +299,36 @@ disk or a NAS mount, owned by uid 65534, to survive a disk failure. The panel wa
 while both share a disk.
 
 ### Restore
+
+#### From a backup archive (`rampart-backup-*.tar.gz`)
+
+Restore only with the server stopped. `restore` checks layout, sizes, hashes,
+schema version and database integrity before it touches anything. It refuses a
+data directory that already has a database or uploads unless you pass `-force`,
+which moves them to `<data>/pre-restore-<time>/` instead of deleting them.
+
+```bash
+docker stop rampart
+# list the archives (the compose examples use the volume "backups"; with
+# FW_BACKUP_SOURCE use that host path instead)
+docker run --rm -v rampart_backups:/backups alpine ls -l /backups
+
+# restore into the existing data volume, keeping what is there in pre-restore-*
+docker run --rm -v rampart_data:/data -v rampart_backups:/backups \
+  rampart:latest restore -force /backups/rampart-backup-<time>.tar.gz
+# or into a new, empty volume (no -force needed): -v rampart_restored:/data
+
+docker start rampart
+```
+
+Use the image you run (`rampart:latest`, `rampart:dev` or `nicostav/rampart:<version>`);
+the volume names carry the compose project prefix, `docker volume ls` shows them.
+With `docker run` the entrypoint is already `/rampart`, so the command starts at
+`restore`. Check afterwards that you can log in and the firewalls list is complete.
+
+#### From a volume tarball
+
+For a tarball of the whole `data` volume (made with `tar czf fw-data.tgz /data`, see the top of this section):
 
 ```bash
 docker rm -f rampart
