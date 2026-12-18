@@ -68,6 +68,11 @@ Docker bridge networking:
 docker compose -f docker-compose.yml -f compose.dev.yaml up -d --build
 ```
 
+The dev override also mounts a separate volume `rampart_backups` at `/backups` and
+sets `FW_BACKUP_DIR=/backups`, so scheduled backups can be tried right away. The
+image ships `/backups` owned by the container user, which is what makes a fresh
+volume writable.
+
 ### Reaching it from other devices
 
 Rampart serves plain HTTP. Without a proxy, keep the port on loopback and use
