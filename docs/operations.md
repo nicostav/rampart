@@ -17,6 +17,7 @@ and what sits in front of it, is up to you.
 | `FW_ADDR` | `0.0.0.0:8000` (image) | listen address inside the container |
 | `FW_DATA` | `/data` (image), `data` otherwise | data directory used by `serve` and the CLI commands; `-data` overrides it |
 | `FW_TRUSTED_PROXIES` | none | comma-separated IPs/CIDRs of reverse proxies whose `X-Forwarded-*` is trusted |
+| `FW_COOKIE_SECURE` | `auto` | `Secure` flag of the session cookie: `auto` (only when the request is HTTPS), `always` or `never`; see [Reaching it from other devices](#reaching-it-from-other-devices) |
 | `TZ` | `UTC` | time zone for logs and timestamps |
 
 ### Image and tags
@@ -87,6 +88,20 @@ makes the session cookie `Secure` and enables HSTS. Choosing and configuring
 the proxy and the trusted range is the operator's job; do not publish port 8000
 directly on untrusted networks. Proxies should allow request bodies up to
 64 MB (uploads) and a few minutes of response time.
+
+Over plain HTTP (the default when only the container runs) the session cookie
+has no `Secure` flag and HSTS is not sent: a login still works, but anyone on the
+network path can read the cookie. The server logs a warning at start while no
+trusted proxy is configured. `FW_COOKIE_SECURE` controls the flag:
+
+| Value | Cookie |
+|---|---|
+| `auto` (default) | `Secure` when the request is HTTPS: direct TLS, or `X-Forwarded-Proto: https` from a trusted proxy |
+| `always` | always `Secure`, even if the proxy header is missing or the proxy is not listed; use behind a TLS proxy. Over plain HTTP the browser drops the cookie (Chrome and Firefox keep it for `localhost`, Safari and LAN addresses do not), so nobody can log in |
+| `never` | never `Secure`, also behind a TLS proxy |
+
+HSTS follows the real request, not this setting. With `always` and no
+`FW_TRUSTED_PROXIES`, let the proxy send `Strict-Transport-Security`.
 
 ### Example: Caddy
 

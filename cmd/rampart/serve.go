@@ -18,10 +18,17 @@ func runServe(args []string) int {
 	webDir := fs.String("web", "web", "directory with the static UI (index.html, static/)")
 	proxies := fs.String("trusted-proxies", os.Getenv("FW_TRUSTED_PROXIES"),
 		"comma-separated CIDRs/IPs of reverse proxies whose X-Forwarded-For is trusted (default: none; env FW_TRUSTED_PROXIES)")
+	cookieSecure := fs.String("cookie-secure", envOr("FW_COOKIE_SECURE", "auto"),
+		"Secure flag of the session cookie: auto (when the request is HTTPS), always or never (env FW_COOKIE_SECURE)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	trusted, err := server.ParseTrustedProxies(*proxies)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 2
+	}
+	cookieMode, err := server.ParseCookieSecure(*cookieSecure)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 2
@@ -70,6 +77,11 @@ func runServe(args []string) int {
 	srv := server.New(st, *webDir)
 	srv.SetVersion(version)
 	srv.SetTrustedProxies(trusted)
+	srv.SetCookieSecure(cookieMode)
+	if cookieMode != server.CookieSecureAlways && len(trusted) == 0 {
+		fmt.Fprintln(os.Stderr, "[!] serving plain HTTP: the session cookie is not Secure. Keep the port on loopback, or put a TLS proxy in front")
+		fmt.Fprintln(os.Stderr, "    (FW_TRUSTED_PROXIES, optionally FW_COOKIE_SECURE=always); see docs/operations.md")
+	}
 	if err := srv.Run(*addr); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 1
