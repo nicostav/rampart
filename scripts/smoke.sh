@@ -19,6 +19,8 @@ NETWORK="${SMOKE_NETWORK:-host}"
 IMAGE="${SMOKE_IMAGE:-}"
 NAME="rampart-smoke-$$"
 VOL="rampart-smoke-data-$$"
+BVOL="rampart-smoke-backups-$$"
+RVOL="rampart-smoke-restored-$$"
 PASS="smoke-test-pw-$$"
 JAR="$(mktemp)"
 BASE="http://127.0.0.1:${PORT}"
@@ -26,7 +28,7 @@ fails=0
 
 cleanup() {
   docker rm -f "$NAME" >/dev/null 2>&1 || true
-  docker volume rm "$VOL" >/dev/null 2>&1 || true
+  docker volume rm "$VOL" "$BVOL" "$RVOL" >/dev/null 2>&1 || true
   rm -f "$JAR"
 }
 trap cleanup EXIT
@@ -47,7 +49,8 @@ start() {
     netargs=(-p "127.0.0.1:${PORT}:8000")
   fi
   docker run -d --name "$NAME" "${netargs[@]}" \
-    -v "$VOL":/data \
+    -v "${DATAVOL:-$VOL}":/data -v "$BVOL":/backups \
+    -e FW_BACKUP_DIR=/backups \
     -e FW_ADMIN_PASSWORD="$PASS" \
     --read-only --cap-drop ALL --security-opt no-new-privileges \
     --memory 1g --pids-limit 256 \
@@ -143,6 +146,37 @@ if [ -n "$FW_ID" ]; then
 fi
 docker logs "$NAME" 2>&1 | grep -q 'FW_ADMIN_PASSWORD is ignored' \
   && ok "second start ignores FW_ADMIN_PASSWORD" || fail "second start ignores FW_ADMIN_PASSWORD"
+
+echo "== backup and restore"
+BK_CODE="$(code -b "$JAR" -X POST "$BASE/api/admin/backups")"
+[ "$BK_CODE" = 202 ] && ok "run backup now (202)" || fail "run backup now ($BK_CODE)"
+# the scheduler may have made a first archive at startup: follow the status to the end
+# of our run and take the archive it names, which is newer than everything created above
+ARCHIVE=""
+for _ in $(seq 1 30); do
+  ST="$(curl -s -b "$JAR" "$BASE/api/admin/backup" || true)"
+  if ! printf '%s' "$ST" | grep -q '"running":true'; then
+    ARCHIVE="$(printf '%s' "$ST" | sed -n 's/.*"last_name":"\(rampart-backup-[^"]*\)".*/\1/p')"
+    [ -n "$ARCHIVE" ] && break
+  fi
+  sleep 1
+done
+[ -n "$ARCHIVE" ] && ok "archive listed ($ARCHIVE)" || fail "archive listed"
+docker stop "$NAME" >/dev/null
+docker rm "$NAME" >/dev/null
+if [ -n "$ARCHIVE" ]; then
+  docker run --rm -v "$RVOL":/data -v "$BVOL":/backups "$IMAGE" restore "/backups/$ARCHIVE" >/dev/null 2>&1 \
+    && ok "restore into an empty volume" || fail "restore into an empty volume"
+  DATAVOL="$RVOL" start
+  check "restored instance becomes healthy" wait_healthy
+  [ "$(login)" = 200 ] && ok "login on the restored data" || fail "login on the restored data"
+  if [ -n "$FW_ID" ]; then
+    curl -s -b "$JAR" "$BASE/api/firewalls" | grep -q "$FW_ID" \
+      && ok "firewall present after restore" || fail "firewall present after restore"
+    [ "$(code -b "$JAR" "$BASE/api/firewalls/$FW_ID/data")" = 200 ] \
+      && ok "restored upload parses" || fail "restored upload parses"
+  fi
+fi
 
 echo
 if [ "$fails" -eq 0 ]; then echo "smoke test passed"; else echo "smoke test: $fails check(s) failed"; exit 1; fi

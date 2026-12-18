@@ -296,6 +296,11 @@ after an hour; pruning to `keep` archives happens only after a successful run.
 Leftover `.partial` files from a crash are removed at start. Results appear in the
 audit log as `backup-ok` / `backup-failed`.
 
+In the compose examples `/backups` is the named volume `backups`, which lives on the
+same disk as `data`; set `FW_BACKUP_SOURCE` (in `.env`) to a host directory on another
+disk or a NAS mount, owned by uid 65534, to survive a disk failure. The panel warns
+while both share a disk.
+
 ### Restore
 
 ```bash

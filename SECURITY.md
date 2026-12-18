@@ -37,4 +37,7 @@ the changelog names the issue once a fix is available.
 Uploaded configs are stored unencrypted in the `/data` volume and are never
 served back as files. Secret values (pre-shared keys, passwords, SNMP
 communities, private keys) are redacted in the parsed output, but the raw upload
-still contains them: protect the volume and its backups like the configs themselves.
+still contains them: protect the volume and its backups like the configs themselves. Backup archives
+(`FW_BACKUP_DIR`) contain the database, including password hashes, and every raw
+upload, unencrypted: give the backup location the same access control as `/data`
+and keep it off the disk the data lives on.
