@@ -419,6 +419,7 @@ button.used-toggle:hover { background: transparent; text-decoration: underline; 
 .topo-node rect { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1; }
 .topo-node.alone rect { stroke-dasharray: 5 4; }
 .topo-node:hover rect, .topo-node:focus-visible rect { stroke: var(--brand); }
+.topo-node:focus-visible rect { stroke: var(--focus); stroke-width: 3; }
 .topo-node .n-name { fill: var(--text-strong); font: 500 15px var(--font-serif); }
 .topo-node .n-meta { fill: var(--text-light); font-size: 12px; }
 .topo-node .n-meta.crit { fill: var(--error); }
@@ -681,3 +682,7 @@ a.btn-primary, a.btn-primary:hover { color: var(--text-on-brand); text-decoratio
 .backup-form input[type=number] { width: 90px; }
 .backup-form [hidden] { display: none; }
 #sec-backups h3 { margin: var(--space-4) 0 var(--space-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

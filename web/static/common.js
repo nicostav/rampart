@@ -88,7 +88,11 @@ const jsonReq = (method, body) => ({
 
 function toast(msg, kind = "ok") {
   let t = $("#toast");
-  if (!t) { t = el("div", "toast"); t.id = "toast"; t.hidden = true; document.body.append(t); }
+  if (!t) {
+    t = el("div", "toast"); t.id = "toast"; t.hidden = true;
+    t.setAttribute("role", "status"); // announced by screen readers
+    document.body.append(t);
+  }
   t.textContent = msg;
   t.className = "toast " + kind;
   t.hidden = false;
