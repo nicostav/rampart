@@ -89,16 +89,12 @@ func TestRestoreRefusesExistingDataUnlessForced(t *testing.T) {
 
 func TestBackupReportsVanishedFileAsRestoreWarning(t *testing.T) {
 	st, id := backupFixture(t)
-	res, err := st.Backup(t.TempDir(), "test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	// rebuild an archive lacking one file the database knows: drop it from the
-	// source before a second backup, keeping the row
+	// an archive lacking one file the database knows: drop it from the
+	// source before the backup, keeping the row
 	if err := os.Remove(filepath.Join(st.uploadDir(id), "a.rsc")); err != nil {
 		t.Fatal(err)
 	}
-	res, err = st.Backup(t.TempDir(), "test")
+	res, err := st.Backup(t.TempDir(), "test")
 	if err != nil {
 		t.Fatal(err)
 	}
