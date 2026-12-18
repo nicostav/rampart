@@ -278,7 +278,8 @@ In the web UI this is the **Backups** tab of the admin page (system admins only)
 With `FW_BACKUP_DIR` set (flag `-backup-dir`, ideally a separate volume or host
 mount, e.g. `-v /srv/rampart-backups:/backups -e FW_BACKUP_DIR=/backups`),
 `serve` writes the same archives on a schedule. Without it the feature is off and
-enabling it is refused. The location can only be set by the operator, never over
+switching it on is refused. Scheduling is on by default (daily at 03:00, 7 copies), so
+setting `FW_BACKUP_DIR` is all it takes to start; an admin can switch it off. The location can only be set by the operator, never over
 the API. System admins (and nobody else) manage it:
 
 | Request | Meaning |
@@ -290,7 +291,7 @@ the API. System admins (and nobody else) manage it:
 
 The next run is derived from the last successful backup, so a restart does not
 trigger one; after downtime exactly one catch-up run happens. The first run after
-enabling is immediate. A failed run leaves older archives untouched and is retried
+setting the location is immediate. A failed run leaves older archives untouched and is retried
 after an hour; pruning to `keep` archives happens only after a successful run.
 Leftover `.partial` files from a crash are removed at start. Results appear in the
 audit log as `backup-ok` / `backup-failed`.

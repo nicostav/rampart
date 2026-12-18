@@ -76,6 +76,7 @@ func (s *Server) handleBackupSettings(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
+	wasEnabled := cfg.Enabled
 	if body.Enabled != nil {
 		cfg.Enabled = *body.Enabled
 	}
@@ -95,7 +96,8 @@ func (s *Server) handleBackupSettings(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if cfg.Enabled && s.backupDir() == "" {
+	// without a location the scheduler stays idle; only switching it on is refused
+	if cfg.Enabled && !wasEnabled && s.backupDir() == "" {
 		writeErrCode(w, http.StatusConflict, "backup_off", errBackupOff.Error())
 		return
 	}

@@ -126,11 +126,16 @@ func TestBackupTick(t *testing.T) {
 	clock := at("2026-01-05 10:00")
 	srv.backup.clock = func() time.Time { return clock }
 
+	off := DefaultBackupConfig()
+	off.Enabled = false
+	if err := st.SetBackupConfig(off); err != nil {
+		t.Fatal(err)
+	}
 	if srv.backupTick() {
 		t.Fatal("ran while disabled")
 	}
 	cfg := DefaultBackupConfig()
-	cfg.Enabled, cfg.Keep = true, 2
+	cfg.Keep = 2
 	if err := st.SetBackupConfig(cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +238,7 @@ func TestBackupAPIAuthorization(t *testing.T) {
 		body         any
 	}{
 		{"GET", "/api/admin/backup", nil},
-		{"PUT", "/api/admin/backup", map[string]any{"enabled": true}},
+		{"PUT", "/api/admin/backup", map[string]any{"keep": 1}},
 		{"GET", "/api/admin/backups", nil},
 		{"POST", "/api/admin/backups", nil},
 	}
@@ -247,7 +252,7 @@ func TestBackupAPIAuthorization(t *testing.T) {
 			}
 		}
 	}
-	if cfg, _ := st.BackupConfig(); cfg.Enabled {
+	if cfg, _ := st.BackupConfig(); cfg.Keep != backupDefaultKeep {
 		t.Error("a forbidden PUT changed the settings")
 	}
 	if status, _ := st.BackupStatus(); !status.LastAttempt.IsZero() {
@@ -269,10 +274,13 @@ func TestBackupAPIFlow(t *testing.T) {
 		json.Unmarshal(raw, &v)
 	}
 	get()
-	if v.Configured || v.Settings.Enabled || v.Settings.Keep != backupDefaultKeep {
+	if v.Configured || !v.Settings.Enabled || v.Settings.Keep != backupDefaultKeep {
 		t.Fatalf("initial view = %+v", v)
 	}
-	// without FW_BACKUP_DIR: enabling and running are refused
+	// without FW_BACKUP_DIR: switching on and running are refused
+	if code, _, _ := c.do("PUT", "/api/admin/backup", map[string]any{"enabled": false}, ""); code != 200 {
+		t.Fatalf("disable = %d", code)
+	}
 	if code, _, _ := c.do("PUT", "/api/admin/backup", map[string]any{"enabled": true}, ""); code != http.StatusConflict {
 		t.Errorf("enable without dir = %d, want 409", code)
 	}
@@ -321,7 +329,7 @@ func TestBackupAPIFlow(t *testing.T) {
 	}
 	var n int
 	st.db.QueryRow("SELECT COUNT(*) FROM audit WHERE action = 'backup-settings'").Scan(&n)
-	if n != 1 {
-		t.Errorf("backup-settings audit rows = %d, want 1", n)
+	if n != 2 {
+		t.Errorf("backup-settings audit rows = %d, want 2", n)
 	}
 }

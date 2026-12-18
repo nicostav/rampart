@@ -45,9 +45,9 @@ type BackupConfig struct {
 	Keep     int    `json:"keep"`     // archives kept
 }
 
-// DefaultBackupConfig is what a fresh installation starts with (disabled).
+// DefaultBackupConfig is what a fresh installation starts with (on: it runs as soon as FW_BACKUP_DIR is set).
 func DefaultBackupConfig() BackupConfig {
-	return BackupConfig{Interval: backupIntervalDaily, Time: "03:00", Weekday: 0, Keep: backupDefaultKeep}
+	return BackupConfig{Enabled: true, Interval: backupIntervalDaily, Time: "03:00", Weekday: 0, Keep: backupDefaultKeep}
 }
 
 // Validate checks the values an admin may set.
