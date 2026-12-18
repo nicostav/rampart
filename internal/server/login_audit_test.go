@@ -15,7 +15,7 @@ func TestLooksLikeUserName(t *testing.T) {
 		long:                           false,
 		"correct horse battery staple": false, // whitespace
 		"tab\tname":                    false,
-		"zero​width":                   false, // format character
+		"zero\u200bwidth":              false, // format character
 		"":                             false,
 	} {
 		if got := looksLikeUserName(name); got != want {
