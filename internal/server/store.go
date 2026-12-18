@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -157,7 +158,79 @@ CREATE INDEX IF NOT EXISTS idx_audit_ts ON audit(ts);`)
 	migrateTenants,
 }
 
-func migrate(db *sql.DB) error {
+// backupDirName is the directory (inside the data dir) that receives the
+// automatic copy of the database taken before a schema migration.
+const backupDirName = "backups"
+
+// backupsKept is how many pre-migration copies are kept (newest first).
+const backupsKept = 3
+
+// hasUserData reports whether the database holds anything worth backing up:
+// a versioned schema, or tables from before versioning existed. A brand-new
+// database has only the schema_version table created by migrate itself.
+func hasUserData(db *sql.DB, cur int) (bool, error) {
+	if cur > 0 {
+		return true, nil
+	}
+	var n int
+	err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master
+		WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'schema_version'`).Scan(&n)
+	return n > 0, err
+}
+
+// backupBeforeMigration writes a consistent copy of the database (VACUUM INTO
+// also covers the WAL) to dir/rampart-v<from>-before-v<to>.db, mode 0600, and
+// keeps only the newest backupsKept copies. Uploaded files are not copied:
+// migrations only change the database. The backup contains password hashes,
+// like the database itself.
+func backupBeforeMigration(db *sql.DB, dir string, from, to int) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	path := filepath.Join(dir, fmt.Sprintf("rampart-v%d-before-v%d.db", from, to))
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err // VACUUM INTO refuses to overwrite
+	}
+	if _, err := db.Exec("VACUUM INTO ?", path); err != nil {
+		os.Remove(path)
+		return err
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		return err
+	}
+	log.Printf("[+] database schema v%d -> v%d: backup written to %s", from, to, path)
+	pruneBackups(dir)
+	return nil
+}
+
+// pruneBackups removes all but the newest backupsKept pre-migration copies.
+func pruneBackups(dir string) {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	type bf struct {
+		name string
+		mod  time.Time
+	}
+	var all []bf
+	for _, e := range ents {
+		if !e.Type().IsRegular() || !strings.HasPrefix(e.Name(), "rampart-v") || !strings.HasSuffix(e.Name(), ".db") {
+			continue
+		}
+		if info, err := e.Info(); err == nil {
+			all = append(all, bf{e.Name(), info.ModTime()})
+		}
+	}
+	sort.Slice(all, func(i, j int) bool { return all[i].mod.After(all[j].mod) })
+	for _, b := range all[min(len(all), backupsKept):] {
+		if err := os.Remove(filepath.Join(dir, b.name)); err != nil {
+			log.Printf("[!] old backup %s not removed: %v", b.name, err)
+		}
+	}
+}
+
+func migrate(db *sql.DB, backupDir string) error {
 	if _, err := db.Exec("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)"); err != nil {
 		return err
 	}
@@ -169,6 +242,17 @@ func migrate(db *sql.DB) error {
 	}
 	if cur > len(migrations) {
 		return fmt.Errorf("database schema version %d is newer than this build supports (%d)", cur, len(migrations))
+	}
+	if cur < len(migrations) {
+		existing, err := hasUserData(db, cur)
+		if err != nil {
+			return err
+		}
+		if existing {
+			if err := backupBeforeMigration(db, backupDir, cur, len(migrations)); err != nil {
+				return fmt.Errorf("refusing to migrate without a backup: %w", err)
+			}
+		}
 	}
 	for v := cur; v < len(migrations); v++ {
 		tx, err := db.Begin()
@@ -205,7 +289,7 @@ func OpenStore(dataDir string) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1) // one connection: the pragmas above apply to it, no write contention inside the process
-	if err := migrate(db); err != nil {
+	if err := migrate(db, filepath.Join(dataDir, backupDirName)); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
@@ -226,6 +310,15 @@ func (s *Store) tightenPerms() {
 	chmod(s.DataDir, 0o700)
 	for _, f := range []string{"rampart.db", "rampart.db-wal", "rampart.db-shm"} {
 		chmod(filepath.Join(s.DataDir, f), 0o600)
+	}
+	bk := filepath.Join(s.DataDir, backupDirName)
+	chmod(bk, 0o700)
+	if files, err := os.ReadDir(bk); err == nil {
+		for _, f := range files {
+			if f.Type().IsRegular() {
+				chmod(filepath.Join(bk, f.Name()), 0o600)
+			}
+		}
 	}
 	up := filepath.Join(s.DataDir, "uploads")
 	chmod(up, 0o700)

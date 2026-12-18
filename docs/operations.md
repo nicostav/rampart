@@ -233,9 +233,18 @@ docker stop rampart && docker run --rm -v rampart_data:/data -v "$PWD":/backup a
 docker rm -f rampart && docker volume rm rampart_data
 ```
 
-Back up before every update: the database is migrated on start and there is no
-automatic copy. Backups hold uploaded configs and password hashes; keep them
-as protected as the configs themselves.
+Back up before every update: the database is migrated on start. Before a
+migration changes an existing database, Rampart copies it to
+`backups/rampart-v<from>-before-v<to>.db` in the data volume (mode 0600; the
+newest three copies are kept). The copy covers the database only, not
+`uploads/`, and it sits in the same volume, so it does not replace a backup
+taken outside. If the copy cannot be written (disk full, read-only volume), the
+start fails with "refusing to migrate without a backup" and the database stays
+untouched. A new installation has nothing to copy. To go back, stop the
+container and replace `rampart.db` with the copy (delete `rampart.db-wal` and
+`rampart.db-shm`), then start the previous image version. Backups hold
+uploaded configs and password hashes; keep them as protected as the configs
+themselves.
 
 ### Restore
 
