@@ -155,7 +155,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
 		Name: sessionCookie, Value: tok, Path: "/",
 		Expires:  time.Now().Add(sessionTTL),
-		HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: s.isHTTPS(r),
+		HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: s.secureCookie(r),
 	})
 	s.Store.TouchLogin(u.ID)
 	s.Store.Audit(u.Name, "login", ip)
@@ -168,7 +168,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 		s.Store.DeleteSession(sum)
 	}
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/",
-		Expires: time.Unix(0, 0), HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: s.isHTTPS(r)})
+		Expires: time.Unix(0, 0), HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: s.secureCookie(r)})
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 

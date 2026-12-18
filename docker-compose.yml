@@ -27,6 +27,8 @@ services:
       FW_ADMIN_NAME: ${FW_ADMIN_NAME:-}
       # proxies whose X-Forwarded-For/-Proto are trusted; empty = trust none
       FW_TRUSTED_PROXIES: ${FW_TRUSTED_PROXIES:-}
+      # Secure flag of the session cookie: auto (HTTPS requests only), always (behind a TLS proxy) or never
+      FW_COOKIE_SECURE: ${FW_COOKIE_SECURE:-auto}
       TZ: ${TZ:-UTC}
     read_only: true
     cap_drop: [ALL]

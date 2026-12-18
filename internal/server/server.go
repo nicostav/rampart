@@ -39,6 +39,7 @@ type Server struct {
 	createLimiter *rateLimiter
 	rules         *audit.Store   // YAML rule set, hot-reloaded from <DataDir>/rules.yaml
 	trusted       []netip.Prefix // proxies whose X-Forwarded-For is honored (default: none)
+	cookieSecure  CookieSecure   // when the session cookie gets the Secure flag (default: auto)
 	fwLocks       sync.Map       // firewall id -> *sync.Mutex, serializes file mutations
 	version       string         // build version shown in the About dialog ("dev" when unstamped)
 }
@@ -216,6 +217,47 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 		return err
 	}
 	return nil
+}
+
+// CookieSecure decides when the session cookie carries the Secure flag.
+type CookieSecure string
+
+const (
+	// CookieSecureAuto sets Secure when the request is HTTPS (direct TLS, or a
+	// trusted proxy announcing it). Plain HTTP keeps working. This is the default.
+	CookieSecureAuto CookieSecure = "auto"
+	// CookieSecureAlways always sets Secure, whatever the request looks like.
+	// For deployments behind a TLS proxy; browsers do not send the cookie back
+	// over plain HTTP (except to localhost in some of them), so login fails there.
+	CookieSecureAlways CookieSecure = "always"
+	// CookieSecureNever never sets Secure.
+	CookieSecureNever CookieSecure = "never"
+)
+
+// ParseCookieSecure parses auto|always|never (case-insensitive); empty = auto.
+func ParseCookieSecure(v string) (CookieSecure, error) {
+	switch m := CookieSecure(strings.ToLower(strings.TrimSpace(v))); m {
+	case "":
+		return CookieSecureAuto, nil
+	case CookieSecureAuto, CookieSecureAlways, CookieSecureNever:
+		return m, nil
+	}
+	return "", fmt.Errorf("invalid cookie-secure %q (want auto, always or never)", v)
+}
+
+// SetCookieSecure sets the Secure-flag policy of the session cookie. Call it
+// before serving.
+func (s *Server) SetCookieSecure(m CookieSecure) { s.cookieSecure = m }
+
+// secureCookie reports whether the session cookie gets the Secure flag.
+func (s *Server) secureCookie(r *http.Request) bool {
+	switch s.cookieSecure {
+	case CookieSecureAlways:
+		return true
+	case CookieSecureNever:
+		return false
+	}
+	return s.isHTTPS(r)
 }
 
 // isHTTPS reports whether the client connection is TLS: directly, or via a
