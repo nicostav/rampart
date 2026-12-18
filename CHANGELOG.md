@@ -9,6 +9,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 - With two or more sites, the overview now has a sidebar with an **Audit** entry that lists the findings of all sites, including the cross-site findings, with a site filter. The PDF export starts with the logo and a per-site overview table of findings by severity.
 
 ### Changed
+- Failed logins: the audit log records the typed name only for existing accounts or for names that look like a username (at most 32 characters, no whitespace or control characters). Anything else is logged as "(unknown user)", so a password pasted into the name field no longer ends up in the log. The login response is unchanged.
 - New logo mark (arc and dot) in the top bar and as favicon, with a dark and a light variant that follow the theme.
 
 ## [0.2.0] - 2026-12-15
