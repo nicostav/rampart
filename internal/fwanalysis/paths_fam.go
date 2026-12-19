@@ -30,9 +30,6 @@ func (f famOps) keep(ps []netip.Prefix) []netip.Prefix {
 	return slices.DeleteFunc(slices.Clone(ps), func(p netip.Prefix) bool { return p.Addr().Is4() == f.v6 })
 }
 
-// has reports whether the list holds a prefix of this family.
-func (f famOps) has(ps []netip.Prefix) bool { return len(f.keep(ps)) > 0 }
-
 func (f famOps) Intersect(a, b []netip.Prefix) []netip.Prefix {
 	if !f.v6 {
 		return Intersect(a, b)
