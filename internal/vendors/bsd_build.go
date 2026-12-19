@@ -47,6 +47,15 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 	}
 
 	obj := newBsObjects(tree)
+	var offAliases []string
+	for _, a := range append(tree.at("aliases").kids("alias"), tree.at("OPNsense", "Firewall", "Alias", "aliases").kids("alias")...) {
+		if v := a.val("enabled"); v == "0" || strings.EqualFold(v, "no") {
+			offAliases = append(offAliases, a.val("name"))
+		}
+	}
+	if len(offAliases) > 0 {
+		warnings = append(warnings, fmt.Sprintf("%d disabled alias(es) are ignored, rules naming them match nothing: %s", len(offAliases), warnList(offAliases)))
+	}
 
 	hostname := tree.at("system").val("hostname")
 	if d := tree.at("system").val("domain"); d != "" {

@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-03T17:32:14",
+ "generated": "2026-12-19T15:19:28",
  "sites": [
   {
    "meta": {
@@ -8,10 +8,11 @@
     "sources": [
      "mikrotik-anon.rsc"
     ],
-    "generated": "2026-12-03T17:32:14",
+    "generated": "2026-12-19T15:19:28",
     "config_date": "2026-11-23",
     "counters": false,
     "warnings": [
+     "2 disabled address-list entries are ignored: chat.localdomain (1), notes.localdomain (1)",
      "23 IPv6 firewall filter rules are not analysed."
     ]
    },

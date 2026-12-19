@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 
 ## [Unreleased]
 
+### Added
+- Parse warnings for objects that were silently ignored: disabled pfSense/OPNsense aliases, disabled MikroTik address-list entries and disabled PAN-OS IPsec tunnels.
+
+### Fixed
+- PAN-OS: a static route whose destination is an address object (not a prefix) now counts for the default-route interface and route-based tunnel selectors.
+
 ## [0.3.0] 2026-12-19
 
 ### Added

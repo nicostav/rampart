@@ -33,6 +33,22 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	}
 
 	obj := newMtObjects(tree)
+	offEntries := map[string]int{}
+	for _, e := range mtSec(tree, "ip", "firewall", "address-list").Entries {
+		if e["disabled"] == "yes" && e["dynamic"] != "yes" {
+			offEntries[e["list"]]++
+		}
+	}
+	if len(offEntries) > 0 {
+		var l []string
+		n := 0
+		for name, c := range offEntries {
+			l = append(l, fmt.Sprintf("%s (%d)", name, c))
+			n += c
+		}
+		slices.Sort(l)
+		warnings = append(warnings, fmt.Sprintf("%d disabled address-list entries are ignored: %s", n, warnList(l)))
+	}
 	hostname := mtSec(tree, "system", "identity").Settings["name"]
 	if hostname == "" && len(configFiles) > 0 {
 		hostname = filepath.Base(configFiles[0])

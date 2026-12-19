@@ -208,3 +208,11 @@ func redactSecrets(m map[string]any) map[string]any {
 	}
 	return m
 }
+
+// warnList joins at most five names for a warning, with a "+N more" tail.
+func warnList(names []string) string {
+	if len(names) <= 5 {
+		return strings.Join(names, ", ")
+	}
+	return fmt.Sprintf("%s, +%d more", strings.Join(names[:5], ", "), len(names)-5)
+}

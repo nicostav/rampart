@@ -230,15 +230,23 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 	for _, vr := range panEntries(dev, "network", "virtual-router") {
 		for _, r := range panEntries(vr, "routing-table", "ip", "static-route") {
 			ifn := r.val("interface")
-			dst, ok := toNet(r.val("destination"))
-			if ifn == "" || !ok {
+			if ifn == "" {
 				continue
 			}
-			if dst.Bits() == 0 {
-				defaultRouteIface[ifn] = true
-				continue
+			// the destination is a prefix or the name of an address object
+			dsts := []netip.Prefix(nil)
+			if dst, ok := toNet(r.val("destination")); ok {
+				dsts = append(dsts, dst)
+			} else {
+				dsts = obj.Nets(r.val("destination"))
 			}
-			routesByIface[ifn] = append(routesByIface[ifn], dst)
+			for _, dst := range dsts {
+				if dst.Bits() == 0 {
+					defaultRouteIface[ifn] = true
+					continue
+				}
+				routesByIface[ifn] = append(routesByIface[ifn], dst)
+			}
 		}
 	}
 
@@ -305,8 +313,10 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 	var ipsecs []*panIPsec
 	ipsecByIface := map[string]*panIPsec{}
 	var vpnIPsec []model.IPsec
+	var offTunnels []string
 	for _, t := range panEntries(dev, "network", "tunnel", "ipsec") {
 		if panYes(t, "disabled") {
+			offTunnels = append(offTunnels, panName(t))
 			continue
 		}
 		name := panName(t)
@@ -1110,7 +1120,12 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 	}
 	data := &model.Site{
 		Meta: model.Meta{Hostname: hostname, Vendor: panosVendor, Sources: nzS(sources),
-			Counters: false, Warnings: nzS(warnings)},
+			Counters: false, Warnings: nzS(func() []string {
+				if len(offTunnels) > 0 {
+					return append(warnings, fmt.Sprintf("%d disabled IPsec tunnel(s) are ignored: %s", len(offTunnels), warnList(offTunnels)))
+				}
+				return warnings
+			}())},
 		Zones: withoutAnyZones(zoneList), Policies: policies, Flows: flows, Addresses: addresses, Services: services,
 		VPN: model.VPN{IPsec: vpnIPsec, SSL: model.SSL{Settings: sslSettings, AuthRules: []map[string]any{}, Portals: gpPortals}},
 	}
