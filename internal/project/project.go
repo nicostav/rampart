@@ -109,6 +109,9 @@ func BuildProject(specs []Spec, vendorMode string) (*model.TopLevel, []fwanalysi
 		if !ok {
 			return nil, nil, vendors.ErrNoVendors(vendor)
 		}
+		if err := vendors.CheckMismatch(vendor, sp.Files); err != nil {
+			return nil, nil, fmt.Errorf("site %s: %w", sp.Name, err)
+		}
 		data, ctx, err := v.Build(sp.Files, sp.Counters)
 		if err != nil {
 			return nil, nil, fmt.Errorf("site %s: %w", sp.Name, err)

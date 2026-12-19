@@ -86,6 +86,38 @@ func Detect(paths []string) (string, error) {
 	return best, nil
 }
 
+// CheckMismatch fails when the files are clearly another vendor's: none of them
+// matches the chosen vendor's Sniff while some other registered parser
+// recognizes them. Files nobody recognizes pass (a sparse export of the right
+// vendor must still parse); it only stops e.g. an OPNsense config.xml being
+// read as an empty MikroTik export.
+func CheckMismatch(vendor string, paths []string) error {
+	chosen, ok := registry[vendor]
+	if !ok {
+		return nil
+	}
+	other := ""
+	for _, p := range paths {
+		head, err := readHead(p, sniffBytes)
+		if err != nil {
+			continue
+		}
+		text := string(head)
+		if chosen.Sniff(text) {
+			return nil
+		}
+		for _, name := range Names() {
+			if name != vendor && registry[name].Sniff(text) && other == "" {
+				other = name
+			}
+		}
+	}
+	if other == "" {
+		return nil
+	}
+	return fmt.Errorf("the file looks like %s, but this firewall is set to %s", other, vendor)
+}
+
 // readHead reads at most n bytes from the start of a file.
 func readHead(path string, n int) ([]byte, error) {
 	f, err := os.Open(path)
