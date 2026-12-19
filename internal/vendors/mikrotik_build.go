@@ -34,7 +34,7 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 
 	obj := newMtObjects(tree)
 	offEntries := map[string]int{}
-	for _, e := range mtSec(tree, "ip", "firewall", "address-list").Entries {
+	for _, e := range append(slices.Clone(mtSec(tree, "ip", "firewall", "address-list").Entries), mtSec(tree, "ipv6", "firewall", "address-list").Entries...) {
 		if e["disabled"] == "yes" && e["dynamic"] != "yes" {
 			offEntries[e["list"]]++
 		}
@@ -141,7 +141,7 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			wanIfaces[i] = true
 		}
 	}
-	for _, e := range mtSec(tree, "ip", "address").Entries {
+	for _, e := range append(slices.Clone(mtSec(tree, "ip", "address").Entries), mtSec(tree, "ipv6", "address").Entries...) {
 		if i := e["interface"]; strings.Contains(strings.ToLower(i), "wan") {
 			wanIfaces[i] = true
 		}
@@ -400,6 +400,9 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			base.Name = "IPsec tunnel " + label
 		}
 		// outbound view and inbound view (mirror FortiGate tunnel-interface policies)
+		if srcOK && dstOK && !srcNet.Addr().Is4() && !dstNet.Addr().Is4() {
+			base.Family = model.FamilyIPv6
+		}
 		out := base
 		out.ID = "ipsec-out-" + label
 		out.Srcintf = []string{"(any)"}
@@ -420,142 +423,155 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 
 	// ---- filter rules -> policies ----
 	var policies []model.Policy
-	for i, e := range mtSec(tree, "ip", "firewall", "filter").Entries {
-		chain := e["chain"]
-		if chain == "" {
-			chain = "forward"
-		}
-		e, negated := mtStripNegation(e)
-		var srcintf, dstintf []string
-		switch chain {
-		case "input":
-			srcintf = orDefault(mtSplitList(e["in-interface-list"]), mtSplitList(e["in-interface"]), []string{"(any)"})
-			dstintf = []string{"router"}
-		case "output":
-			srcintf = []string{"router"}
-			dstintf = orDefault(mtSplitList(e["out-interface-list"]), mtSplitList(e["out-interface"]), []string{"(any)"})
-		default:
-			srcintf = orDefault(mtSplitList(e["in-interface-list"]), mtSplitList(e["in-interface"]), []string{"(any)"})
-			dstintf = orDefault(mtSplitList(e["out-interface-list"]), mtSplitList(e["out-interface"]), []string{"(any)"})
-		}
-
-		var srcaddr, dstaddr []string
-		if a := e["src-address"]; a != "" {
-			srcaddr = append(srcaddr, a)
-		}
-		srcaddr = append(srcaddr, mtSplitList(e["src-address-list"])...)
-		if a := e["dst-address"]; a != "" {
-			dstaddr = append(dstaddr, a)
-		}
-		dstaddr = append(dstaddr, mtSplitList(e["dst-address-list"])...)
-		for _, cidr := range []string{e["src-address"], e["dst-address"]} {
-			if cidr != "" {
-				obj.describeAddress(cidr)
+	type filterTable struct {
+		entries []map[string]string
+		v6      bool
+	}
+	for _, ft := range []filterTable{{mtSec(tree, "ip", "firewall", "filter").Entries, false}, {mtSec(tree, "ipv6", "firewall", "filter").Entries, true}} {
+		for i, e := range ft.entries {
+			chain := e["chain"]
+			if chain == "" {
+				chain = "forward"
 			}
-		}
-		svc := obj.serviceName(e)
-		obj.registerService(svc, e)
+			e, negated := mtStripNegation(e)
+			var srcintf, dstintf []string
+			switch chain {
+			case "input":
+				srcintf = orDefault(mtSplitList(e["in-interface-list"]), mtSplitList(e["in-interface"]), []string{"(any)"})
+				dstintf = []string{"router"}
+			case "output":
+				srcintf = []string{"router"}
+				dstintf = orDefault(mtSplitList(e["out-interface-list"]), mtSplitList(e["out-interface"]), []string{"(any)"})
+			default:
+				srcintf = orDefault(mtSplitList(e["in-interface-list"]), mtSplitList(e["in-interface"]), []string{"(any)"})
+				dstintf = orDefault(mtSplitList(e["out-interface-list"]), mtSplitList(e["out-interface"]), []string{"(any)"})
+			}
 
-		action := actionMap[e["action"]]
-		if action == "" {
-			action = e["action"]
+			var srcaddr, dstaddr []string
+			if a := e["src-address"]; a != "" {
+				srcaddr = append(srcaddr, a)
+			}
+			srcaddr = append(srcaddr, mtSplitList(e["src-address-list"])...)
+			if a := e["dst-address"]; a != "" {
+				dstaddr = append(dstaddr, a)
+			}
+			dstaddr = append(dstaddr, mtSplitList(e["dst-address-list"])...)
+			for _, cidr := range []string{e["src-address"], e["dst-address"]} {
+				if cidr != "" {
+					obj.describeAddress(cidr)
+				}
+			}
+			svc := obj.serviceName(e)
+			obj.registerService(svc, e)
+
+			action := actionMap[e["action"]]
 			if action == "" {
-				action = "deny"
-			}
-		}
-		nat := "disable"
-		var poolname []string
-		for _, m := range masq {
-			// a masquerade that only applies to some destinations or to non-IPsec traffic says
-			// nothing about this rule as a whole: do not claim NAT from it
-			if m["dst-address"] != "" || m["dst-address-list"] != "" || m["ipsec-policy"] != "" {
-				continue
-			}
-			mOut := map[string]bool{}
-			for _, x := range mtSplitList(m["out-interface-list"]) {
-				mOut[x] = true
-			}
-			for _, x := range mtSplitList(m["out-interface"]) {
-				mOut[x] = true
-			}
-			var mSrc []string
-			mSrc = append(mSrc, mtSplitList(m["src-address-list"])...)
-			if m["src-address"] != "" {
-				mSrc = append(mSrc, m["src-address"])
-			}
-			dstSet := map[string]bool{}
-			for _, x := range dstintf {
-				dstSet[x] = true
-			}
-			srcSet := map[string]bool{}
-			for _, x := range srcaddr {
-				srcSet[x] = true
-			}
-			mSrcSet := map[string]bool{}
-			for _, x := range mSrc {
-				mSrcSet[x] = true
-			}
-			hit := false
-			for x := range dstSet {
-				if mOut[x] {
-					hit = true
-					break
+				action = e["action"]
+				if action == "" {
+					action = "deny"
 				}
 			}
-			if hit && (len(mSrc) == 0 || len(srcaddr) == 0) {
-				nat = "enable"
-				poolname = []string{m["comment"]}
-				if poolname[0] == "" {
-					poolname[0] = "masquerade"
+			nat := "disable"
+			var poolname []string
+			for _, m := range masq {
+				if ft.v6 {
+					break // the NAT heuristic reads /ip firewall nat only
 				}
-				break
-			}
-			if hit && len(srcaddr) > 0 && len(mSrc) > 0 {
-				for x := range srcSet {
-					if mSrcSet[x] {
-						nat = "enable"
-						poolname = []string{m["comment"]}
-						if poolname[0] == "" {
-							poolname[0] = "masquerade"
-						}
+				// a masquerade that only applies to some destinations or to non-IPsec traffic says
+				// nothing about this rule as a whole: do not claim NAT from it
+				if m["dst-address"] != "" || m["dst-address-list"] != "" || m["ipsec-policy"] != "" {
+					continue
+				}
+				mOut := map[string]bool{}
+				for _, x := range mtSplitList(m["out-interface-list"]) {
+					mOut[x] = true
+				}
+				for _, x := range mtSplitList(m["out-interface"]) {
+					mOut[x] = true
+				}
+				var mSrc []string
+				mSrc = append(mSrc, mtSplitList(m["src-address-list"])...)
+				if m["src-address"] != "" {
+					mSrc = append(mSrc, m["src-address"])
+				}
+				dstSet := map[string]bool{}
+				for _, x := range dstintf {
+					dstSet[x] = true
+				}
+				srcSet := map[string]bool{}
+				for _, x := range srcaddr {
+					srcSet[x] = true
+				}
+				mSrcSet := map[string]bool{}
+				for _, x := range mSrc {
+					mSrcSet[x] = true
+				}
+				hit := false
+				for x := range dstSet {
+					if mOut[x] {
+						hit = true
 						break
 					}
 				}
-				if nat == "enable" {
+				if hit && (len(mSrc) == 0 || len(srcaddr) == 0) {
+					nat = "enable"
+					poolname = []string{m["comment"]}
+					if poolname[0] == "" {
+						poolname[0] = "masquerade"
+					}
 					break
 				}
+				if hit && len(srcaddr) > 0 && len(mSrc) > 0 {
+					for x := range srcSet {
+						if mSrcSet[x] {
+							nat = "enable"
+							poolname = []string{m["comment"]}
+							if poolname[0] == "" {
+								poolname[0] = "masquerade"
+							}
+							break
+						}
+					}
+					if nat == "enable" {
+						break
+					}
+				}
 			}
-		}
 
-		status := "enable"
-		if e["disabled"] == "yes" {
-			status = "disable"
+			status := "enable"
+			if e["disabled"] == "yes" {
+				status = "disable"
+			}
+			logtraffic := "disable"
+			if e["log"] == "yes" {
+				logtraffic = "all"
+			}
+			users := mtSplitList(e["src-user"])
+			if len(users) == 0 {
+				users = mtSplitList(e["user"])
+			}
+			if srcaddr == nil {
+				srcaddr = []string{"all"}
+			}
+			if dstaddr == nil {
+				dstaddr = []string{"all"}
+			}
+			id, fam := fmt.Sprintf("%d", i+1), ""
+			if ft.v6 {
+				id, fam = "v6-"+id, model.FamilyIPv6 // ids are per table in the export
+			}
+			policies = append(policies, model.Policy{
+				Seq: i + 1, ID: id, Family: fam, Name: e["comment"], Chain: chain,
+				Srcintf: srcintf, Dstintf: dstintf, Srcaddr: srcaddr, Dstaddr: dstaddr,
+				Service: []string{svc}, Action: action, Status: status, Schedule: "",
+				Groups: []string{}, Users: users, Nat: nat, Poolname: nzS(poolname),
+				Logtraffic: logtraffic, Comments: e["comment"],
+				Conditions: append(mtUnmodelledConditions(e), negated...),
+			})
 		}
-		logtraffic := "disable"
-		if e["log"] == "yes" {
-			logtraffic = "all"
-		}
-		users := mtSplitList(e["src-user"])
-		if len(users) == 0 {
-			users = mtSplitList(e["user"])
-		}
-		if srcaddr == nil {
-			srcaddr = []string{"all"}
-		}
-		if dstaddr == nil {
-			dstaddr = []string{"all"}
-		}
-		policies = append(policies, model.Policy{
-			Seq: i + 1, ID: fmt.Sprintf("%d", i+1), Name: e["comment"], Chain: chain,
-			Srcintf: srcintf, Dstintf: dstintf, Srcaddr: srcaddr, Dstaddr: dstaddr,
-			Service: []string{svc}, Action: action, Status: status, Schedule: "",
-			Groups: []string{}, Users: users, Nat: nat, Poolname: nzS(poolname),
-			Logtraffic: logtraffic, Comments: e["comment"],
-			Conditions: append(mtUnmodelledConditions(e), negated...),
-		})
 	}
 
-	rawPolicies := mtRawPolicies(tree, obj)
+	rawPolicies := append(mtRawPolicies(tree, obj, false), mtRawPolicies(tree, obj, true)...)
 	rawUser := map[string]int{}
 	var rawOrder []string
 	for _, p := range rawPolicies {
@@ -590,8 +606,8 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		what string
 	}{
 		{[]string{"ip", "firewall", "mangle"}, "/ip firewall mangle rules"},
-		{[]string{"ipv6", "firewall", "filter"}, "IPv6 firewall filter rules"},
-		{[]string{"ipv6", "firewall", "raw"}, "IPv6 firewall raw rules"},
+		{[]string{"ipv6", "firewall", "mangle"}, "/ipv6 firewall mangle rules"},
+		{[]string{"ipv6", "firewall", "nat"}, "/ipv6 firewall nat rules"},
 	} {
 		if n := len(mtSec(tree, t.path...).Entries); n > 0 {
 			warnings = append(warnings, fmt.Sprintf("%d %s are not analysed.", n, t.what))
@@ -667,15 +683,19 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 				return nil, nil, fmt.Errorf("counters file %s: %w", countersFile, err)
 			}
 			sources = append(sources, filepath.Base(countersFile))
+			// the counter export belongs to /ip firewall filter: IPv6 rules and tunnels stay out
 			var nonTunnel []model.Policy
-			for _, p := range policies {
-				if !p.Tunnel {
+			var at []int
+			for i, p := range policies {
+				if !p.Tunnel && !p.IPv6Only() {
 					nonTunnel = append(nonTunnel, p)
+					at = append(at, i)
 				}
 			}
 			mtMatchCounters(nonTunnel, rows, &warnings)
-			// write back by seq (non-tunnel policies are the first len(nonTunnel))
-			copy(policies, nonTunnel)
+			for k, i := range at {
+				policies[i] = nonTunnel[k]
+			}
 		}
 	}
 
@@ -723,7 +743,7 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		// VPN zones are skipped (a default route says nothing about the internet's addresses)
 		if !zoneMismatchExempt(zb.z.Kind) {
 			var added bool
-			for _, e := range mtSec(tree, "ip", "route").Entries {
+			for _, e := range append(slices.Clone(mtSec(tree, "ip", "route").Entries), mtSec(tree, "ipv6", "route").Entries...) {
 				dst, ok := toNet(e["dst-address"])
 				if !ok || dst.Bits() == 0 || e["disabled"] == "yes" || e["blackhole"] != "" && e["gateway"] == "" {
 					continue
@@ -867,13 +887,15 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 					if zoneMismatchExempt(zb.z.Kind) || p.Conditions != nil && slices.Contains(p.Conditions, model.NegatedCond(strings.ToLower(side.label))) {
 						continue // an inverted match is by definition outside the zone
 					}
+					// compare within the rule's family (a v6 rule in a zone with only IPv4 subnets says nothing)
+					inFamily := func(pf netip.Prefix) bool { return pf.Addr().Is4() == p.MatchesIPv4() }
 					var znets []netip.Prefix
 					for _, sn := range zb.subnets {
-						znets = append(znets, sn.Nets...)
+						znets = append(znets, slices.DeleteFunc(slices.Clone(sn.Nets), func(pf netip.Prefix) bool { return !inFamily(pf) })...)
 					}
 					var anets []netip.Prefix
 					for _, n := range obj.Nets(a) {
-						if n.Bits() > 0 {
+						if n.Bits() > 0 && inFamily(n) {
 							anets = append(anets, n)
 						}
 					}
@@ -1168,7 +1190,7 @@ var mtUnmodelledKeys = []string{
 	"layer7-protocol", "content", "tcp-flags", "icmp-options", "dscp", "time", "limit",
 	"random", "nth", "hotspot", "src-mac-address", "tls-host", "port", "src-port",
 	"in-bridge-port", "out-bridge-port", "in-bridge-port-list", "out-bridge-port-list",
-	"tcp-mss", "dst-limit", "per-connection-classifier", "ipsec-policy", "packet-size", "ttl", "psd", "ingress-priority", "ipv4-options", "dst-address-type", "src-address-type",
+	"tcp-mss", "dst-limit", "per-connection-classifier", "ipsec-policy", "packet-size", "ttl", "psd", "ingress-priority", "ipv4-options", "ipv6-options", "hop-limit", "headers", "dst-address-type", "src-address-type",
 }
 
 func mtUnmodelledConditions(e map[string]string) []string {
@@ -1211,9 +1233,13 @@ var rawActions = map[string]string{"drop": "deny", "accept": model.ActionRawAcce
 // mtRawPolicies reads /ip firewall raw into policies of the raw chains, in export order. Raw
 // rules see the packet before routing, so they have no out-interface (prerouting) and match the
 // pre-NAT destination.
-func mtRawPolicies(tree *mtNode, obj *mtObjects) []model.Policy {
+func mtRawPolicies(tree *mtNode, obj *mtObjects, v6 bool) []model.Policy {
 	var out []model.Policy
-	for i, e := range mtSec(tree, "ip", "firewall", "raw").Entries {
+	section := "ip"
+	if v6 {
+		section = "ipv6"
+	}
+	for i, e := range mtSec(tree, section, "firewall", "raw").Entries {
 		e, negated := mtStripNegation(e)
 		chain := e["chain"]
 		if chain == "" {
@@ -1269,6 +1295,9 @@ func mtRawPolicies(tree *mtNode, obj *mtObjects) []model.Policy {
 		}
 		if e["action"] == "jump" {
 			pol.JumpTarget = e["jump-target"]
+		}
+		if v6 {
+			pol.ID, pol.Family = fmt.Sprintf("v6-raw-%d", i+1), model.FamilyIPv6
 		}
 		out = append(out, pol)
 	}

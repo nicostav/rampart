@@ -97,7 +97,7 @@ overridden at runtime; see [docs/audit.md](docs/audit.md).
 Rampart is a heuristic aid for reading configs, not a compliance certification
 or a substitute for testing on the device. Know what it does not model:
 
-- **IPv6 is partial.** FortiGate only so far: IPv6 rules, objects, zone subnets, IPsec IPv6 selectors, site-to-site paths and the flow tester work. The other vendors still leave IPv6 rules out of the analysis.
+- **IPv6 is partial.** FortiGate and MikroTik so far: IPv6 rules, objects, zone subnets, IPsec IPv6 selectors, site-to-site paths and the flow tester work. The other vendors still leave IPv6 rules out of the analysis.
 - **No NAT simulation.** Source and destination NAT are shown where the config
   states them, but the tracer does not rewrite addresses between hops.
 - **Negated matches** (`!`, `<not/>`) are kept as conditions; paths skip such
@@ -106,7 +106,7 @@ or a substitute for testing on the device. Know what it does not model:
   routing table. Rules that depend on users, schedules or unknown services show as "maybe".
 - **Palo Alto PAN-OS is experimental.** The parser was written from the documented
   schema and a hand-made sample; there is no Panorama support and no hit counters.
-- **MikroTik mangle and IPv6 rules** are not analysed (a warning names them). The
+- **MikroTik mangle and the IPv6 mangle and NAT tables** are not analysed (a warning names them). The
   raw table is: a raw `drop` is evaluated before the filter rules, while raw
   `accept` and `notrack` never count as allow rules.
 - **FortiGate** shows one VDOM per site; pfSense/OPNsense outbound NAT is a
