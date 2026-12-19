@@ -45,13 +45,18 @@ func RefLabel(ref string, d *model.Site) string {
 			if p.ID != val {
 				continue
 			}
+			// shown as the config numbers it ("policy:4"); an IPv6 rule says so
+			shown := "policy:" + model.PolicyNum(p.ID)
+			if p.IPv6Only() {
+				shown += " (IPv6)"
+			}
 			switch {
 			case p.Name != "":
-				return ref + " · " + p.Name
+				return shown + " · " + p.Name
 			case p.Chain != "":
-				return ref + " · " + p.Chain + " rule"
+				return shown + " · " + p.Chain + " rule"
 			}
-			return ref + " · (no name)"
+			return shown + " · (no name)"
 		}
 	case "object":
 		if a, ok := d.Addresses[val]; ok {

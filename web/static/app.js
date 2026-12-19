@@ -1209,7 +1209,7 @@ function pickSuggestion(i) {
 }
 
 function buildHaystack(p) {
-  const parts = [p.name, p.comments, p.id, ...p.srcintf, ...p.dstintf, ...p.srcaddr, ...p.dstaddr,
+  const parts = [p.name, p.comments, polNum(p.id), p.family === "ipv6" ? "ipv6" : "", ...p.srcintf, ...p.dstintf, ...p.srcaddr, ...p.dstaddr,
     ...p.service, ...p.groups, ...p.users, ...(p.conditions || [])];
   for (const a of [...p.srcaddr, ...p.dstaddr]) {
     const o = DATA.addresses[a];
@@ -1594,10 +1594,13 @@ function auditRefLink(ref) {
   const val = rest.join(":");
   if (!kind || !val) return el("span", "muted", ref || "–");
   if (kind === "policy" || kind === "object" || kind === "zone") {
-    let label = ref;
+    let label = kind === "policy" ? `policy:${polNum(val)}` : ref;
     if (DATA && kind === "policy") {
       const p = DATA.policies.find(p => p.id === val);
-      if (p) label = p.name ? `${ref} · ${p.name}` : `${ref} · ${p.chain ? p.chain + " rule" : "(no name)"}`;
+      if (p) {
+        const shown = `policy:${polNum(val)}${p.family === "ipv6" ? " (IPv6)" : ""}`;
+        label = p.name ? `${shown} · ${p.name}` : `${shown} · ${p.chain ? p.chain + " rule" : "(no name)"}`;
+      }
     } else if (DATA && kind === "object") {
       const o = DATA.addresses[val] || DATA.services[val];
       if (o) label = `${ref} · ${o.type || o.kind}`;
@@ -1607,11 +1610,11 @@ function auditRefLink(ref) {
     }
     const b = el("button", "ghost ref-link", label);
     b.type = "button";
-    b.title = ref;
+    b.title = kind === "policy" ? `policy:${polNum(val)}` : ref;
     b.addEventListener("click", () => {
       if (kind === "policy") {
-        state.search = val.toLowerCase();
-        $("#f-search").value = val;
+        state.search = polNum(val).toLowerCase();
+        $("#f-search").value = polNum(val);
         goSection("policies");
         // goSection's hashchange re-renders policies without a highlight;
         // re-apply the highlight after it ran (setTimeout, not rAF — rAF is
@@ -1673,7 +1676,7 @@ function renderReviewAudit() {
     siteTd.append(link);
     const fTd = el("td");
     fTd.append(el("div", "pname", f.title || f.key), el("div", "psum", f.text));
-    const refTd = el("td"); refTd.append(el("span", "mono", f.ref || ""));
+    const refTd = el("td"); refTd.append(el("span", "mono", f.ref && f.ref.startsWith("policy:") ? `policy:${polNum(f.ref.slice(7))}` : f.ref || ""));
     tr.append(sevTd, siteTd, el("td", null, f.category), fTd, refTd);
     tb.append(tr);
   }

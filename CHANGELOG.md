@@ -8,6 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 - pfSense/OPNsense: `ipprotocol` inet6/inet46 rules now carry a `family` field (`ipv6`/`dual`) in the JSON instead of the `ipprotocol=inet6` condition. The Policies table no longer lists that condition under the rule name. Analysis is unchanged: IPv6-only rules are still left out.
 
 ### Added
+- FortiGate IPv6 policies show their config number everywhere a person reads it (Policies table, audit table and finding texts, shadow chip, trace, PDF export), with an `IPv6` marker; the `v6-` id stays in refs, JSON and CSV.
 - UI: IPv6 connections in the overview and IPv6 one-sided policies carry an `IPv6` tag, and FortiGate IPv6 rules appear in the zone graphs (Flows, Zone map, Matrix); their policy lists name them like any other rule. One-sided entries have a `family` field.
 - Config audit covers IPv6 rules: the all-service, any-source-from-WAN and cleartext checks no longer skip them, and the shadow check compares IPv6 prefixes (`address6` objects included).
 - Policies table: IPv6 and dual-stack rules carry an `IPv6` / `IPv4+6` tag, and FortiGate `policy6` rules show their config number (the internal id `v6-<n>` stays in the API, CLI and exports).

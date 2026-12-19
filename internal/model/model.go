@@ -213,6 +213,11 @@ const (
 // IPv6Only reports whether the rule matches IPv6 traffic only. The analysis
 // (paths, trace, audit) is IPv4 only, so such a rule must not be counted as an
 // IPv4 allow.
+// PolicyNum is a policy id as people know it from the config: FortiGate numbers
+// policy and policy6 separately, so Rampart's id for an IPv6 rule is "v6-<n>".
+// Every text shown to a person uses this; ids stay the keys in data and refs.
+func PolicyNum(id string) string { return strings.TrimPrefix(id, "v6-") }
+
 func (p Policy) IPv6Only() bool { return p.Family == FamilyIPv6 }
 
 // MatchesIPv4 reports whether the rule can match IPv4 traffic.

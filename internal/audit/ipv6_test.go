@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"strings"
 	"testing"
 
 	"rampart/internal/vendors"
@@ -37,6 +38,12 @@ func TestIPv6RulesAreAudited(t *testing.T) {
 	}
 	if rel := has("policy-shadowed", "policy:v6-6"); rel != nil && *rel != "policy:v6-5" {
 		t.Errorf("v6-6 shadowed by %s, want policy:v6-5", *rel)
+	}
+	// texts shown to people use the config's number, not the internal v6- id
+	for _, f := range runRuleCtx(t, rs, "policy-shadowed", site, ctx) {
+		if strings.Contains(f.Text, "v6-") {
+			t.Errorf("finding text shows the internal id: %q", f.Text)
+		}
 	}
 	// the IPv4 rules next to them are not shadowed by IPv6 ones
 	for _, f := range runRuleCtx(t, rs, "policy-shadowed", site, ctx) {

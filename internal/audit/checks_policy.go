@@ -177,7 +177,7 @@ func checkPolicyShadowed(site *model.Site, ctx *fwanalysis.Ctx, _ any) []model.F
 		for _, cover := range byChain[sub.Chain] {
 			if cover.pol.Terminal() && cover.covers(pi) {
 				// one wording whatever the action of the covering rule: the packet never reaches this rule
-				f := fmtFinding(polRef(sub), "shadowed: all its traffic is already matched by earlier policy %s", cover.pol.ID)
+				f := fmtFinding(polRef(sub), "shadowed: all its traffic is already matched by earlier policy %s", model.PolicyNum(cover.pol.ID))
 				f.Related = polRef(cover.pol)
 				out = append(out, f)
 				break

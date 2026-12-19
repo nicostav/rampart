@@ -177,7 +177,7 @@ func Trace(sites []SiteCtx, q TraceQuery) (*TraceResult, error) {
 		if last.Verdict != "accept" {
 			by := "the implicit default"
 			if d := last.Decisive; d != nil && !d.Implicit {
-				by = fmt.Sprintf("policy #%s %q", strings.TrimPrefix(d.ID, "v6-"), d.Name)
+				by = fmt.Sprintf("policy #%s %q", model.PolicyNum(d.ID), d.Name)
 			}
 			res.finish(VerdictDenied, fmt.Sprintf("denied at %s by %s (%s → %s)", siteID, by, ingress, eg.zone))
 			return res, nil
@@ -501,7 +501,7 @@ func evaluateHop(c *Ctx, hop *TraceHop, ingress, egress string, f traceFlow) {
 			}
 		case st == mMaybe:
 			tp.Status = TraceMaybe
-			uncertainBefore = append(uncertainBefore, fmt.Sprintf("#%s", p.ID))
+			uncertainBefore = append(uncertainBefore, fmt.Sprintf("#%s", model.PolicyNum(p.ID)))
 		case verdictOf(p.Action) == "":
 			tp.Status = TracePass
 			tp.Reason = "matches, action " + p.Action + " does not decide the packet"
