@@ -384,6 +384,14 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 				ifaceNets[e.Name] = append(ifaceNets[e.Name], pf)
 			}
 		}
+		// IPv6 address of the interface (`config ipv6` / `set ip6-address <addr>/<len>`)
+		if v6 := e.Node.subGet("ipv6"); v6 != nil {
+			if a := fgFirst(v6.Settings, "ip6-address"); a != "" {
+				if pf, err := netip.ParsePrefix(a); err == nil && pf.Bits() > 0 {
+					ifaceNets[e.Name] = append(ifaceNets[e.Name], pf.Masked())
+				}
+			}
+		}
 		if sec := e.Node.subGet("secondaryip"); sec != nil {
 			for _, se := range sec.entriesInOrder() {
 				if ip := se.Node.Settings["ip"]; len(ip) >= 2 {
@@ -402,6 +410,12 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		}
 		if pf, ok := parseFortiCIDR(dst[0], dst[1]); ok && pf.Bits() > 0 {
 			routeNets[dev] = append(routeNets[dev], pf)
+		}
+	}
+	for _, e := range tree.section("router static6").entriesInOrder() {
+		dev := fgFirst(e.Node.Settings, "device")
+		if pf, err := netip.ParsePrefix(fgFirst(e.Node.Settings, "dst")); err == nil && dev != "" && pf.Bits() > 0 {
+			routeNets[dev] = append(routeNets[dev], pf.Masked())
 		}
 	}
 	for _, name := range zoneOrder {

@@ -3,6 +3,8 @@ package vendors
 import (
 	"strings"
 	"testing"
+
+	"rampart/internal/fwanalysis"
 )
 
 const fgtV6Sample = "../../testdata/samples/fgt_hq_v6.txt"
@@ -104,5 +106,40 @@ func TestFortiGateIPPool6Used(t *testing.T) {
 	a, ok := site.Addresses["NPT6-POOL"]
 	if !ok || a.Kind != "ippool" || len(a.UsedIn) != 1 || a.UsedIn[0] != "v6-6" {
 		t.Errorf("NPT6-POOL = %+v", a)
+	}
+}
+
+func TestFortiGateIPv6Trace(t *testing.T) {
+	v, _ := Get("fortigate")
+	_, ctx, err := v.Build([]string{fgtV6Sample}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sites := []fwanalysis.SiteCtx{{ID: "A", Ctx: ctx}}
+	for _, c := range []struct {
+		name, src, dst, proto string
+		port                  int
+		verdict, decisive     string
+	}{
+		{"lan to internet", "2001:db8:10::5", "2001:db8:abcd::1", "tcp", 443, "reachable", "v6-5"},
+		{"telnet from wan is denied", "2001:db8:9999::1", "2001:db8:10::5", "tcp", 23, "denied", "v6-3"},
+		{"https from wan to the web range", "2001:db8:9999::1", "2001:db8:10::150", "tcp", 443, "reachable", "v6-4"},
+		{"ipv4 stays on the ipv4 rules", "10.10.0.5", "8.8.8.8", "tcp", 443, "reachable", "3"},
+	} {
+		res, err := fwanalysis.Trace(sites, fwanalysis.TraceQuery{FromSite: "A", Src: c.src, Dst: c.dst, Proto: c.proto, Port: c.port})
+		if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		var got string
+		if len(res.Hops) > 0 && res.Hops[0].Decisive != nil {
+			got = res.Hops[0].Decisive.ID
+		}
+		if res.Verdict != c.verdict || got != c.decisive {
+			t.Errorf("%s: verdict %s decisive %q, want %s %q (%s)", c.name, res.Verdict, got, c.verdict, c.decisive, res.Summary)
+		}
+	}
+	if _, err := fwanalysis.Trace(sites, fwanalysis.TraceQuery{FromSite: "A", Src: "10.10.0.5", Dst: "2001:db8::1", Proto: "tcp", Port: 80}); err == nil {
+		t.Error("a flow mixing IPv4 and IPv6 must be rejected")
 	}
 }

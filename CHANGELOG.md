@@ -8,6 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 - pfSense/OPNsense: `ipprotocol` inet6/inet46 rules now carry a `family` field (`ipv6`/`dual`) in the JSON instead of the `ipprotocol=inet6` condition. The Policies table no longer lists that condition under the rule name. Analysis is unchanged: IPv6-only rules are still left out.
 
 ### Added
+- The flow tester (`POST /api/trace`, `rampart trace`, Trace section) accepts IPv6 addresses (both ends the same family) and evaluates IPv6 and dual-stack rules. FortiGate zones now also get the IPv6 interface addresses (`ip6-address`) and `router static6` routes. Tunnels are IPv4 only for now.
 - FortiGate: `config firewall policy6` rules are parsed (ids `v6-<id>`, `family` `ipv6`) and show up in the Policies table and the audit (shadowing, ALL services, disabled, unused objects). `address6` prefixes and ranges, `addrgrp6` and `ippool6` are read as objects. IPv6 rules are not yet part of the zone graphs, paths or the flow tester, and local-in-policy6 is still only a warning.
 - Parse warnings for objects that were silently ignored: disabled pfSense/OPNsense aliases, disabled MikroTik address-list entries and disabled PAN-OS IPsec tunnels.
 
