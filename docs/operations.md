@@ -19,7 +19,7 @@ and what sits in front of it, is up to you.
 | `FW_TRUSTED_PROXIES` | none | comma-separated IPs/CIDRs of reverse proxies whose `X-Forwarded-*` is trusted |
 | `FW_COOKIE_SECURE` | `auto` | `Secure` flag of the session cookie: `auto` (only when the request is HTTPS), `always` or `never`; see [Reaching it from other devices](#reaching-it-from-other-devices) |
 | `FW_BACKUP_DIR` | unset | Directory for scheduled backups (separate volume recommended); unset = off; see [Scheduled backups](#scheduled-backups) |
-| `TZ` | `UTC` | time zone for logs and timestamps |
+| `TZ` | `UTC` | time zone of the server: log lines and the backup schedule time (`HH:MM`). The web UI shows timestamps in the browser's time zone; they are stored in UTC |
 
 ### Image and tags
 
