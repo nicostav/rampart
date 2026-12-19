@@ -58,36 +58,13 @@ func Overlaps(a, b []netip.Prefix) bool {
 // Collapse is base.py collapse(): keep IPv4 only, sort, merge adjacent/sibling
 // prefixes (and dedupe), like ipaddress.collapse_addresses.
 func Collapse(ps []netip.Prefix) []netip.Prefix {
-	var v4 []netip.Prefix
+	v4 := make([]netip.Prefix, 0, len(ps))
 	for _, p := range ps {
 		if p.Addr().BitLen() == 32 {
-			v4 = append(v4, p.Masked())
+			v4 = append(v4, p)
 		}
 	}
-	sort.Slice(v4, func(i, j int) bool {
-		a, b := v4[i].Addr(), v4[j].Addr()
-		if c := a.Compare(b); c != 0 {
-			return c < 0
-		}
-		return v4[i].Bits() < v4[j].Bits()
-	})
-	var out []netip.Prefix
-	for _, p := range v4 {
-		if len(out) > 0 && out[len(out)-1].Bits() <= p.Bits() && out[len(out)-1].Contains(p.Addr()) {
-			continue // duplicate of, or contained in, the previous prefix
-		}
-		for len(out) > 0 {
-			last := out[len(out)-1]
-			if parent, ok := mergeable(last, p); ok {
-				out = out[:len(out)-1]
-				p = parent
-			} else {
-				break
-			}
-		}
-		out = append(out, p)
-	}
-	return out
+	return CollapseAll(v4)
 }
 
 // mergeable reports whether a and b are the two halves of one supernet.
