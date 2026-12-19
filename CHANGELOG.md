@@ -19,6 +19,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 - New logo mark (arc and dot) in the top bar and as favicon, with a dark and a light variant that follow the theme.
 
 ### Fixed
+- A config of another vendor (e.g. an OPNsense `config.xml` on a MikroTik firewall) is now refused with "the file looks like opnsense, but this firewall is set to mikrotik" instead of parsing as an empty export. Files no parser recognizes still pass for the chosen vendor.
+- An upload that does not parse no longer takes over a firewall that already has a working config: the batch is refused with 422 and nothing changes (a replaced file of the same name is restored, the active config stays). The first upload of a firewall is still kept so the parse error can be fixed. Both cases are written to the audit log (`upload-rejected`, `upload-parse-error`) with the parse error.
 - An upload or a firewall update that waited for the per-firewall lock while the firewall was deleted now answers 404 instead of recreating its upload directory; updating the active file now takes the same lock as uploads and file deletes. The lock table no longer grows with every firewall ever created.
 
 ## [0.2.0] - 2026-12-15

@@ -528,11 +528,25 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sizes := map[string]int64{}
+	oldRows := map[string]FileEntry{}
 	var total int64
+	hadConfig := false // a usable config exists that a bad upload must not replace
 	for _, f := range existing {
 		sizes[f.Name] = f.Size
+		oldRows[f.Name] = f
 		total += f.Size
+		if !isCountersName(f.Name) {
+			hadConfig = true
+		}
 	}
+	// replaced files are kept as hard links (name starts with .upload-, so backups
+	// and restore ignore them) until the batch is known to parse
+	prevs := map[string]string{}
+	defer func() {
+		for _, p := range prevs {
+			os.Remove(p)
+		}
+	}()
 	for {
 		part, err := mr.NextPart()
 		if err == io.EOF {
@@ -564,6 +578,13 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 				"storage quota for this firewall is used up (max "+strconv.Itoa(maxBytesPerFirewall>>20)+" MB)"
 			break
 		}
+		if _, kept := prevs[name]; !kept && replacing {
+			link := filepath.Join(dir, ".upload-prev-"+strconv.Itoa(len(prevs)))
+			os.Remove(link)
+			if err := os.Link(filepath.Join(dir, name), link); err == nil {
+				prevs[name] = link
+			}
+		}
 		n, code, msg := saveUpload(dir, name, part, limit)
 		if msg != "" {
 			failCode, failMsg = code, msg+" ("+name+")"
@@ -579,6 +600,44 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	// Whatever was saved before a failure is on disk and in the DB, so it is
 	// audited, activated and the cache invalidated no matter how the batch ended.
+	// A batch that does not parse must not take over a firewall that has a working
+	// config: the files are rolled back (replaced ones restored) and nothing changes.
+	// A firewall without any config yet keeps the files so the error can be fixed.
+	if len(saved) > 0 && hadConfig {
+		candidate := ""
+		for i := len(saved) - 1; i >= 0; i-- {
+			if !isCountersName(saved[i]) {
+				candidate = saved[i]
+				break
+			}
+		}
+		if candidate != "" {
+			test := *fw
+			test.ActiveFile = candidate
+			if pr := s.cache.parse(s.Store, &test); pr.err != nil {
+				for _, name := range saved {
+					if p, ok := prevs[name]; ok {
+						if err := os.Rename(p, filepath.Join(dir, name)); err != nil {
+							log.Printf("[!] upload rollback: restoring %s/%s: %v", fw.ID, name, err)
+						}
+						delete(prevs, name)
+						old := oldRows[name]
+						s.Store.AddFile(fw.ID, name, old.Size, old.UploadedBy)
+					} else {
+						s.Store.DeleteFile(fw.ID, name)
+					}
+				}
+				s.cache.invalidate(fw.ID)
+				s.Store.AuditIn(fw.TenantID, u.Name, "upload-rejected", fw.ID+": "+strings.Join(saved, ", ")+" — "+s.publicErr(pr.err))
+				unlock()
+				writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
+					"error": "not saved: " + shortParseErr(s.publicErr(pr.err)),
+					"saved": []string{}, "rejected": rejected,
+				})
+				return
+			}
+		}
+	}
 	if len(saved) > 0 {
 		s.Store.AuditIn(fw.TenantID, u.Name, "upload", fw.ID+": "+strings.Join(saved, ", "))
 		// a fresh upload always becomes the active config (last non-.json file of the batch)
@@ -608,6 +667,8 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	resp := map[string]any{"saved": saved, "rejected": rejected}
 	pr := s.cache.parseFirewall(s.Store, fw)
 	if pr.err != nil {
+		// kept (first upload of the firewall) but unusable: leave a trace in the audit log
+		s.Store.AuditIn(fw.TenantID, u.Name, "upload-parse-error", fw.ID+": "+strings.Join(saved, ", ")+" — "+s.publicErr(pr.err))
 		resp["parse"] = map[string]any{"ok": false, "error": s.publicErr(pr.err)}
 	} else {
 		site := pr.top.Sites[0]
@@ -1006,4 +1067,18 @@ func (s *Server) handleTrace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, res)
+}
+
+// shortParseErr trims a parse error for the upload dialog: no "site X: " prefix
+// and no trailing hint after " — " (the audit log keeps the full text).
+func shortParseErr(msg string) string {
+	if strings.HasPrefix(msg, "site ") {
+		if i := strings.Index(msg, ": "); i >= 0 {
+			msg = msg[i+2:]
+		}
+	}
+	if i := strings.Index(msg, " — "); i >= 0 {
+		msg = msg[:i]
+	}
+	return msg
 }
