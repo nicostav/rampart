@@ -174,9 +174,14 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 		if name != "" {
 			ifc := &panIface{name: name}
 			ipNodes := append(slices.Clone(panEntries(e, "layer3", "ip")), panEntries(e, "ip")...)
+			ipNodes = append(ipNodes, panEntries(e, "layer3", "ipv6", "address")...) // IPv6 addresses
+			ipNodes = append(ipNodes, panEntries(e, "ipv6", "address")...)
 			for _, ip := range ipNodes {
 				v := panName(ip)
 				if n, ok := toNet(v); ok {
+					if n.Addr().Is6() && n.Addr().IsLinkLocalUnicast() {
+						continue
+					}
 					ifc.nets = append(ifc.nets, n)
 				} else if _, ok := obj.addr[v]; ok { // address object used as interface IP
 					ifc.nets = append(ifc.nets, obj.Nets(v)...)
@@ -228,7 +233,7 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 	routesByIface := map[string][]netip.Prefix{}
 	defaultRouteIface := map[string]bool{}
 	for _, vr := range panEntries(dev, "network", "virtual-router") {
-		for _, r := range panEntries(vr, "routing-table", "ip", "static-route") {
+		for _, r := range slices.Concat(panEntries(vr, "routing-table", "ip", "static-route"), panEntries(vr, "routing-table", "ipv6", "static-route")) {
 			ifn := r.val("interface")
 			if ifn == "" {
 				continue
@@ -611,6 +616,63 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 	}
 	var infos []ruleInfo
 	var policies []model.Policy
+
+	// PAN-OS rules carry no address family: the addresses decide (an `any` side matches both).
+	// Family is derived from them, and only when the export holds IPv6 at all, so an IPv4-only
+	// export keeps its JSON unchanged.
+	hasV6 := false
+	isV6 := func(ps ...netip.Prefix) {
+		for _, n := range ps {
+			if n.Addr().Is6() && !n.Addr().Is4In6() {
+				hasV6 = true
+			}
+		}
+	}
+	for _, a := range obj.addr {
+		isV6(a.Nets...)
+	}
+	for _, rs := range routesByIface {
+		isV6(rs...)
+	}
+	for _, t := range tunnels {
+		isV6(t.Local...)
+		isV6(t.Remote...)
+	}
+	ruleFamily := func(src, dst []string, negSrc, negDst bool) string {
+		if !hasV6 {
+			return ""
+		}
+		fams := func(addrs []string, neg bool) (v4, v6 bool) {
+			if neg {
+				return true, true
+			}
+			for _, a := range addrs {
+				for _, n := range obj.Nets(a) {
+					if n.Bits() == 0 {
+						continue
+					}
+					if n.Addr().Is4() {
+						v4 = true
+					} else {
+						v6 = true
+					}
+				}
+			}
+			if !v4 && !v6 { // any, FQDN or unknown: no concrete prefix, so both families
+				return true, true
+			}
+			return v4, v6
+		}
+		s4, s6 := fams(src, negSrc)
+		d4, d6 := fams(dst, negDst)
+		switch v4, v6 := s4 && d4, s6 && d6; {
+		case v4 && v6:
+			return model.FamilyDual
+		case v6:
+			return model.FamilyIPv6
+		}
+		return ""
+	}
 	for i, r := range panEntries(vs, "rulebase", "security", "rules") {
 		name := panName(r)
 		from, to := panMembers(r, "from"), panMembers(r, "to")
@@ -691,7 +753,7 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 			Service: service, Action: action, Status: status, Schedule: sched, ZoneScope: zoneScope,
 			Groups: []string{}, Users: nzS(users), Nat: "disable", Poolname: []string{},
 			Logtraffic: logtraffic, UTMStatus: &utm, Profiles: &model.Maybe{Val: prof},
-			Comments: r.val("description"),
+			Comments: r.val("description"), Family: ruleFamily(srcaddr, dstaddr, negSrc, negDst),
 		})
 		// match conditions the model has no field for: the rule matches less than its zones,
 		// addresses and services say
@@ -743,7 +805,7 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 	}
 	for pi := range policies {
 		p := &policies[pi]
-		if p.Action != "accept" {
+		if p.Action != "accept" || p.IPv6Only() { // source NAT here is IPv4 (NPTv6 is not modelled)
 			continue
 		}
 		for _, nr := range natRules {
@@ -791,7 +853,7 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 			Srcintf: []string{"(any)"}, Dstintf: []string{"(any)"}, Srcaddr: []string{"all"}, Dstaddr: []string{"all"},
 			Service: []string{"ALL"}, Action: action, Status: "enable", Groups: []string{}, Users: []string{},
 			Nat: "disable", Poolname: []string{}, Logtraffic: logtraffic, Profiles: &model.Maybe{Val: ""},
-			Flags: []model.Flag{}, Implicit: true, Summary: d.text,
+			Flags: []model.Flag{}, Implicit: true, Summary: d.text, Family: ruleFamily(nil, nil, false, false),
 		})
 		infos = append(infos, ruleInfo{})
 	}
@@ -926,12 +988,14 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 					if negated || preNAT || zoneMismatchExempt(zb.z.Kind) {
 						continue // inverted / pre-NAT matches are by definition outside the zone
 					}
+					// compare within the rule's family (a v6 rule in a zone with only IPv4 subnets says nothing)
+					inFamily := func(pf netip.Prefix) bool { return pf.Addr().Is4() == p.MatchesIPv4() }
 					var znets, anets []netip.Prefix
 					for _, sn := range zb.subnets {
-						znets = append(znets, sn.Nets...)
+						znets = append(znets, slices.DeleteFunc(slices.Clone(sn.Nets), func(pf netip.Prefix) bool { return !inFamily(pf) })...)
 					}
 					for _, n := range obj.Nets(a) {
-						if n.Bits() > 0 {
+						if n.Bits() > 0 && inFamily(n) {
 							anets = append(anets, n)
 						}
 					}
