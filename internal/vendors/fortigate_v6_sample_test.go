@@ -93,3 +93,16 @@ func TestFortiGateAddress6Objects(t *testing.T) {
 		t.Errorf("LAN6_NET = %+v", a)
 	}
 }
+
+// ippool6 is read like ippool, and a pool named by a policy counts as used.
+func TestFortiGateIPPool6Used(t *testing.T) {
+	v, _ := Get("fortigate")
+	site, _, err := v.Build([]string{fgtV6Sample}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, ok := site.Addresses["NPT6-POOL"]
+	if !ok || a.Kind != "ippool" || len(a.UsedIn) != 1 || a.UsedIn[0] != "v6-6" {
+		t.Errorf("NPT6-POOL = %+v", a)
+	}
+}

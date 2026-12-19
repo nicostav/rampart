@@ -172,6 +172,12 @@ func newFgObjects(tree *fgTree) *fgObjects {
 	o.vip, _ = entryMap(tree.section("firewall vip"))
 	o.vipgrp, _ = entryMap(tree.section("firewall vipgrp"))
 	o.pool, _ = entryMap(tree.section("firewall ippool"))
+	pool6, _ := entryMap(tree.section("firewall ippool6"))
+	for n, e := range pool6 { // same fields (startip/endip); names are unique across both tables in practice
+		if _, dup := o.pool[n]; !dup {
+			o.pool[n] = e
+		}
+	}
 	o.svc, o.svcO = entryMap(tree.section("firewall service custom"))
 	o.svcgrp, _ = entryMap(tree.section("firewall service group"))
 	return o

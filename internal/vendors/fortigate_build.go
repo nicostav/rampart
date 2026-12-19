@@ -740,15 +740,20 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		entry.Zones = nzS(zs)
 		addresses[n] = entry
 	}
-	poolSet := map[string]bool{}
+	poolUse := map[string][]string{}
 	for _, p := range policies {
 		for _, pn := range p.Poolname {
-			poolSet[pn] = true
+			if !slices.Contains(poolUse[pn], p.ID) {
+				poolUse[pn] = append(poolUse[pn], p.ID)
+			}
 		}
 	}
-	for pool := range poolSet {
+	for pool, ids := range poolUse {
 		if _, ok := addresses[pool]; !ok {
-			addresses[pool] = obj.describeAddress(pool).toModel()
+			entry := obj.describeAddress(pool).toModel()
+			entry.Values = nzS(entry.Values)
+			entry.UsedIn = sortedIDs(ids)
+			addresses[pool] = entry
 		}
 	}
 

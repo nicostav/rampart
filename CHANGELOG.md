@@ -12,6 +12,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 - Parse warnings for objects that were silently ignored: disabled pfSense/OPNsense aliases, disabled MikroTik address-list entries and disabled PAN-OS IPsec tunnels.
 
 ### Fixed
+- FortiGate: IP pools (`ippool`, `ippool6`) named by a policy now count as used, so `object-unused` no longer reports them.
 - PAN-OS: a static route whose destination is an address object (not a prefix) now counts for the default-route interface and route-based tunnel selectors.
 
 ## [0.3.0] 2026-12-19
