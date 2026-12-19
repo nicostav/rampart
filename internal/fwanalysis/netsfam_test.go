@@ -274,3 +274,24 @@ func FuzzSummarizeAddrRange(f *testing.F) {
 		}
 	})
 }
+
+func TestLabelNetsIPv6(t *testing.T) {
+	obj := &fakeObjects{
+		addrs: map[string][]netip.Prefix{
+			"LAN6": {pfx("2001:db8:1::/64")},
+			"all6": {pfx("::/0")},
+		},
+		order: []string{"LAN6", "all6"},
+		svcs:  map[string][]Atom{},
+	}
+	ctx := &Ctx{Obj: obj, Zones: map[string]*ZoneCtx{}}
+	got := LabelNets(ctx, []netip.Prefix{pfx("2001:db8:1::/64"), pfx("10.0.0.1/32")})
+	if len(got) != 2 || got[0].CIDR != "10.0.0.1" || got[1].CIDR != "2001:db8:1::/64" || len(got[1].Names) != 1 || got[1].Names[0] != "LAN6" {
+		t.Errorf("LabelNets = %+v", got)
+	}
+	// a host is shown without /128; the whole space never names an object
+	got = LabelNets(ctx, []netip.Prefix{pfx("2001:db8::1/128"), pfx("::/0")})
+	if got[0].CIDR != "::/0" || len(got[0].Names) != 0 {
+		t.Errorf("whole space = %+v", got)
+	}
+}
