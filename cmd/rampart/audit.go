@@ -21,7 +21,7 @@ import (
 //
 //	rampart audit [-s Name files...] [-c files...] [-j counters.json]
 //	               [-v auto|<vendor>] [-rules FILE] [--json|--csv|--pdf] [-o FILE]
-//	               [--severity S] [--category C] [--search TEXT]
+//	               [--severity S] [--category C] [--family ipv4|ipv6] [--search TEXT]
 //	               [--fail-on critical|high|medium|low|info]
 func runAudit(args []string) int {
 	var siteGroups [][]string
@@ -92,6 +92,8 @@ func runAudit(args []string) int {
 			filter.Severity = takeOne(&i, a)
 		case a == "--category":
 			filter.Category = takeOne(&i, a)
+		case a == "--family":
+			filter.Family = takeOne(&i, a)
 		case a == "--search":
 			filter.Search = takeOne(&i, a)
 		case a == "--fail-on":

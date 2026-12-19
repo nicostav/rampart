@@ -14,7 +14,7 @@ import (
 )
 
 // POST /api/audit/export {"ids": [...], "format": "json|csv|pdf",
-// "filter": {"severity","category","search"}} downloads the audit findings of
+// "filter": {"severity","category","family","search"}} downloads the audit findings of
 // one site, or of several sites including the cross-site findings (the same
 // set a multi-site review shows). The filter mirrors the UI's audit table.
 // Authorization and limits are those of /api/review (reviewSites).
@@ -53,6 +53,11 @@ func (s *Server) handleAuditExport(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for id, fs := range audit.RunCross(cross, rs) {
+			for i := range siteData {
+				if siteData[i].ID == id {
+					audit.TagFamily(fs, siteData[i].Policies)
+				}
+			}
 			merged := append(append([]model.Finding{}, audits[id]...), fs...)
 			audit.SortFindings(merged)
 			audits[id] = merged

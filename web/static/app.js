@@ -48,8 +48,8 @@ let VIEW = null;
 let zoneColor = {};
 const state = { search: "", zoneAny: "", zoneSide: null, terms: [], sort: "seq", dir: 1, mapRouter: false, mapNoDeny: false, mapView: "sankey", section: "map" };
 const xstate = { search: "", dir: "", any: false, link: -1 }; // link = index into RAW.links, -1 = all
-const astate = { search: "", sev: "", cat: "" };
-const rstate = { search: "", site: "", sev: "", cat: "" }; // review-wide audit table
+const astate = { search: "", sev: "", cat: "", fam: "" };
+const rstate = { search: "", site: "", sev: "", cat: "", fam: "" }; // review-wide audit table
 
 // ---------- boot ----------
 // Data source: server mode via URL hash — #fw=<id>[/section] for one firewall,
@@ -1566,20 +1566,21 @@ function setupAuditFilters() {
   $("#a-search").addEventListener("input", e => { astate.search = e.target.value.trim().toLowerCase(); renderAudit(); });
   $("#a-sev").addEventListener("change", e => { astate.sev = e.target.value; renderAudit(); });
   $("#a-cat").addEventListener("change", e => { astate.cat = e.target.value; renderAudit(); });
+  $("#a-fam").addEventListener("change", e => { astate.fam = e.target.value; renderAudit(); });
   $("#a-export").addEventListener("click", () => exportAudit("a", siteExportIds(), astate));
   $("#ra-export").addEventListener("click", () => exportAudit("ra", traceIds(), rstate));
   $("#ra-search").addEventListener("input", e => { rstate.search = e.target.value.trim().toLowerCase(); renderReviewAudit(); });
-  for (const [id, key] of [["#ra-site", "site"], ["#ra-sev", "sev"], ["#ra-cat", "cat"]]) {
+  for (const [id, key] of [["#ra-site", "site"], ["#ra-sev", "sev"], ["#ra-cat", "cat"], ["#ra-fam", "fam"]]) {
     $(id).addEventListener("change", e => { rstate[key] = e.target.value; renderReviewAudit(); });
   }
   $("#ra-reset").addEventListener("click", () => {
-    Object.assign(rstate, { search: "", site: "", sev: "", cat: "" });
-    $("#ra-search").value = ""; $("#ra-site").value = ""; $("#ra-sev").value = ""; $("#ra-cat").value = "";
+    Object.assign(rstate, { search: "", site: "", sev: "", cat: "", fam: "" });
+    $("#ra-fam").value = ""; $("#ra-search").value = ""; $("#ra-site").value = ""; $("#ra-sev").value = ""; $("#ra-cat").value = "";
     renderReviewAudit();
   });
   $("#a-reset").addEventListener("click", () => {
-    Object.assign(astate, { search: "", sev: "", cat: "" });
-    $("#a-search").value = ""; $("#a-sev").value = ""; $("#a-cat").value = "";
+    Object.assign(astate, { search: "", sev: "", cat: "", fam: "" });
+    $("#a-fam").value = ""; $("#a-search").value = ""; $("#a-sev").value = ""; $("#a-cat").value = "";
     renderAudit();
   });
 }
@@ -1640,6 +1641,8 @@ function auditRefLink(ref) {
 function auditMatch(f, st) {
   if (st.sev && f.severity !== st.sev) return false;
   if (st.cat && f.category !== st.cat) return false;
+  if (st.fam === "ipv6" && !f.family) return false;
+  if (st.fam === "ipv4" && (!(f.ref || "").startsWith("policy:") || f.family === "ipv6")) return false;
   if (st.search) {
     const hay = `${f.key} ${f.title} ${f.text} ${f.ref} ${f.cis || ""} ${f.category}`.toLowerCase();
     if (!hay.includes(st.search)) return false;
@@ -1675,7 +1678,9 @@ function renderReviewAudit() {
     link.addEventListener("click", e => { e.preventDefault(); selectView(site); goSection("audit"); });
     siteTd.append(link);
     const fTd = el("td");
-    fTd.append(el("div", "pname", f.title || f.key), el("div", "psum", f.text));
+    const nameDiv = el("div", "pname", f.title || f.key);
+    if (f.family) nameDiv.append(" ", el("span", "fam-tag", f.family === "ipv6" ? "IPv6" : "IPv4+6"));
+    fTd.append(nameDiv, el("div", "psum", f.text));
     const refTd = el("td"); refTd.append(el("span", "mono", f.ref && f.ref.startsWith("policy:") ? `policy:${polNum(f.ref.slice(7))}` : f.ref || ""));
     tr.append(sevTd, siteTd, el("td", null, f.category), fTd, refTd);
     tb.append(tr);
@@ -1702,7 +1707,7 @@ function siteExportIds() {
 async function exportAudit(prefix, ids, st) {
   const btn = $(`#${prefix}-export`);
   const format = $(`#${prefix}-fmt`).value;
-  const filter = { severity: st.sev, category: st.cat, search: st.search };
+  const filter = { severity: st.sev, category: st.cat, family: st.fam, search: st.search };
   if (prefix === "ra" && st.site) { // one site picked in the review table: export just that one
     const i = RAW.sites.findIndex(s => s.id === st.site);
     if (i >= 0 && ids[i]) ids = [ids[i]];
@@ -1755,7 +1760,9 @@ function renderAudit() {
     const refTd = el("td"); refTd.append(auditRefLink(f.ref));
     tr.append(sevTd, el("td", null, f.category));
     const fTd = el("td");
-    fTd.append(el("div", "pname", f.title || f.key), el("div", "psum", f.text));
+    const nameDiv = el("div", "pname", f.title || f.key);
+    if (f.family) nameDiv.append(" ", el("span", "fam-tag", f.family === "ipv6" ? "IPv6" : "IPv4+6"));
+    fTd.append(nameDiv, el("div", "psum", f.text));
     tr.append(fTd, refTd);
     tb.append(tr);
   }

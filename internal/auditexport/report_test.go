@@ -277,3 +277,23 @@ func TestRefLabelShowsConfigNumberForIPv6Policy(t *testing.T) {
 		t.Errorf("IPv4 label = %q", got)
 	}
 }
+
+func TestFilterFamily(t *testing.T) {
+	v4 := model.Finding{Ref: "policy:1"}
+	v6 := model.Finding{Ref: "policy:v6-1", Family: "ipv6"}
+	dual := model.Finding{Ref: "policy:2", Family: "dual"}
+	obj := model.Finding{Ref: "object:x"}
+	for _, c := range []struct {
+		fam  string
+		f    model.Finding
+		want bool
+	}{
+		{"ipv6", v4, false}, {"ipv6", v6, true}, {"ipv6", dual, true}, {"ipv6", obj, false},
+		{"ipv4", v4, true}, {"ipv4", v6, false}, {"ipv4", dual, true}, {"ipv4", obj, false},
+		{"", obj, true},
+	} {
+		if got := (Filter{Family: c.fam}).Match(c.f); got != c.want {
+			t.Errorf("family %q on %+v = %v, want %v", c.fam, c.f, got, c.want)
+		}
+	}
+}

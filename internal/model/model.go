@@ -88,6 +88,9 @@ type Finding struct {
 	// Related is a second object this finding points at, same format as Ref
 	// (policy-shadowed: the earlier policy that covers Ref).
 	Related string `json:"related,omitempty"`
+	// Family is the IP family of the policy Ref points at: "ipv6" or "dual".
+	// Empty for IPv4 rules and for findings that do not point at a policy.
+	Family string `json:"family,omitempty"`
 }
 
 // Maybe is a tri-state JSON value used where Python emits a key only sometimes
