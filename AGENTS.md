@@ -28,7 +28,7 @@ Next work = improvements on top of this. **Branching rule: never commit directly
 The **app runs only inside the Docker container** (see Dockerfile; compose files are examples) —
 do not run the Go binary on the host; use `docker build --network=host` (sandbox) and
 `docker run` / `scripts/smoke.sh` for verification.
-The image ships no sample *files*; real configs are uploaded per firewall via UI/API. The only embedded data is the synthetic demo set (`internal/demo/files/`, copies of selected `samples/`), loaded on request by `rampart load-demo` into the tenant "Demo" (`internal/server/demo.go`, idempotent; `remove-demo` deletes it). Keep the copies in sync with `samples/` when those change and keep them synthetic.
+The image ships no sample *files*; real configs are uploaded per firewall via UI/API. The only embedded data is the synthetic demo set (`internal/demo/files/`, copies of selected `samples/`, incl. the dual-stack FortiGate pair), loaded on request by `rampart load-demo` into the tenant "Demo" (`internal/server/demo.go`, idempotent; `remove-demo` deletes it). Keep the copies in sync with `samples/` when those change and keep them synthetic.
 Frontend is vanilla JS/CSS in `web/` with **no build step** — edit files directly.
 
 Layout: `cmd/rampart` (CLI: `parse`/`audit`/`serve`/`init-admin` + recovery `list-users`/`reset-password`/`set-system-admin`), `internal/{model,fwanalysis,vendors,project,server}`,
