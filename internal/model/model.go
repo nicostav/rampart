@@ -414,5 +414,6 @@ type OneSided struct {
 	Site      string `json:"site"`
 	Policy    PolRef `json:"policy"`
 	Direction string `json:"direction"`
+	Family    string `json:"family,omitempty"` // "" = IPv4, "ipv6"
 	Reason    string `json:"reason"`
 }

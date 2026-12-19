@@ -2108,7 +2108,7 @@ function setupPathFilters() {
 
 function pathHay(p) {
   const nets = [...p.src, ...p.dst].map(s => `${s.cidr} ${s.names.join(" ")}`).join(" ");
-  return `${p.from_site} ${p.from_zone} ${p.to_site} ${p.to_zone} ${p.tunnel} ${p.services.join(" ")} ${p.ports} ${nets} ${p.out.name} ${p.in.name} ${p.out.id} ${p.in.id}`.toLowerCase();
+  return `${p.from_site} ${p.from_zone} ${p.to_site} ${p.to_zone} ${p.tunnel} ${p.family || ""} ${p.services.join(" ")} ${p.ports} ${nets} ${p.out.name} ${p.in.name} ${p.out.id} ${p.in.id}`.toLowerCase();
 }
 
 // A "path" from the backend is one pair of policies (sending firewall, receiving firewall) that
@@ -2123,10 +2123,10 @@ function mergePaths(paths) {
   for (const p of paths) {
     const srcK = p.src.map(s => s.cidr).sort().join(","), dstK = p.dst.map(s => s.cidr).sort().join(",");
     const svcK = p.services.join(",") + "|" + p.ports;
-    const key = [p.from_site, p.to_site, srcK, dstK, svcK].join("|");
+    const key = [p.from_site, p.to_site, srcK, dstK, svcK, p.family || ""].join("|");
     let r = rules.get(key);
     if (!r) {
-      r = { from_site: p.from_site, to_site: p.to_site, src: p.src, dst: p.dst, services: p.services, ports: p.ports,
+      r = { from_site: p.from_site, to_site: p.to_site, family: p.family || "", src: p.src, dst: p.dst, services: p.services, ports: p.ports,
         srcK, dstK, svcK, any: false, unknown: false, logged: true,
         fromZones: new Set(), toZones: new Set(), outs: new Map(), ins: new Map() };
       rules.set(key, r);
@@ -2141,12 +2141,12 @@ function mergePaths(paths) {
 // connections: { fwd, rev|null } where rev is the exact mirror of fwd
 function buildFlows(paths) {
   const rules = mergePaths(paths);
-  const byKey = new Map(rules.map(r => [`${r.from_site}|${r.to_site}|${r.srcK}|${r.dstK}|${r.svcK}`, r]));
+  const byKey = new Map(rules.map(r => [`${r.from_site}|${r.to_site}|${r.srcK}|${r.dstK}|${r.svcK}|${r.family}`, r]));
   const used = new Set(), flows = [];
   for (const r of rules) {
     if (used.has(r)) continue;
     used.add(r);
-    let rev = byKey.get(`${r.to_site}|${r.from_site}|${r.dstK}|${r.srcK}|${r.svcK}`) || null;
+    let rev = byKey.get(`${r.to_site}|${r.from_site}|${r.dstK}|${r.srcK}|${r.svcK}|${r.family}`) || null;
     if (rev && used.has(rev)) rev = null;
     if (rev) used.add(rev);
     flows.push({ fwd: r, rev });
@@ -2223,6 +2223,7 @@ function flowRow(f) {
   const item = el("div", "flow-item");
   const row = el("div", "flow");
   const mid = el("div", "flow-mid" + (any ? " any" : ""));
+  if (fwd.family) mid.append(el("div", "fam-tag", "IPv6"));
   mid.append(el("div", "fm-svc" + (any ? " warn-text" : ""), any ? "any service" : fwd.services.join(", ") || "–"));
   if (!any && fwd.ports) mid.append(el("div", "muted", fwd.ports));
   mid.append(el("div", "arrow" + (rev ? " both" : "")));
@@ -2299,7 +2300,9 @@ function renderOneSided() {
     pc.append(el("div", "muted", o.site), polLink(o.policy));
     const eff = el("td");
     eff.append(el("span", dropped ? "warn-text" : "muted", dropped ? `dropped at ${y}` : "never reached"));
-    tr.append(pc, el("td", null, o.direction), eff, el("td", "muted", o.reason));
+    const dirTd = el("td", null, o.direction);
+    if (o.family) dirTd.append(el("div", "fam-tag", "IPv6"));
+    tr.append(pc, dirTd, eff, el("td", "muted", o.reason));
     body.append(tr);
   });
   tb.append(head, body);

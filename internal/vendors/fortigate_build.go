@@ -673,7 +673,7 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	flowIdx := map[flowKey]int{}
 	var flows []model.Flow
 	for _, p := range policies {
-		if p.Implicit || p.IPv6Only() { // the zone graphs are IPv4
+		if p.Implicit {
 			continue
 		}
 		for _, a := range p.Srcintf {

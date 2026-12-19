@@ -300,7 +300,8 @@ func computePaths(f famOps, x string, cx *Ctx, tx string, y string, cy *Ctx, ty 
 			lonely = append(lonely, model.OneSided{
 				Site:      x,
 				Policy:    PolRef(x, po),
-				Direction: x + " → " + y + famSuffix(f),
+				Direction: x + " → " + y,
+				Family:    f.String(),
 				Reason: fmt.Sprintf("No policy on %s accepts this traffic from tunnel %s "+
 					"(or it cannot match the phase 2 selectors) – it is dropped there.", y, ty),
 			})
@@ -327,7 +328,8 @@ func computePaths(f famOps, x string, cx *Ctx, tx string, y string, cy *Ctx, ty 
 			lonely = append(lonely, model.OneSided{
 				Site:      y,
 				Policy:    PolRef(y, pi),
-				Direction: x + " → " + y + famSuffix(f),
+				Direction: x + " → " + y,
+				Family:    f.String(),
 				Reason: fmt.Sprintf("No policy on %s sends matching traffic into tunnel %s "+
 					"– this inbound policy is never reached by traffic from that site.", x, tx),
 			})

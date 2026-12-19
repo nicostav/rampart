@@ -40,12 +40,27 @@ func TestFortiGateDualStackSampleKeepsIPv4Analysis(t *testing.T) {
 			}
 		}
 	}
+	// the zone graphs list IPv6 rules too; without them the IPv4 flows are unchanged
+	want := map[string][]string{}
+	for _, f := range v4.Flows {
+		want[f.From+">"+f.To] = f.Policies
+	}
+	sawV6 := false
 	for _, f := range dual.Flows {
+		var ids []string
 		for _, id := range f.Policies {
 			if strings.HasPrefix(id, "v6-") {
-				t.Errorf("IPv6 policy %s is in the IPv4 flows", id)
+				sawV6 = true
+				continue
 			}
+			ids = append(ids, id)
 		}
+		if w, ok := want[f.From+">"+f.To]; len(ids) > 0 && (!ok || strings.Join(w, ",") != strings.Join(ids, ",")) {
+			t.Errorf("flow %s>%s IPv4 policies = %v, want %v", f.From, f.To, ids, w)
+		}
+	}
+	if !sawV6 {
+		t.Error("no IPv6 policy in the flows")
 	}
 }
 

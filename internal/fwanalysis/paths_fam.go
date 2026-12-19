@@ -18,14 +18,6 @@ var (
 	famV6 = famOps{v6: true}
 )
 
-// famSuffix labels IPv6 results ("" for IPv4, whose output stays as it was).
-func famSuffix(f famOps) string {
-	if f.v6 {
-		return " (IPv6)"
-	}
-	return ""
-}
-
 func (f famOps) String() string {
 	if f.v6 {
 		return model.FamilyIPv6
