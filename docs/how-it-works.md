@@ -25,7 +25,7 @@ uncertain, because filter rules for new connections may not see the packet.
 paths and audit checks ignore custom raw chains. Raw output rules are about the
 router itself and not traced. Traffic arriving decrypted from a tunnel is not
 run through raw (it is unclear whether raw prerouting sees it again); the hop
-says so. Mangle and IPv6 tables are still not analysed (a warning names them).
+says so. Mangle and the IPv6 mangle and NAT tables are not analysed (a warning names them).
 
 **PAN-OS** (`panos`): parse the XML configuration export of a single firewall
 (web UI *Export named configuration snapshot*, or

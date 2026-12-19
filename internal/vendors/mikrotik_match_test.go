@@ -118,9 +118,9 @@ add action=accept chain=forward in-interface-list=UPLINK
 	var m, v6 bool
 	for _, w := range site.Meta.Warnings {
 		m = m || strings.Contains(w, "1 /ip firewall mangle")
-		v6 = v6 || strings.Contains(w, "2 IPv6 firewall filter")
+		v6 = v6 || strings.Contains(w, "IPv6 firewall filter")
 	}
-	if !m || !v6 {
+	if !m || v6 {
 		t.Errorf("warnings = %v", site.Meta.Warnings)
 	}
 }

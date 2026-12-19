@@ -73,12 +73,13 @@ func newMtObjects(tree *mtNode) *mtObjects {
 	o := &mtObjects{tree: tree, addr: map[string]*addrDesc{}, svc: map[string]map[string]string{}}
 
 	// interface subnets: /ip address
-	for _, e := range mtSec(tree, "ip", "address").Entries {
+	addrEntries := append(slices.Clone(mtSec(tree, "ip", "address").Entries), mtSec(tree, "ipv6", "address").Entries...)
+	for _, e := range addrEntries {
 		if e["disabled"] == "yes" {
 			continue
 		}
 		net, ok := toNet(e["address"])
-		if !ok {
+		if !ok || net.Addr().IsLinkLocalUnicast() {
 			continue
 		}
 		iface := e["interface"]
@@ -107,7 +108,9 @@ func newMtObjects(tree *mtNode) *mtObjects {
 	}
 
 	// address lists: list name = group, "list/address" = member
-	for _, e := range mtSec(tree, "ip", "firewall", "address-list").Entries {
+	// the IPv4 and IPv6 lists of one name form one group (a rule only reads its own family)
+	listEntries := append(slices.Clone(mtSec(tree, "ip", "firewall", "address-list").Entries), mtSec(tree, "ipv6", "firewall", "address-list").Entries...)
+	for _, e := range listEntries {
 		if e["dynamic"] == "yes" || e["disabled"] == "yes" {
 			continue
 		}
@@ -276,6 +279,9 @@ func (o *mtObjects) serviceName(rule map[string]string) string {
 	if proto == "icmp" {
 		return "ICMP"
 	}
+	if proto == "icmpv6" || proto == "ipv6-icmp" {
+		return "ICMPV6"
+	}
 	if slices.Contains([]string{"tcp", "udp", "sctp"}, proto) && ports != "" {
 		return strings.ToUpper(proto) + " " + ports
 	}
@@ -327,7 +333,7 @@ func (o *mtObjects) serviceAtoms(name string, seen map[string]bool) ([]fwanalysi
 	if name == "ALL" {
 		return []fwanalysis.Atom{{Proto: "any", Lo: 0, Hi: 65535}}, true
 	}
-	if name == "ICMP" {
+	if name == "ICMP" || name == "ICMPV6" {
 		return []fwanalysis.Atom{{Proto: "icmp", Lo: 0, Hi: 255}}, true
 	}
 	if m := mtSvcPortRE.FindStringSubmatch(name); m != nil {

@@ -5,9 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 ## [Unreleased]
 
 ### Changed
+- The `mt_anon` golden fixture now includes the 23 IPv6 filter rules of that export.
 - pfSense/OPNsense: `ipprotocol` inet6/inet46 rules now carry a `family` field (`ipv6`/`dual`) in the JSON instead of the `ipprotocol=inet6` condition. The Policies table no longer lists that condition under the rule name. Analysis is unchanged: IPv6-only rules are still left out.
 
 ### Added
+- MikroTik IPv6: `/ipv6 firewall filter` and `raw` rules, `/ipv6 address`, `/ipv6 route`, `/ipv6 firewall address-list` and IPv6 IPsec policies are analysed (Policies table, audit, zone graphs, flow tester, site-to-site paths per family). The "IPv6 firewall filter/raw rules are not analysed" warning is gone; the IPv6 mangle and NAT tables still get one. `protocol=icmpv6` is a known service. New samples `samples/mt_hq_v6.rsc` and `mt_branch_v6.rsc`, also in the demo tenant.
 - Demo tenant: a dual-stack FortiGate pair (HQ and Branch, copies of `samples/fgt_hq_v6.txt` and `fgt_branch_v6.txt`) shows IPv6 rules, paths, audit findings and the flow tester.
 - FortiGate IPv6 policies show their config number everywhere a person reads it (Policies table, audit table and finding texts, shadow chip, trace, PDF export), with an `IPv6` marker; the `v6-` id stays in refs, JSON and CSV.
 - UI: IPv6 connections in the overview and IPv6 one-sided policies carry an `IPv6` tag, and FortiGate IPv6 rules appear in the zone graphs (Flows, Zone map, Matrix); their policy lists name them like any other rule. One-sided entries have a `family` field.

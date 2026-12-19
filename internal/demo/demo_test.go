@@ -33,9 +33,15 @@ func TestDemoFilesParseAndDualStackPairLinks(t *testing.T) {
 		}
 		ctxs[fw.Name] = ctx
 	}
-	hq, br := ctxs["FortiGate HQ (dual-stack)"], ctxs["FortiGate Branch (dual-stack)"]
+	for _, pair := range [][2]string{{"FortiGate HQ (dual-stack)", "FortiGate Branch (dual-stack)"}, {"MikroTik HQ (dual-stack)", "MikroTik Branch (dual-stack)"}} {
+		checkDualStackPair(t, ctxs[pair[0]], ctxs[pair[1]])
+	}
+}
+
+func checkDualStackPair(t *testing.T, hq, br *fwanalysis.Ctx) {
+	t.Helper()
 	if hq == nil || br == nil {
-		t.Fatal("dual-stack FortiGate pair missing from the demo set")
+		t.Fatal("dual-stack pair missing from the demo set")
 	}
 	links, paths, _, err := fwanalysis.LinkSites([]fwanalysis.SiteCtx{{ID: "HQ", Ctx: hq}, {ID: "BR", Ctx: br}})
 	if err != nil {
