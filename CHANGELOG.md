@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 
 ## [Unreleased]
 
+## [0.3.0] 2026-12-19
+
 ### Added
 - Accessibility: toast messages are announced to screen readers, the keyboard focus ring on the topology nodes is visible, and `prefers-reduced-motion` turns off transitions.
 - The compose examples (`docker-compose.yml`, `deploy/caddy/compose.yaml`) mount `/backups` (named volume `backups`, or `FW_BACKUP_SOURCE`) and set `FW_BACKUP_DIR`, so scheduled backups run out of the box; the image ships `/backups` owned by the container user; `scripts/smoke.sh` runs a backup and restores it into a fresh volume.
