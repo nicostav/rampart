@@ -73,7 +73,7 @@ const fgInvalidPrefix = "invalid: "
 // problems lists address objects that could not be interpreted.
 func (o *fgObjects) problems() []string {
 	var out []string
-	for _, n := range o.addrO {
+	for _, n := range slices.Concat(o.addrO, o.addr6O) {
 		d := o.describeAddress(n)
 		for _, v := range d.Values {
 			if strings.HasPrefix(v, fgInvalidPrefix) {
@@ -140,9 +140,11 @@ type fgObjects struct {
 	addr   map[string]*fgNode
 	addrO  []string
 	addr6  map[string]*fgNode
+	addr6O []string
 	grp    map[string]*fgNode
 	grpO   []string
 	grp6   map[string]*fgNode
+	grp6O  []string
 	vip    map[string]*fgNode
 	vipgrp map[string]*fgNode
 	pool   map[string]*fgNode
@@ -164,9 +166,9 @@ func entryMap(n *fgNode) (map[string]*fgNode, []string) {
 func newFgObjects(tree *fgTree) *fgObjects {
 	o := &fgObjects{}
 	o.addr, o.addrO = entryMap(tree.section("firewall address"))
-	o.addr6, _ = entryMap(tree.section("firewall address6"))
+	o.addr6, o.addr6O = entryMap(tree.section("firewall address6"))
 	o.grp, o.grpO = entryMap(tree.section("firewall addrgrp"))
-	o.grp6, _ = entryMap(tree.section("firewall addrgrp6"))
+	o.grp6, o.grp6O = entryMap(tree.section("firewall addrgrp6"))
 	o.vip, _ = entryMap(tree.section("firewall vip"))
 	o.vipgrp, _ = entryMap(tree.section("firewall vipgrp"))
 	o.pool, _ = entryMap(tree.section("firewall ippool"))
@@ -244,10 +246,7 @@ func (o *fgObjects) describeAddress(name string) *addrDesc {
 		return d
 	}
 	if n, ok := o.addr6[name]; ok {
-		s := n.Settings
-		return &addrDesc{Name: name, Kind: "address6", Type: fgFirst(s, "type", "ipprefix"),
-			Values:  []string{fgFirst(s, "ip6", fgFirst(s, "fqdn", "?"))},
-			Comment: ptrStr(fgFirst(s, "comment", ""))}
+		return describeAddress6(name, n.Settings)
 	}
 	if n, ok := o.grp[name]; ok {
 		return o.groupDesc(name, n)
@@ -298,6 +297,58 @@ func (o *fgObjects) describeAddress(name string) *addrDesc {
 	}
 	return &addrDesc{Name: name, Kind: "unknown", Type: "unknown",
 		Values: []string{"Not contained in the export (e.g. a VIP, IP pool or IPv6 object)"}}
+}
+
+// describeAddress6 reads a `config firewall address6` entry: the prefix (or
+// range) becomes Nets, other types are only described.
+func describeAddress6(name string, s map[string][]string) *addrDesc {
+	typ := fgFirst(s, "type", "ipprefix")
+	d := &addrDesc{Name: name, Kind: "address6", Type: typ, Comment: ptrStr(fgFirst(s, "comment", ""))}
+	switch typ {
+	case "ipprefix":
+		pf, err := netip.ParsePrefix(fgFirst(s, "ip6", "::/0"))
+		if err != nil {
+			d.Values = []string{fmt.Sprintf("%sip6 %q", fgInvalidPrefix, fgFirst(s, "ip6", ""))}
+			f := false
+			d.IsNetwork = &f
+			return d
+		}
+		pf = pf.Masked()
+		switch {
+		case pf.Bits() == 0:
+			d.Values = []string{"::/0 (any)"}
+		case pf.Bits() == 128:
+			d.Values = []string{pf.Addr().String() + " (host)"}
+		default:
+			d.Values = []string{pf.String()}
+		}
+		d.Nets = []netip.Prefix{pf}
+		b := pf.Bits() > 0 && pf.Bits() < 128
+		d.IsNetwork = &b
+	case "iprange":
+		a, _ := netip.ParseAddr(fgFirst(s, "start-ip", "::"))
+		b, _ := netip.ParseAddr(fgFirst(s, "end-ip", "::"))
+		d.Values = []string{fmt.Sprintf("%s – %s", fgFirst(s, "start-ip"), fgFirst(s, "end-ip"))}
+		if a.IsValid() && b.IsValid() && a.Compare(b) > 0 {
+			d.Values = append(d.Values, "(start > end – probably an anonymization artifact)")
+		}
+		if nets, ok := fwanalysis.RangeNetsAll(a, b); ok && !a.Unmap().Is4() {
+			d.Nets = nets
+		} else {
+			d.Values = append(d.Values, fgInvalidPrefix+"IP range (not IPv6)")
+		}
+		t := true
+		d.IsNetwork = &t
+	case "fqdn":
+		d.Values = []string{"FQDN: " + fgFirst(s, "fqdn", "")}
+	case "geography":
+		d.Values = []string{"Country/region: " + fgFirst(s, "country", "")}
+	case "dynamic":
+		d.Values = []string{"Dynamic (" + fgFirst(s, "sub-type", "sdn") + ")"}
+	default:
+		d.Values = []string{typ}
+	}
+	return d
 }
 
 func (o *fgObjects) groupDesc(name string, n *fgNode) *addrDesc {

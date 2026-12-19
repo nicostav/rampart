@@ -69,7 +69,6 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	warnings = append(warnings, fgFlattenVdoms(tree)...)
 	// tables the analysis does not read: say so instead of silently dropping them
 	for _, t := range []struct{ path, what string }{
-		{"firewall policy6", "IPv6 firewall policies"},
 		{"firewall local-in-policy", "local-in policies (traffic to the firewall itself)"},
 		{"firewall local-in-policy6", "IPv6 local-in policies"},
 		{"firewall proxy-policy", "explicit proxy policies"},
@@ -84,12 +83,13 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	warnings = append(warnings, obj.problems()...)
 
 	// ---- policies ----
-	var policies []model.Policy
-	for seq, e := range tree.section("firewall policy").entriesInOrder() {
+	// `firewall policy` and `firewall policy6` share their fields; the IPv6
+	// ones get the id "v6-<id>" (ids are unique per table only) and Family ipv6.
+	mkPolicy := func(e fgNamed, seq int, id string, v6 bool) model.Policy {
 		s := e.Node.Settings
 		p := model.Policy{
-			Seq:        seq + 1,
-			ID:         e.Name,
+			Seq:        seq,
+			ID:         id,
 			Name:       fgFirst(s, "name", ""),
 			Srcintf:    nzS(s["srcintf"]),
 			Dstintf:    nzS(s["dstintf"]),
@@ -106,8 +106,11 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			UTMStatus:  ptrStr(fgFirst(s, "utm-status", fgFirst(s, "utm_status", "disable"))),
 			Comments:   fgFirst(s, "comments", ""),
 		}
+		if v6 {
+			p.Family = model.FamilyIPv6
+		}
 		if fgFirst(s, "ippool") == "enable" {
-			p.Poolname = nzS(s["poolname"])
+			p.Poolname = nzS(slices.Concat(s["poolname"], s["poolname6"]))
 		} else {
 			p.Poolname = []string{}
 		}
@@ -146,7 +149,11 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 				p.UTMStatus = ptrStr("enable")
 			}
 		}
-		policies = append(policies, p)
+		return p
+	}
+	var policies []model.Policy
+	for seq, e := range tree.section("firewall policy").entriesInOrder() {
+		policies = append(policies, mkPolicy(e, seq+1, e.Name, false))
 	}
 
 	// ---- counters ----
@@ -180,6 +187,12 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 				}
 			}
 		}
+	}
+
+	// IPv6 policies come after the counters: the counter export belongs to the
+	// IPv4 table and must not be matched against them.
+	for _, e := range tree.section("firewall policy6").entriesInOrder() {
+		policies = append(policies, mkPolicy(e, len(policies)+1, "v6-"+e.Name, true))
 	}
 
 	// ---- VPN ----
@@ -559,13 +572,15 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 					if slices.Contains(p.Conditions, model.NegatedCond(strings.ToLower(side.label))) {
 						continue // an inverted match is by definition outside the zone
 					}
+					// a rule is checked against the zone subnets of its own family
+					inFamily := func(pf netip.Prefix) bool { return pf.Addr().Is4() == p.MatchesIPv4() }
 					var znets []netip.Prefix
 					for _, sn := range zb.subnets {
-						znets = append(znets, sn.Nets...)
+						znets = append(znets, slices.DeleteFunc(slices.Clone(sn.Nets), func(pf netip.Prefix) bool { return !inFamily(pf) })...)
 					}
 					var anets []netip.Prefix
 					for _, n := range obj.Nets(a) {
-						if n.Bits() > 0 {
+						if n.Bits() > 0 && inFamily(n) {
 							anets = append(anets, n)
 						}
 					}
@@ -644,7 +659,7 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	flowIdx := map[flowKey]int{}
 	var flows []model.Flow
 	for _, p := range policies {
-		if p.Implicit {
+		if p.Implicit || p.IPv6Only() { // the zone graphs are IPv4
 			continue
 		}
 		for _, a := range p.Srcintf {
@@ -682,6 +697,9 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		nameSet[n] = true
 	}
 	for n := range obj.grp {
+		nameSet[n] = true
+	}
+	for _, n := range slices.Concat(obj.addr6O, obj.grp6O) {
 		nameSet[n] = true
 	}
 	// defined VIPs / VIP groups, so unused ones are visible to the audit too
