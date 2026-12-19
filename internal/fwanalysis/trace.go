@@ -132,6 +132,9 @@ func Trace(sites []SiteCtx, q TraceQuery) (*TraceResult, error) {
 		return nil, fmt.Errorf("unknown start site %q", q.FromSite)
 	}
 
+	if src.Is4() != dst.Is4() {
+		return nil, fmt.Errorf("source and destination must be the same IP family")
+	}
 	f := traceFlow{src: src, dst: dst, proto: proto, port: q.Port}
 	res := &TraceResult{Hops: []TraceHop{}, Notes: []string{
 		"Routing is derived from zone subnets and VPN selectors (no routing table). NAT is not simulated, only the forwarding path is evaluated.",
@@ -174,7 +177,7 @@ func Trace(sites []SiteCtx, q TraceQuery) (*TraceResult, error) {
 		if last.Verdict != "accept" {
 			by := "the implicit default"
 			if d := last.Decisive; d != nil && !d.Implicit {
-				by = fmt.Sprintf("policy #%s %q", d.ID, d.Name)
+				by = fmt.Sprintf("policy #%s %q", model.PolicyNum(d.ID), d.Name)
 			}
 			res.finish(VerdictDenied, fmt.Sprintf("denied at %s by %s (%s → %s)", siteID, by, ingress, eg.zone))
 			return res, nil
@@ -223,11 +226,7 @@ func parseTraceAddr(s, what string) (netip.Addr, error) {
 	if err != nil {
 		return netip.Addr{}, fmt.Errorf("%s is not an IP address", what)
 	}
-	a = a.Unmap()
-	if !a.Is4() {
-		return netip.Addr{}, fmt.Errorf("%s: only IPv4 is supported", what)
-	}
-	return a, nil
+	return a.Unmap().WithZone(""), nil
 }
 
 func containsAddr(ps []netip.Prefix, a netip.Addr) bool {
@@ -240,7 +239,7 @@ func longestMatch(ps []netip.Prefix, a netip.Addr) (netip.Prefix, bool) {
 	var best netip.Prefix
 	found := false
 	for _, p := range ps {
-		if p.Addr().Is4() && p.Contains(a) && (!found || p.Bits() > best.Bits()) {
+		if p.Contains(a) && (!found || p.Bits() > best.Bits()) {
 			best, found = p, true
 		}
 	}
@@ -256,7 +255,7 @@ func zoneFor(c *Ctx, a netip.Addr) (zone string, bits int) {
 	sort.Strings(names)
 	bits = -1
 	for _, n := range names {
-		if p, ok := longestMatch(ZoneNets(c, n), a); ok && p.Bits() > bits {
+		if p, ok := longestMatch(ZoneNetsAll(c, n), a); ok && p.Bits() > bits {
 			zone, bits = n, p.Bits()
 		}
 	}
@@ -271,7 +270,7 @@ func tieNote(c *Ctx, a netip.Addr, zone string, bits int) string {
 		if n == zone {
 			continue
 		}
-		if p, ok := longestMatch(ZoneNets(c, n), a); ok && p.Bits() == bits {
+		if p, ok := longestMatch(ZoneNetsAll(c, n), a); ok && p.Bits() == bits {
 			others = append(others, n)
 		}
 	}
@@ -423,7 +422,7 @@ func findPeer(sites []SiteCtx, from string, t *Tunnel, f traceFlow) (string, *Tu
 		}
 		for i := range s.Ctx.Tunnels {
 			pt := &s.Ctx.Tunnels[i]
-			if len(Intersect(t.Local, pt.Remote)) == 0 || len(Intersect(t.Remote, pt.Local)) == 0 {
+			if len(IntersectAll(t.Local, pt.Remote)) == 0 || len(IntersectAll(t.Remote, pt.Local)) == 0 {
 				continue
 			}
 			if containsAddr(pt.Remote, f.src) && containsAddr(pt.Local, f.dst) {
@@ -502,7 +501,7 @@ func evaluateHop(c *Ctx, hop *TraceHop, ingress, egress string, f traceFlow) {
 			}
 		case st == mMaybe:
 			tp.Status = TraceMaybe
-			uncertainBefore = append(uncertainBefore, fmt.Sprintf("#%s", p.ID))
+			uncertainBefore = append(uncertainBefore, fmt.Sprintf("#%s", model.PolicyNum(p.ID)))
 		case verdictOf(p.Action) == "":
 			tp.Status = TracePass
 			tp.Reason = "matches, action " + p.Action + " does not decide the packet"
@@ -629,8 +628,11 @@ func matchPolicy(c *Ctx, cat AddrCatalog, p model.Policy, ingress, egress string
 	if p.Status == "disable" {
 		return mNo, "rule is disabled"
 	}
-	if p.IPv6Only() {
-		return mNo, "IPv6-only rule (the trace is IPv4)"
+	if f.src.Is4() && !p.MatchesIPv4() {
+		return mNo, "IPv6-only rule, the flow is IPv4"
+	}
+	if !f.src.Is4() && !p.MatchesIPv6() {
+		return mNo, "IPv4-only rule, the flow is IPv6"
 	}
 	if !p.NewConnections() {
 		return mNo, "only matches established/related traffic, not the first packet"
@@ -715,7 +717,10 @@ func addrMatch(c *Ctx, cat AddrCatalog, names []string, ip netip.Addr) (matchSta
 	}
 	unresolved := ""
 	for _, n := range names {
-		if containsAddr(c.Obj.Nets(n), ip) {
+		nets := c.Obj.Nets(n)
+		// "all"/"any" is stored as 0.0.0.0/0 but matches either family: the
+		// rule's own family was checked before
+		if containsAddr(nets, ip) || slices.ContainsFunc(nets, func(p netip.Prefix) bool { return p.Bits() == 0 }) {
 			return mYes, ""
 		}
 		if unresolved == "" {

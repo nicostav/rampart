@@ -30,9 +30,9 @@ func init() {
 
 func polLabel(p model.PolRef) string {
 	if p.Name != "" && p.Name != "(no name)" {
-		return fmt.Sprintf("#%s %s", p.ID, p.Name)
+		return fmt.Sprintf("#%s %s", model.PolicyNum(p.ID), p.Name)
 	}
-	return "#" + p.ID
+	return "#" + model.PolicyNum(p.ID)
 }
 
 // checkCrossPartialRule: the rule is paired with the peer, but only a part of

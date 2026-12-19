@@ -69,7 +69,6 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	warnings = append(warnings, fgFlattenVdoms(tree)...)
 	// tables the analysis does not read: say so instead of silently dropping them
 	for _, t := range []struct{ path, what string }{
-		{"firewall policy6", "IPv6 firewall policies"},
 		{"firewall local-in-policy", "local-in policies (traffic to the firewall itself)"},
 		{"firewall local-in-policy6", "IPv6 local-in policies"},
 		{"firewall proxy-policy", "explicit proxy policies"},
@@ -84,12 +83,13 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	warnings = append(warnings, obj.problems()...)
 
 	// ---- policies ----
-	var policies []model.Policy
-	for seq, e := range tree.section("firewall policy").entriesInOrder() {
+	// `firewall policy` and `firewall policy6` share their fields; the IPv6
+	// ones get the id "v6-<id>" (ids are unique per table only) and Family ipv6.
+	mkPolicy := func(e fgNamed, seq int, id string, v6 bool) model.Policy {
 		s := e.Node.Settings
 		p := model.Policy{
-			Seq:        seq + 1,
-			ID:         e.Name,
+			Seq:        seq,
+			ID:         id,
 			Name:       fgFirst(s, "name", ""),
 			Srcintf:    nzS(s["srcintf"]),
 			Dstintf:    nzS(s["dstintf"]),
@@ -106,8 +106,11 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			UTMStatus:  ptrStr(fgFirst(s, "utm-status", fgFirst(s, "utm_status", "disable"))),
 			Comments:   fgFirst(s, "comments", ""),
 		}
+		if v6 {
+			p.Family = model.FamilyIPv6
+		}
 		if fgFirst(s, "ippool") == "enable" {
-			p.Poolname = nzS(s["poolname"])
+			p.Poolname = nzS(slices.Concat(s["poolname"], s["poolname6"]))
 		} else {
 			p.Poolname = []string{}
 		}
@@ -146,7 +149,11 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 				p.UTMStatus = ptrStr("enable")
 			}
 		}
-		policies = append(policies, p)
+		return p
+	}
+	var policies []model.Policy
+	for seq, e := range tree.section("firewall policy").entriesInOrder() {
+		policies = append(policies, mkPolicy(e, seq+1, e.Name, false))
 	}
 
 	// ---- counters ----
@@ -180,6 +187,12 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 				}
 			}
 		}
+	}
+
+	// IPv6 policies come after the counters: the counter export belongs to the
+	// IPv4 table and must not be matched against them.
+	for _, e := range tree.section("firewall policy6").entriesInOrder() {
+		policies = append(policies, mkPolicy(e, len(policies)+1, "v6-"+e.Name, true))
 	}
 
 	// ---- VPN ----
@@ -371,6 +384,14 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 				ifaceNets[e.Name] = append(ifaceNets[e.Name], pf)
 			}
 		}
+		// IPv6 address of the interface (`config ipv6` / `set ip6-address <addr>/<len>`)
+		if v6 := e.Node.subGet("ipv6"); v6 != nil {
+			if a := fgFirst(v6.Settings, "ip6-address"); a != "" {
+				if pf, err := netip.ParsePrefix(a); err == nil && pf.Bits() > 0 {
+					ifaceNets[e.Name] = append(ifaceNets[e.Name], pf.Masked())
+				}
+			}
+		}
 		if sec := e.Node.subGet("secondaryip"); sec != nil {
 			for _, se := range sec.entriesInOrder() {
 				if ip := se.Node.Settings["ip"]; len(ip) >= 2 {
@@ -389,6 +410,12 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		}
 		if pf, ok := parseFortiCIDR(dst[0], dst[1]); ok && pf.Bits() > 0 {
 			routeNets[dev] = append(routeNets[dev], pf)
+		}
+	}
+	for _, e := range tree.section("router static6").entriesInOrder() {
+		dev := fgFirst(e.Node.Settings, "device")
+		if pf, err := netip.ParsePrefix(fgFirst(e.Node.Settings, "dst")); err == nil && dev != "" && pf.Bits() > 0 {
+			routeNets[dev] = append(routeNets[dev], pf.Masked())
 		}
 	}
 	for _, name := range zoneOrder {
@@ -559,13 +586,15 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 					if slices.Contains(p.Conditions, model.NegatedCond(strings.ToLower(side.label))) {
 						continue // an inverted match is by definition outside the zone
 					}
+					// a rule is checked against the zone subnets of its own family
+					inFamily := func(pf netip.Prefix) bool { return pf.Addr().Is4() == p.MatchesIPv4() }
 					var znets []netip.Prefix
 					for _, sn := range zb.subnets {
-						znets = append(znets, sn.Nets...)
+						znets = append(znets, slices.DeleteFunc(slices.Clone(sn.Nets), func(pf netip.Prefix) bool { return !inFamily(pf) })...)
 					}
 					var anets []netip.Prefix
 					for _, n := range obj.Nets(a) {
-						if n.Bits() > 0 {
+						if n.Bits() > 0 && inFamily(n) {
 							anets = append(anets, n)
 						}
 					}
@@ -684,6 +713,9 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	for n := range obj.grp {
 		nameSet[n] = true
 	}
+	for _, n := range slices.Concat(obj.addr6O, obj.grp6O) {
+		nameSet[n] = true
+	}
 	// defined VIPs / VIP groups, so unused ones are visible to the audit too
 	for n := range obj.vip {
 		nameSet[n] = true
@@ -722,15 +754,20 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		entry.Zones = nzS(zs)
 		addresses[n] = entry
 	}
-	poolSet := map[string]bool{}
+	poolUse := map[string][]string{}
 	for _, p := range policies {
 		for _, pn := range p.Poolname {
-			poolSet[pn] = true
+			if !slices.Contains(poolUse[pn], p.ID) {
+				poolUse[pn] = append(poolUse[pn], p.ID)
+			}
 		}
 	}
-	for pool := range poolSet {
+	for pool, ids := range poolUse {
 		if _, ok := addresses[pool]; !ok {
-			addresses[pool] = obj.describeAddress(pool).toModel()
+			entry := obj.describeAddress(pool).toModel()
+			entry.Values = nzS(entry.Values)
+			entry.UsedIn = sortedIDs(ids)
+			addresses[pool] = entry
 		}
 	}
 
@@ -978,6 +1015,12 @@ func fgPhase2Type(s map[string]any, side string) string {
 		return t
 	}
 	switch {
+	case fgFirstAny(s, side+"-name6") != "":
+		return "name6"
+	case fgFirstAny(s, side+"-subnet6") != "":
+		return "subnet6"
+	case fgFirstAny(s, side+"-start-ip6") != "":
+		return "range6"
 	case fgFirstAny(s, side+"-name") != "":
 		return "name"
 	case fgFirstAny(s, side+"-start-ip") != "":
@@ -993,6 +1036,16 @@ func fgPhase2Label(s map[string]any, side string) string {
 	switch fgPhase2Type(s, side) {
 	case "name":
 		return fgFirstAny(s, side+"-name")
+	case "name6":
+		return fgFirstAny(s, side+"-name6")
+	case "subnet6":
+		return fgFirstAny(s, side+"-subnet6")
+	case "range6", "ip6":
+		a, b := fgFirstAny(s, side+"-start-ip6"), fgFirstAny(s, side+"-end-ip6")
+		if b == "" || b == a {
+			return a
+		}
+		return a + "-" + b
 	case "subnet":
 		return strings.Join(fgAnyList(s[side+"-subnet"]), " ")
 	case "range", "ip":
@@ -1010,10 +1063,33 @@ func fgPhase2Label(s map[string]any, side string) string {
 func fgPhase2Side(obj *fgObjects, s map[string]any, side string) []fgSelAddr {
 	var out []fgSelAddr
 	switch fgPhase2Type(s, side) {
-	case "name":
-		for _, r := range obj.Resolve(fgFirstAny(s, side+"-name")) {
+	case "name", "name6":
+		suffix := "-name"
+		if fgPhase2Type(s, side) == "name6" {
+			suffix = "-name6"
+		}
+		for _, r := range obj.Resolve(fgFirstAny(s, side+suffix)) {
 			if d, ok := r.Data.(*addrDesc); ok && len(d.Nets) > 0 {
 				out = append(out, fgSelAddr{r.Name, d.Values, d.Nets})
+			}
+		}
+	case "subnet6":
+		if pf, err := netip.ParsePrefix(fgFirstAny(s, side+"-subnet6")); err == nil {
+			pf = pf.Masked()
+			out = append(out, fgSelAddr{pf.String(), []string{pf.String()}, []netip.Prefix{pf}})
+		}
+	case "range6", "ip6":
+		a, errA := netip.ParseAddr(fgFirstAny(s, side+"-start-ip6"))
+		b := a
+		if e := fgFirstAny(s, side+"-end-ip6"); e != "" {
+			var errB error
+			if b, errB = netip.ParseAddr(e); errB != nil {
+				return nil
+			}
+		}
+		if errA == nil {
+			if nets, ok := fwanalysis.RangeNetsAll(a, b); ok && !a.Unmap().Is4() {
+				out = append(out, fgSelAddr{fgPhase2Label(s, side), []string{fgPhase2Label(s, side)}, nets})
 			}
 		}
 	case "subnet":

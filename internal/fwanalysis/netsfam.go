@@ -301,3 +301,17 @@ func (a u128) addPow2(k int) u128Sum {
 	hi, c2 := bits.Add64(a.hi, b.hi, c)
 	return u128Sum{u128{hi, lo}, c2 != 0}
 }
+
+// ZoneNetsAll is ZoneNets for both families (the flow tester uses it; the
+// path analysis stays on the IPv4-only ZoneNets).
+func ZoneNetsAll(ctx *Ctx, z string) []netip.Prefix {
+	zone := ctx.Zones[z]
+	if zone == nil {
+		return nil
+	}
+	var nets []netip.Prefix
+	for _, s := range zone.Subnets {
+		nets = append(nets, s.Nets...)
+	}
+	return CollapseAll(nets)
+}

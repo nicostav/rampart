@@ -149,7 +149,11 @@ func newAddrSide(ctx *fwanalysis.Ctx, names []string) addrSide {
 			a.subBad = true
 		}
 	}
-	a.nets = fwanalysis.PolicyNets(ctx, names)
+	var nets []netip.Prefix
+	for _, n := range names {
+		nets = append(nets, ctx.Obj.Nets(n)...)
+	}
+	a.nets = fwanalysis.CollapseAll(nets) // both families: IPv6 rules are audited too
 	return a
 }
 

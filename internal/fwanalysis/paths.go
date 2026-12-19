@@ -72,15 +72,22 @@ func LinkSitesCross(sites []SiteCtx) (links []model.Link, paths []model.Path, on
 				for _, tb := range xb.Ctx.Tunnels {
 					sa, sb := &ta, &tb
 					// a catch-all (0.0.0.0/0 both ways, the FortiOS default selector) overlaps every
-					// other tunnel without saying they belong together: pair it only with another one
-					if catchAll(sa) != catchAll(sb) {
+					// other tunnel without saying they belong together: pair it only with another one.
+					// The tunnels are linked per address family; the paths run once per linked family.
+					var fams []famOps
+					for _, f := range []famOps{famV4, famV6} {
+						if f.catchAll(sa) != f.catchAll(sb) {
+							continue
+						}
+						if len(f.Intersect(sa.Local, sb.Remote)) > 0 && len(f.Intersect(sa.Remote, sb.Local)) > 0 {
+							fams = append(fams, f)
+						}
+					}
+					if len(fams) == 0 {
 						continue
 					}
-					if !(len(Intersect(sa.Local, sb.Remote)) > 0 && len(Intersect(sa.Remote, sb.Local)) > 0) {
-						continue
-					}
-					exact := equalPrefixes(Collapse(sa.Local), Collapse(sb.Remote)) &&
-						equalPrefixes(Collapse(sa.Remote), Collapse(sb.Local))
+					exact := equalPrefixes(CollapseAll(sa.Local), CollapseAll(sb.Remote)) &&
+						equalPrefixes(CollapseAll(sa.Remote), CollapseAll(sb.Local))
 					links = append(links, model.Link{
 						A:              model.LinkEnd{Site: xa.ID, Tunnel: sa.Name, Local: nz(sa.LocalNames), Remote: nz(sa.RemoteNames)},
 						B:              model.LinkEnd{Site: xb.ID, Tunnel: sb.Name, Local: nz(sb.LocalNames), Remote: nz(sb.RemoteNames)},
@@ -108,9 +115,11 @@ func LinkSitesCross(sites []SiteCtx) (links []model.Link, paths []model.Path, on
 						tx, ty string
 					}{{xa.ID, xb.ID, xa.Ctx, xb.Ctx, sa.Name, sb.Name},
 						{xb.ID, xa.ID, xb.Ctx, xa.Ctx, sb.Name, sa.Name}} {
-						pNew, oNew := computePaths(dir.x, dir.cx, dir.tx, dir.y, dir.cy, dir.ty, col)
-						paths = append(paths, pNew...)
-						oneSided = append(oneSided, oNew...)
+						for _, f := range fams {
+							pNew, oNew := computePaths(f, dir.x, dir.cx, dir.tx, dir.y, dir.cy, dir.ty, col)
+							paths = append(paths, pNew...)
+							oneSided = append(oneSided, oNew...)
+						}
 					}
 				}
 			}
@@ -127,28 +136,28 @@ var MaxPaths = 50000
 
 // ComputePaths is base.py compute_paths().
 func ComputePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string) (paths []model.Path, lonely []model.OneSided) {
-	return computePaths(x, cx, tx, y, cy, ty, nil)
+	return computePaths(famV4, x, cx, tx, y, cy, ty, nil)
 }
 
-func computePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string, col *crossCollector) (paths []model.Path, lonely []model.OneSided) {
+func computePaths(f famOps, x string, cx *Ctx, tx string, y string, cy *Ctx, ty string, col *crossCollector) (paths []model.Path, lonely []model.OneSided) {
 	paths, lonely = []model.Path{}, []model.OneSided{}
 	ta := cx.TunnelByName(tx)
 	tb := cy.TunnelByName(ty)
 	if ta == nil || tb == nil {
 		return paths, lonely
 	}
-	selSrc := Intersect(ta.Local, tb.Remote)
-	selDst := Intersect(ta.Remote, tb.Local)
+	selSrc := f.Intersect(ta.Local, tb.Remote)
+	selDst := f.Intersect(ta.Remote, tb.Local)
 	var outs, ins []model.Policy
 	for i, p := range cx.Policies {
-		if p.Action == "accept" && p.Status != "disable" && p.ZoneScope != "same" && p.NewConnections() && !p.IPv6Only() && !p.UserChain() && !p.Negated() && !p.InternetService() && reachesTunnel(p.Dstintf, p.Srcintf, tx) &&
-			!belongsToOtherTunnel(cx, p, p.Dstintf, tx, true) && !deniedEarlier(cx, i, p) {
+		if p.Action == "accept" && p.Status != "disable" && p.ZoneScope != "same" && p.NewConnections() && f.matches(p) && !p.UserChain() && !p.Negated() && !p.InternetService() && reachesTunnel(p.Dstintf, p.Srcintf, tx) &&
+			!belongsToOtherTunnel(f, cx, p, p.Dstintf, tx, true) && !deniedEarlier(f, cx, i, p) {
 			outs = append(outs, p)
 		}
 	}
 	for j, p := range cy.Policies {
-		if p.Action == "accept" && p.Status != "disable" && p.ZoneScope != "same" && p.NewConnections() && !p.IPv6Only() && !p.UserChain() && !p.Negated() && !p.InternetService() && reachesTunnel(p.Srcintf, p.Dstintf, ty) &&
-			!belongsToOtherTunnel(cy, p, p.Srcintf, ty, false) && !deniedEarlier(cy, j, p) {
+		if p.Action == "accept" && p.Status != "disable" && p.ZoneScope != "same" && p.NewConnections() && f.matches(p) && !p.UserChain() && !p.Negated() && !p.InternetService() && reachesTunnel(p.Srcintf, p.Dstintf, ty) &&
+			!belongsToOtherTunnel(f, cy, p, p.Srcintf, ty, false) && !deniedEarlier(f, cy, j, p) {
 			ins = append(ins, p)
 		}
 	}
@@ -160,7 +169,7 @@ func computePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string, co
 			if n, ok := memo[z]; ok {
 				return n
 			}
-			n := ZoneNets(c, z)
+			n := f.ZoneNets(c, z)
 			memo[z] = n
 			return n
 		}
@@ -176,7 +185,7 @@ func computePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string, co
 	inRes := make([]inPol, len(ins))
 	for i, pi := range ins {
 		inRes[i] = inPol{
-			p: pi, src: PolicyNets(cy, pi.Srcaddr), dst: PolicyNets(cy, pi.Dstaddr),
+			p: pi, src: f.PolicyNets(cy, pi.Srcaddr), dst: f.PolicyNets(cy, pi.Dstaddr),
 			svc: PolicyAtoms(cy, pi), zones: except(pi.Dstintf, ty),
 		}
 	}
@@ -191,14 +200,14 @@ func computePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string, co
 		var matched []model.Policy // inbound policies this one pairs with
 		var matchedAtoms []Atom    // union of the services that pass
 		atomsUnknown := false
-		poSrc := PolicyNets(cx, po.Srcaddr)
-		poDst := PolicyNets(cx, po.Dstaddr)
+		poSrc := f.PolicyNets(cx, po.Srcaddr)
+		poDst := f.PolicyNets(cx, po.Dstaddr)
 		poSvc := PolicyAtoms(cx, po)
-		dstSel := Intersect(poDst, selDst)
+		dstSel := f.Intersect(poDst, selDst)
 		for _, zx := range except(po.Srcintf, tx) {
-			src0 := Intersect(poSrc, selSrc)
+			src0 := f.Intersect(poSrc, selSrc)
 			if zn := zoneX(zx); len(zn) > 0 {
-				src0 = Intersect(src0, zn)
+				src0 = f.Intersect(src0, zn)
 			}
 			dst0 := dstSel
 			if len(src0) == 0 || len(dst0) == 0 {
@@ -207,8 +216,8 @@ func computePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string, co
 			for k := range inRes {
 				ip := &inRes[k]
 				pi := ip.p
-				src := Intersect(src0, ip.src)
-				dstIn := Intersect(dst0, ip.dst)
+				src := f.Intersect(src0, ip.src)
+				dstIn := f.Intersect(dst0, ip.dst)
 				svc := IntersectAtoms(poSvc, ip.svc)
 				if len(src) == 0 || len(dstIn) == 0 || (svc != nil && len(svc) == 0) {
 					continue
@@ -228,7 +237,7 @@ func computePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string, co
 				for _, zy := range ip.zones {
 					dst := dstIn
 					if zn := zoneY(zy); len(zn) > 0 {
-						dst = Intersect(dst, zn)
+						dst = f.Intersect(dst, zn)
 					}
 					if len(dst) == 0 {
 						continue
@@ -256,6 +265,7 @@ func computePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string, co
 					paths = append(paths, model.Path{
 						FromSite: x, FromZone: zx, ToSite: y, ToZone: zy,
 						Tunnel:   tx + " ⇄ " + ty,
+						Family:   f.String(),
 						Src:      lblX.Label(src),
 						Dst:      lblY.Label(dst),
 						Services: nz(names),
@@ -291,6 +301,7 @@ func computePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string, co
 				Site:      x,
 				Policy:    PolRef(x, po),
 				Direction: x + " → " + y,
+				Family:    f.String(),
 				Reason: fmt.Sprintf("No policy on %s accepts this traffic from tunnel %s "+
 					"(or it cannot match the phase 2 selectors) – it is dropped there.", y, ty),
 			})
@@ -318,6 +329,7 @@ func computePaths(x string, cx *Ctx, tx string, y string, cy *Ctx, ty string, co
 				Site:      y,
 				Policy:    PolRef(y, pi),
 				Direction: x + " → " + y,
+				Family:    f.String(),
 				Reason: fmt.Sprintf("No policy on %s sends matching traffic into tunnel %s "+
 					"– this inbound policy is never reached by traffic from that site.", x, tx),
 			})
@@ -347,7 +359,7 @@ func reachesTunnel(list, opposite []string, tunnel string) bool {
 // this tunnel is never skipped — it is dead on its own tunnel. outbound
 // selects which selector side the policy's source/destination are matched
 // against (outbound: src ~ Local, dst ~ Remote; inbound: the mirror image).
-func belongsToOtherTunnel(c *Ctx, p model.Policy, list []string, tunnel string, outbound bool) bool {
+func belongsToOtherTunnel(f famOps, c *Ctx, p model.Policy, list []string, tunnel string, outbound bool) bool {
 	named := 0
 	for i := range c.Tunnels {
 		if contains(list, c.Tunnels[i].Name) {
@@ -358,13 +370,13 @@ func belongsToOtherTunnel(c *Ctx, p model.Policy, list []string, tunnel string, 
 	if !viaAny && named < 2 {
 		return false
 	}
-	src, dst := PolicyNets(c, p.Srcaddr), PolicyNets(c, p.Dstaddr)
+	src, dst := f.PolicyNets(c, p.Srcaddr), f.PolicyNets(c, p.Dstaddr)
 	overlaps := func(t *Tunnel) bool {
 		from, to := t.Local, t.Remote
 		if !outbound {
 			from, to = t.Remote, t.Local
 		}
-		return len(Intersect(src, from)) > 0 && len(Intersect(dst, to)) > 0
+		return len(f.Intersect(src, from)) > 0 && len(f.Intersect(dst, to)) > 0
 	}
 	own := c.TunnelByName(tunnel)
 	if own != nil && overlaps(own) {
@@ -474,26 +486,26 @@ func Summarize(p model.Policy) string {
 // match conditions) covers everything the accept rule at index i matches: its
 // interfaces, addresses and services are all supersets, so the packet never
 // reaches the accept. Partial overlaps are not subtracted (the accept stays).
-func deniedEarlier(c *Ctx, i int, acc model.Policy) bool {
+func deniedEarlier(f famOps, c *Ctx, i int, acc model.Policy) bool {
 	var accSrc, accDst []netip.Prefix
 	var accSvc []Atom
 	loaded := false
 	for _, d := range c.Policies[:i] {
 		// a raw prerouting drop sees the packet before every filter chain
-		if d.Action != "deny" || d.Status == "disable" || !d.MatchesIPv4() || d.Narrowed() || d.UserChain() || (d.Chain != acc.Chain && d.Chain != model.ChainRawPrerouting) || d.ZoneScope != "" {
+		if d.Action != "deny" || d.Status == "disable" || !f.matches(d) || d.Narrowed() || d.UserChain() || (d.Chain != acc.Chain && d.Chain != model.ChainRawPrerouting) || d.ZoneScope != "" {
 			continue
 		}
 		if !intfCovers(d.Srcintf, acc.Srcintf) || !intfCovers(d.Dstintf, acc.Dstintf) {
 			continue
 		}
 		if !loaded {
-			accSrc, accDst, accSvc = PolicyNets(c, acc.Srcaddr), PolicyNets(c, acc.Dstaddr), PolicyAtoms(c, acc)
+			accSrc, accDst, accSvc = f.PolicyNets(c, acc.Srcaddr), f.PolicyNets(c, acc.Dstaddr), PolicyAtoms(c, acc)
 			loaded = true
 		}
 		if accSvc == nil || len(accSrc) == 0 || len(accDst) == 0 {
 			return false
 		}
-		if !netsCover(PolicyNets(c, d.Srcaddr), accSrc) || !netsCover(PolicyNets(c, d.Dstaddr), accDst) {
+		if !netsCover(f, f.PolicyNets(c, d.Srcaddr), accSrc) || !netsCover(f, f.PolicyNets(c, d.Dstaddr), accDst) {
 			continue
 		}
 		dSvc := PolicyAtoms(c, d)
@@ -524,17 +536,9 @@ func intfCovers(outer, inner []string) bool {
 }
 
 // netsCover: inner is entirely inside outer (empty outer = matches nothing).
-func netsCover(outer, inner []netip.Prefix) bool {
+func netsCover(f famOps, outer, inner []netip.Prefix) bool {
 	if len(outer) == 0 {
 		return false
 	}
-	return equalPrefixes(Collapse(Intersect(outer, inner)), Collapse(inner))
-}
-
-// catchAll reports a tunnel whose selectors are 0.0.0.0/0 on both sides.
-func catchAll(t *Tunnel) bool {
-	has0 := func(ps []netip.Prefix) bool {
-		return slices.ContainsFunc(ps, func(p netip.Prefix) bool { return p.Addr().Is4() && p.Bits() == 0 })
-	}
-	return has0(t.Local) && has0(t.Remote)
+	return equalPrefixes(f.Collapse(f.Intersect(outer, inner)), f.Collapse(inner))
 }

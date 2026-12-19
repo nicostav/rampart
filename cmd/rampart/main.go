@@ -107,7 +107,7 @@ audit flags: same as parse, plus:
       --fail-on SEVERITY       exit 3 if a finding of that severity or worse exists
 
 trace flags: -s/-c/-j/-v as for parse, plus:
-      --src IP --dst IP        the flow (IPv4)
+      --src IP --dst IP        the flow (IPv4 or IPv6, same family)
       --proto tcp|udp|sctp|icmp  (default tcp)
       --port N                 destination port (icmp: type, default any)
       --from SITE              start site (default: the first -s)

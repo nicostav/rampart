@@ -269,12 +269,14 @@ end
 	if _, ok := data.Addresses["internet-service:Google-Google.Search"]; !ok {
 		t.Error("internet-service object missing from the address catalogue")
 	}
-	var v6, localIn bool
+	localIn := false
 	for _, w := range data.Meta.Warnings {
-		v6 = v6 || strings.Contains(w, "1 IPv6 firewall policies")
+		if strings.Contains(w, "IPv6 firewall policies") {
+			t.Errorf("policy6 is parsed now, no warning expected: %q", w)
+		}
 		localIn = localIn || strings.Contains(w, "2 local-in policies")
 	}
-	if !v6 || !localIn {
+	if !localIn {
 		t.Errorf("warnings = %v", data.Meta.Warnings)
 	}
 }

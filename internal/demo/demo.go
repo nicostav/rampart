@@ -25,7 +25,7 @@ type Firewall struct {
 type entry struct{ name, vendor, file string }
 
 // The sets that belong together (and link into end-to-end VPN paths) when
-// reviewed together: Valdoran HQ/BR1/BR2, Bern/Zurich, PAN-OS HQ/Branch.
+// reviewed together: Valdoran HQ/BR1/BR2, Bern/Zurich, PAN-OS HQ/Branch, the dual-stack FortiGate pair.
 var set = []entry{
 	{"Valdoran HQ", "fortigate", "valdoran_hq_fortigate.conf"},
 	{"Valdoran Branch 1", "opnsense", "valdoran_br1_opnsense.xml"},
@@ -34,6 +34,8 @@ var set = []entry{
 	{"Zurich", "opnsense", "config-fw-zrh-01-opnsense.xml"},
 	{"PAN-OS HQ (experimental)", "panos", "panos_hq.xml"},
 	{"PAN-OS Branch (experimental)", "panos", "panos_branch.xml"},
+	{"FortiGate HQ (dual-stack)", "fortigate", "fortigate_hq_dualstack.conf"},
+	{"FortiGate Branch (dual-stack)", "fortigate", "fortigate_branch_dualstack.conf"},
 }
 
 // Set returns the demo firewalls with their file contents.

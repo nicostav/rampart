@@ -8,9 +8,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 - pfSense/OPNsense: `ipprotocol` inet6/inet46 rules now carry a `family` field (`ipv6`/`dual`) in the JSON instead of the `ipprotocol=inet6` condition. The Policies table no longer lists that condition under the rule name. Analysis is unchanged: IPv6-only rules are still left out.
 
 ### Added
+- Demo tenant: a dual-stack FortiGate pair (HQ and Branch, copies of `samples/fgt_hq_v6.txt` and `fgt_branch_v6.txt`) shows IPv6 rules, paths, audit findings and the flow tester.
+- FortiGate IPv6 policies show their config number everywhere a person reads it (Policies table, audit table and finding texts, shadow chip, trace, PDF export), with an `IPv6` marker; the `v6-` id stays in refs, JSON and CSV.
+- UI: IPv6 connections in the overview and IPv6 one-sided policies carry an `IPv6` tag, and FortiGate IPv6 rules appear in the zone graphs (Flows, Zone map, Matrix); their policy lists name them like any other rule. One-sided entries have a `family` field.
+- Config audit covers IPv6 rules: the all-service, any-source-from-WAN and cleartext checks no longer skip them, and the shadow check compares IPv6 prefixes (`address6` objects included).
+- Policies table: IPv6 and dual-stack rules carry an `IPv6` / `IPv4+6` tag, and FortiGate `policy6` rules show their config number (the internal id `v6-<n>` stays in the API, CLI and exports).
+- FortiGate IPsec IPv6 phase 2 selectors (`src-name6`/`dst-name6`, `subnet6`, `start-ip6`/`end-ip6`) are read. Tunnels link per address family, site-to-site paths and one-sided rules are computed for IPv6 as well (`family: ipv6` on the path in the JSON), and the flow tester follows IPv6 flows through tunnels. IPv4 paths are unchanged. New sample `samples/fgt_branch_v6.txt` is the peer of `fgt_hq_v6.txt`. The UI does not label IPv6 paths yet.
+- The flow tester (`POST /api/trace`, `rampart trace`, Trace section) accepts IPv6 addresses (both ends the same family) and evaluates IPv6 and dual-stack rules. FortiGate zones now also get the IPv6 interface addresses (`ip6-address`) and `router static6` routes. 
+- FortiGate: `config firewall policy6` rules are parsed (ids `v6-<id>`, `family` `ipv6`) and show up in the Policies table and the audit (shadowing, ALL services, disabled, unused objects). `address6` prefixes and ranges, `addrgrp6` and `ippool6` are read as objects. IPv6 rules are not yet part of the zone graphs, paths or the flow tester, and local-in-policy6 is still only a warning.
 - Parse warnings for objects that were silently ignored: disabled pfSense/OPNsense aliases, disabled MikroTik address-list entries and disabled PAN-OS IPsec tunnels.
 
 ### Fixed
+- FortiGate: IP pools (`ippool`, `ippool6`) named by a policy now count as used, so `object-unused` no longer reports them.
 - PAN-OS: a static route whose destination is an address object (not a prefix) now counts for the default-route interface and route-based tunnel selectors.
 
 ## [0.3.0] 2026-12-19

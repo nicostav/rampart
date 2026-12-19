@@ -1209,7 +1209,7 @@ function pickSuggestion(i) {
 }
 
 function buildHaystack(p) {
-  const parts = [p.name, p.comments, p.id, ...p.srcintf, ...p.dstintf, ...p.srcaddr, ...p.dstaddr,
+  const parts = [p.name, p.comments, polNum(p.id), p.family === "ipv6" ? "ipv6" : "", ...p.srcintf, ...p.dstintf, ...p.srcaddr, ...p.dstaddr,
     ...p.service, ...p.groups, ...p.users, ...(p.conditions || [])];
   for (const a of [...p.srcaddr, ...p.dstaddr]) {
     const o = DATA.addresses[a];
@@ -1311,7 +1311,9 @@ function renderPolicies(highlightId) {
     tr.dataset.pid = p.id;
 
     tr.append(el("td", "num", String(p.seq)));
-    tr.append(el("td", "pid", p.id));
+    const pidTd = el("td", "pid", polNum(p.id));
+    if (p.family) pidTd.append(el("div", "fam-tag", p.family === "ipv6" ? "IPv6" : "IPv4+6"));
+    tr.append(pidTd);
     const nameTd = el("td");
     nameTd.append(el("div", "pname", p.name || (p.chain ? `${p.chain} rule` : "(no name)")));
     if (p.comments && p.comments !== p.name) nameTd.append(el("div", "pcomment", p.comments));
@@ -1395,7 +1397,7 @@ function shadowIndex() {
   return val;
 }
 function shadowChip(f) {
-  const label = `shadowed by #${f.by} · ${ruleLabel(f.by)}`;
+  const label = `shadowed by #${polNum(f.by)} · ${ruleLabel(f.by)}`;
   const s = el("span", `flag link sev-${f.severity}`, label);
   s.dataset.flag = "policy-shadowed";
   s.tabIndex = 0;
@@ -1592,10 +1594,13 @@ function auditRefLink(ref) {
   const val = rest.join(":");
   if (!kind || !val) return el("span", "muted", ref || "–");
   if (kind === "policy" || kind === "object" || kind === "zone") {
-    let label = ref;
+    let label = kind === "policy" ? `policy:${polNum(val)}` : ref;
     if (DATA && kind === "policy") {
       const p = DATA.policies.find(p => p.id === val);
-      if (p) label = p.name ? `${ref} · ${p.name}` : `${ref} · ${p.chain ? p.chain + " rule" : "(no name)"}`;
+      if (p) {
+        const shown = `policy:${polNum(val)}${p.family === "ipv6" ? " (IPv6)" : ""}`;
+        label = p.name ? `${shown} · ${p.name}` : `${shown} · ${p.chain ? p.chain + " rule" : "(no name)"}`;
+      }
     } else if (DATA && kind === "object") {
       const o = DATA.addresses[val] || DATA.services[val];
       if (o) label = `${ref} · ${o.type || o.kind}`;
@@ -1605,11 +1610,11 @@ function auditRefLink(ref) {
     }
     const b = el("button", "ghost ref-link", label);
     b.type = "button";
-    b.title = ref;
+    b.title = kind === "policy" ? `policy:${polNum(val)}` : ref;
     b.addEventListener("click", () => {
       if (kind === "policy") {
-        state.search = val.toLowerCase();
-        $("#f-search").value = val;
+        state.search = polNum(val).toLowerCase();
+        $("#f-search").value = polNum(val);
         goSection("policies");
         // goSection's hashchange re-renders policies without a highlight;
         // re-apply the highlight after it ran (setTimeout, not rAF — rAF is
@@ -1671,7 +1676,7 @@ function renderReviewAudit() {
     siteTd.append(link);
     const fTd = el("td");
     fTd.append(el("div", "pname", f.title || f.key), el("div", "psum", f.text));
-    const refTd = el("td"); refTd.append(el("span", "mono", f.ref || ""));
+    const refTd = el("td"); refTd.append(el("span", "mono", f.ref && f.ref.startsWith("policy:") ? `policy:${polNum(f.ref.slice(7))}` : f.ref || ""));
     tr.append(sevTd, siteTd, el("td", null, f.category), fTd, refTd);
     tb.append(tr);
   }
@@ -1887,7 +1892,7 @@ function jumpToPolicy(siteId, id) {
 }
 
 function tracePolicyName(p) {
-  return (p.id ? `#${p.id} ` : "") + p.name;
+  return (p.id ? `#${polNum(p.id)} ` : "") + p.name;
 }
 
 function drawTrace() {
@@ -2106,7 +2111,7 @@ function setupPathFilters() {
 
 function pathHay(p) {
   const nets = [...p.src, ...p.dst].map(s => `${s.cidr} ${s.names.join(" ")}`).join(" ");
-  return `${p.from_site} ${p.from_zone} ${p.to_site} ${p.to_zone} ${p.tunnel} ${p.services.join(" ")} ${p.ports} ${nets} ${p.out.name} ${p.in.name} ${p.out.id} ${p.in.id}`.toLowerCase();
+  return `${p.from_site} ${p.from_zone} ${p.to_site} ${p.to_zone} ${p.tunnel} ${p.family || ""} ${p.services.join(" ")} ${p.ports} ${nets} ${p.out.name} ${p.in.name} ${p.out.id} ${p.in.id}`.toLowerCase();
 }
 
 // A "path" from the backend is one pair of policies (sending firewall, receiving firewall) that
@@ -2121,10 +2126,10 @@ function mergePaths(paths) {
   for (const p of paths) {
     const srcK = p.src.map(s => s.cidr).sort().join(","), dstK = p.dst.map(s => s.cidr).sort().join(",");
     const svcK = p.services.join(",") + "|" + p.ports;
-    const key = [p.from_site, p.to_site, srcK, dstK, svcK].join("|");
+    const key = [p.from_site, p.to_site, srcK, dstK, svcK, p.family || ""].join("|");
     let r = rules.get(key);
     if (!r) {
-      r = { from_site: p.from_site, to_site: p.to_site, src: p.src, dst: p.dst, services: p.services, ports: p.ports,
+      r = { from_site: p.from_site, to_site: p.to_site, family: p.family || "", src: p.src, dst: p.dst, services: p.services, ports: p.ports,
         srcK, dstK, svcK, any: false, unknown: false, logged: true,
         fromZones: new Set(), toZones: new Set(), outs: new Map(), ins: new Map() };
       rules.set(key, r);
@@ -2139,12 +2144,12 @@ function mergePaths(paths) {
 // connections: { fwd, rev|null } where rev is the exact mirror of fwd
 function buildFlows(paths) {
   const rules = mergePaths(paths);
-  const byKey = new Map(rules.map(r => [`${r.from_site}|${r.to_site}|${r.srcK}|${r.dstK}|${r.svcK}`, r]));
+  const byKey = new Map(rules.map(r => [`${r.from_site}|${r.to_site}|${r.srcK}|${r.dstK}|${r.svcK}|${r.family}`, r]));
   const used = new Set(), flows = [];
   for (const r of rules) {
     if (used.has(r)) continue;
     used.add(r);
-    let rev = byKey.get(`${r.to_site}|${r.from_site}|${r.dstK}|${r.srcK}|${r.svcK}`) || null;
+    let rev = byKey.get(`${r.to_site}|${r.from_site}|${r.dstK}|${r.srcK}|${r.svcK}|${r.family}`) || null;
     if (rev && used.has(rev)) rev = null;
     if (rev) used.add(rev);
     flows.push({ fwd: r, rev });
@@ -2153,9 +2158,9 @@ function buildFlows(paths) {
 }
 
 function polLink(ref) {
-  const a = el("a", "polref", ref.name || `#${ref.id}`);
+  const a = el("a", "polref", ref.name || `#${polNum(ref.id)}`);
   a.href = "#";
-  a.title = `#${ref.id} · services: ${ref.services.join(", ")} · log: ${ref.log}`;
+  a.title = `#${polNum(ref.id)} · services: ${ref.services.join(", ")} · log: ${ref.log}`;
   a.addEventListener("click", e => {
     e.preventDefault();
     selectView(ref.site);
@@ -2221,6 +2226,7 @@ function flowRow(f) {
   const item = el("div", "flow-item");
   const row = el("div", "flow");
   const mid = el("div", "flow-mid" + (any ? " any" : ""));
+  if (fwd.family) mid.append(el("div", "fam-tag", "IPv6"));
   mid.append(el("div", "fm-svc" + (any ? " warn-text" : ""), any ? "any service" : fwd.services.join(", ") || "–"));
   if (!any && fwd.ports) mid.append(el("div", "muted", fwd.ports));
   mid.append(el("div", "arrow" + (rev ? " both" : "")));
@@ -2297,7 +2303,9 @@ function renderOneSided() {
     pc.append(el("div", "muted", o.site), polLink(o.policy));
     const eff = el("td");
     eff.append(el("span", dropped ? "warn-text" : "muted", dropped ? `dropped at ${y}` : "never reached"));
-    tr.append(pc, el("td", null, o.direction), eff, el("td", "muted", o.reason));
+    const dirTd = el("td", null, o.direction);
+    if (o.family) dirTd.append(el("div", "fam-tag", "IPv6"));
+    tr.append(pc, dirTd, eff, el("td", "muted", o.reason));
     body.append(tr);
   });
   tb.append(head, body);
@@ -2379,8 +2387,10 @@ function shortMember(line, group) {
 // readable rule label: its name, else "<chain> rule" / "(no name)"; id as fallback
 function ruleLabel(id) {
   const p = DATA && DATA.policies.find(p => p.id === id);
-  return p ? (p.name || (p.chain ? `${p.chain} rule` : "(no name)")) : `#${id}`;
+  return p ? (p.name || (p.chain ? `${p.chain} rule` : "(no name)")) : `#${polNum(id)}`;
 }
+// Rampart prefixes FortiGate policy6 ids with "v6-" (ids are unique per table in the export); show the number as the config has it
+function polNum(id) { return String(id).replace(/^v6-/, ""); }
 // tooltip block "used in rules": one rule name per line, same cap as the
 // Objects table (up to 5, else first 4 + "+N more")
 function tipRules(ids) {
@@ -2480,10 +2490,10 @@ function buildTip(t) {
         const dsts = [...new Set(ps.flatMap(p => p.dstaddr || []))];
         if (srcs.length) out.push(el("div", "tt-note", `src: ${capList(srcs.map(addrLabel), 5)}`));
         if (dsts.length) out.push(el("div", "tt-note", `dst: ${capList(dsts.map(addrLabel), 5)}`));
-        out.push(el("div", "tt-note", `rules: ${ps.map(p => "#" + p.id).join(", ")}`));
+        out.push(el("div", "tt-note", `rules: ${ps.map(p => "#" + polNum(p.id)).join(", ")}`));
       }
       if (actions.length > 1)
-        out.push(el("div", "tt-note", `rule order: ${pols.map(p => `#${p.id} ${p.action === "accept" ? "allow" : p.action}`).join(" → ")}`));
+        out.push(el("div", "tt-note", `rule order: ${pols.map(p => `#${polNum(p.id)} ${p.action === "accept" ? "allow" : p.action}`).join(" → ")}`));
       out.push(el("div", "tt-note", `traffic: ${fmtBytes(flowBytes(f))}`));
       idx.tips.set(tipKey, out.map(n => n.cloneNode(true)));
       return out;

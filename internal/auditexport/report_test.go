@@ -267,3 +267,13 @@ func TestWriteUnknownFormat(t *testing.T) {
 		t.Error("want error for unknown format")
 	}
 }
+
+func TestRefLabelShowsConfigNumberForIPv6Policy(t *testing.T) {
+	d := &model.Site{Policies: []model.Policy{{ID: "v6-4", Name: "web6", Family: model.FamilyIPv6}, {ID: "4", Name: "web"}}}
+	if got := RefLabel("policy:v6-4", d); got != "policy:4 (IPv6) · web6" {
+		t.Errorf("IPv6 label = %q", got)
+	}
+	if got := RefLabel("policy:4", d); got != "policy:4 · web" {
+		t.Errorf("IPv4 label = %q", got)
+	}
+}
