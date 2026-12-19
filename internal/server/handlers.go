@@ -968,6 +968,11 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 	}
 	// cross-site findings (both ends of a link): only a multi-site review has them
 	for id, fs := range audit.RunCross(cross, rs) {
+		for i := range siteData {
+			if siteData[i].ID == id {
+				audit.TagFamily(fs, siteData[i].Policies)
+			}
+		}
 		merged := append(append([]model.Finding{}, audits[id]...), fs...)
 		audit.SortFindings(merged)
 		audits[id] = merged

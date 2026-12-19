@@ -103,6 +103,7 @@ audit flags: same as parse, plus:
   -o, --output FILE            write the export to FILE (default: stdout)
       --severity S             export only this severity
       --category C             export only this category
+      --family ipv4|ipv6       export only findings on IPv4 / IPv6 (or dual-stack) policies
       --search TEXT            export only findings containing TEXT
       --fail-on SEVERITY       exit 3 if a finding of that severity or worse exists
 

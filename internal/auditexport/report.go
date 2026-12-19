@@ -92,10 +92,15 @@ type Filter struct {
 	Severity string `json:"severity,omitempty"`
 	Category string `json:"category,omitempty"`
 	Search   string `json:"search,omitempty"`
+	// Family: "ipv6" = findings on IPv6 or dual-stack policies, "ipv4" = findings
+	// on policies that match IPv4 (a dual-stack rule matches both).
+	Family string `json:"family,omitempty"`
 }
 
 // Empty reports whether no filter is set.
-func (f Filter) Empty() bool { return f.Severity == "" && f.Category == "" && f.Search == "" }
+func (f Filter) Empty() bool {
+	return f.Severity == "" && f.Category == "" && f.Search == "" && f.Family == ""
+}
 
 // String is the human description used in the PDF header.
 func (f Filter) String() string {
@@ -105,6 +110,9 @@ func (f Filter) String() string {
 	}
 	if f.Category != "" {
 		p = append(p, "category "+f.Category)
+	}
+	if f.Family != "" {
+		p = append(p, "family "+f.Family)
 	}
 	if f.Search != "" {
 		p = append(p, fmt.Sprintf("search %q", f.Search))
@@ -122,6 +130,16 @@ func (f Filter) Match(x model.Finding) bool {
 	}
 	if f.Category != "" && x.Category != f.Category {
 		return false
+	}
+	switch f.Family {
+	case "ipv6":
+		if x.Family == "" {
+			return false
+		}
+	case "ipv4":
+		if !strings.HasPrefix(x.Ref, "policy:") || x.Family == "ipv6" {
+			return false
+		}
 	}
 	if f.Search != "" {
 		hay := strings.ToLower(x.Key + " " + x.Title + " " + x.Text + " " + x.Ref + " " + x.CIS + " " + x.Category)
@@ -219,7 +237,7 @@ func WriteJSON(w io.Writer, r *Report) error {
 }
 
 // CSVHeader is the column order of the CSV export.
-var CSVHeader = []string{"site", "vendor", "severity", "category", "rule", "title", "detail", "reference", "related", "cis"}
+var CSVHeader = []string{"site", "vendor", "severity", "category", "rule", "title", "detail", "reference", "related", "cis", "family"}
 
 // WriteCSV writes one row per finding. Configs are untrusted input, so cells
 // that a spreadsheet would read as a formula get a leading apostrophe.
@@ -230,7 +248,7 @@ func WriteCSV(w io.Writer, r *Report) error {
 	}
 	for _, s := range r.Sites {
 		for _, f := range s.Findings {
-			row := []string{s.Site, s.Vendor, f.Severity, f.Category, f.Key, f.Title, f.Text, f.Ref, f.Related, f.CIS}
+			row := []string{s.Site, s.Vendor, f.Severity, f.Category, f.Key, f.Title, f.Text, f.Ref, f.Related, f.CIS, f.Family}
 			for i := range row {
 				row[i] = SafeCell(row[i])
 			}

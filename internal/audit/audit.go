@@ -12,6 +12,7 @@ package audit
 
 import (
 	"sort"
+	"strings"
 
 	"rampart/internal/fwanalysis"
 	"rampart/internal/model"
@@ -107,8 +108,28 @@ func Run(site *model.Site, ctx *fwanalysis.Ctx, rs *Rules) []model.Finding {
 			out = append(out, f)
 		}
 	}
+	TagFamily(out, site.Policies)
 	SortFindings(out)
 	return out
+}
+
+// TagFamily sets Finding.Family on the findings that point at an IPv6 or
+// dual-stack policy (ref `policy:<id>`).
+func TagFamily(fs []model.Finding, policies []model.Policy) {
+	fam := map[string]string{}
+	for _, p := range policies {
+		if p.MatchesIPv6() {
+			fam[p.ID] = p.Family
+		}
+	}
+	if len(fam) == 0 {
+		return
+	}
+	for i := range fs {
+		if id, ok := strings.CutPrefix(fs[i].Ref, "policy:"); ok {
+			fs[i].Family = fam[id]
+		}
+	}
 }
 
 // SortFindings orders findings by severity, category, key, ref, text.
