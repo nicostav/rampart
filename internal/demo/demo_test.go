@@ -33,7 +33,7 @@ func TestDemoFilesParseAndDualStackPairLinks(t *testing.T) {
 		}
 		ctxs[fw.Name] = ctx
 	}
-	for _, pair := range [][2]string{{"FortiGate HQ (dual-stack)", "FortiGate Branch (dual-stack)"}, {"MikroTik HQ (dual-stack)", "MikroTik Branch (dual-stack)"}} {
+	for _, pair := range [][2]string{{"FortiGate HQ (dual-stack)", "FortiGate Branch (dual-stack)"}, {"MikroTik HQ (dual-stack)", "MikroTik Branch (dual-stack)"}, {"pfSense HQ (dual-stack)", "OPNsense Branch (dual-stack)"}} {
 		checkDualStackPair(t, ctxs[pair[0]], ctxs[pair[1]])
 	}
 }

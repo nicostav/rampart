@@ -728,7 +728,7 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 	// ---- NAT heuristic (after dstintf inference) ----
 	for pi := range policies {
 		p := &policies[pi]
-		if p.Action != "accept" || p.Tunnel {
+		if p.Action != "accept" || p.Tunnel || p.IPv6Only() { // outbound NAT is an IPv4 matter
 			continue
 		}
 		srcNets := obj.Nets(p.Srcaddr[0])
@@ -841,13 +841,15 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 					if zoneMismatchExempt(zb.z.Kind) || (groupTun && zb.z.Kind == "ipsec") {
 						continue
 					}
+					// compare within the rule's family (a v6 rule in a zone with only IPv4 subnets says nothing)
+					inFamily := func(pf netip.Prefix) bool { return pf.Addr().Is4() == p.MatchesIPv4() }
 					var znets []netip.Prefix
 					for _, sn := range zb.subnets {
-						znets = append(znets, sn.Nets...)
+						znets = append(znets, slices.DeleteFunc(slices.Clone(sn.Nets), func(pf netip.Prefix) bool { return !inFamily(pf) })...)
 					}
 					var anets []netip.Prefix
 					for _, n := range obj.Nets(a) {
-						if n.Bits() > 0 {
+						if n.Bits() > 0 && inFamily(n) {
 							anets = append(anets, n)
 						}
 					}
@@ -858,14 +860,15 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 					}
 				}
 				if groupTun {
+					inFamily := func(pf netip.Prefix) bool { return pf.Addr().Is4() == p.MatchesIPv4() }
 					var znets, anets []netip.Prefix
 					for _, z := range tunZones {
 						for _, sn := range zoneIdx[z].subnets {
-							znets = append(znets, sn.Nets...)
+							znets = append(znets, slices.DeleteFunc(slices.Clone(sn.Nets), func(pf netip.Prefix) bool { return !inFamily(pf) })...)
 						}
 					}
 					for _, n := range obj.Nets(a) {
-						if n.Bits() > 0 {
+						if n.Bits() > 0 && inFamily(n) {
 							anets = append(anets, n)
 						}
 					}

@@ -52,12 +52,13 @@ func newBsObjects(tree *bsNode) *bsObjects {
 		if !bsIsTrue(c, "enable") {
 			continue // disabled interface: no subnet
 		}
+		// one "<iface>-subnet" object carries the IPv4 and the IPv6 prefix of the interface
 		addIfaceSubnet := func(ip, bits string) {
 			if ip == "" || bits == "" {
 				return
 			}
 			net, ok := toNet(ip + "/" + bits)
-			if !ok {
+			if !ok || (net.Addr().Is6() && net.Addr().IsLinkLocalUnicast()) {
 				return
 			}
 			val := net.String()
@@ -65,23 +66,35 @@ func newBsObjects(tree *bsNode) *bsObjects {
 				val += " (host)"
 			}
 			val += fmt.Sprintf(" (subnet of interface %s)", name)
-			var nets []netip.Prefix
-			if net.Bits() != 0 {
-				nets = []netip.Prefix{net}
+			d, ok := o.addr[name+"-subnet"]
+			if !ok {
+				d = &addrDesc{Name: name + "-subnet", Kind: "address", Type: "interface-subnet",
+					Interface: ptrStr(name), Comment: ptrStr(c.val("descr"))}
+				o.setAddr(name+"-subnet", d)
 			}
-			o.setAddr(name+"-subnet", &addrDesc{Name: name + "-subnet", Kind: "address",
-				Type: "interface-subnet", Values: []string{val}, Nets: nets,
-				Interface: ptrStr(name), Comment: ptrStr(c.val("descr"))})
+			d.Values = append(d.Values, val)
+			if net.Bits() != 0 {
+				d.Nets = append(d.Nets, net)
+			}
 		}
 		addIfaceSubnet(c.val("ipaddr"), c.val("subnet"))
 		addIfaceSubnet(c.val("ipaddrv6"), c.val("subnetv6"))
 		enabledIf[name] = true
 		// "<iface>ip" in a rule means this firewall's own address on the interface, not its subnet
-		if a, err := netip.ParseAddr(c.val("ipaddr")); err == nil {
+		for _, ip := range []string{c.val("ipaddr"), c.val("ipaddrv6")} {
+			a, err := netip.ParseAddr(ip)
+			if err != nil || (a.Is6() && a.IsLinkLocalUnicast()) {
+				continue
+			}
 			h := netip.PrefixFrom(a, a.BitLen())
-			o.setAddr(name+"-address", &addrDesc{Name: name + "-address", Kind: "address",
-				Type: "interface-address", Values: []string{h.String() + fmt.Sprintf(" (address of interface %s)", name)},
-				Nets: []netip.Prefix{h}, Interface: ptrStr(name), Comment: ptrStr(c.val("descr"))})
+			d, ok := o.addr[name+"-address"]
+			if !ok {
+				d = &addrDesc{Name: name + "-address", Kind: "address", Type: "interface-address",
+					Interface: ptrStr(name), Comment: ptrStr(c.val("descr"))}
+				o.setAddr(name+"-address", d)
+			}
+			d.Values = append(d.Values, h.String()+fmt.Sprintf(" (address of interface %s)", name))
+			d.Nets = append(d.Nets, h)
 		}
 	}
 	// virtual IPs (IP alias / CARP) on an interface: further subnets that belong to its zone
