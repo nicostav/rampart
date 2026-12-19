@@ -58,8 +58,11 @@ func TestBsIPv6RuleMarked(t *testing.T) {
 	if !bsPolicy(t, site, "v6").IPv6Only() {
 		t.Error("inet6 rule not marked IPv6-only")
 	}
-	if bsPolicy(t, site, "both").IPv6Only() {
-		t.Error("inet46 rule marked IPv6-only")
+	if p := bsPolicy(t, site, "v6"); p.Family != model.FamilyIPv6 || len(p.Conditions) != 0 {
+		t.Errorf("inet6 rule: family=%q conditions=%v", p.Family, p.Conditions)
+	}
+	if p := bsPolicy(t, site, "both"); p.IPv6Only() || p.Family != model.FamilyDual || !p.MatchesIPv4() {
+		t.Errorf("inet46 rule: family=%q", p.Family)
 	}
 }
 

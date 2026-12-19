@@ -480,7 +480,7 @@ func deniedEarlier(c *Ctx, i int, acc model.Policy) bool {
 	loaded := false
 	for _, d := range c.Policies[:i] {
 		// a raw prerouting drop sees the packet before every filter chain
-		if d.Action != "deny" || d.Status == "disable" || d.Narrowed() || d.UserChain() || (d.Chain != acc.Chain && d.Chain != model.ChainRawPrerouting) || d.ZoneScope != "" {
+		if d.Action != "deny" || d.Status == "disable" || !d.MatchesIPv4() || d.Narrowed() || d.UserChain() || (d.Chain != acc.Chain && d.Chain != model.ChainRawPrerouting) || d.ZoneScope != "" {
 			continue
 		}
 		if !intfCovers(d.Srcintf, acc.Srcintf) || !intfCovers(d.Dstintf, acc.Dstintf) {

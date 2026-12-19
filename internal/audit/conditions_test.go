@@ -82,3 +82,19 @@ func TestZoneScopedRuleCoversOnlyRulesWithSameScope(t *testing.T) {
 		t.Errorf("want only the same-scope duplicate reported, got %v", keysOf(fs))
 	}
 }
+
+func TestFamilyLimitedRuleCoversOnlyItsFamily(t *testing.T) {
+	rs := defaultRules(t)
+	all := model.Policy{Seq: 1, ID: "1", Name: "v4", Action: "accept", Status: "enable",
+		Srcintf: []string{"a"}, Dstintf: []string{"b"}, Srcaddr: []string{"all"}, Dstaddr: []string{"all"}, Service: []string{"ALL"}}
+	v6 := all
+	v6.Seq, v6.ID, v6.Name, v6.Family = 2, "2", "v6 copy", model.FamilyIPv6
+	dual := all
+	dual.Seq, dual.ID, dual.Name, dual.Family = 3, "3", "dual copy", model.FamilyDual
+	v4dup := all
+	v4dup.Seq, v4dup.ID, v4dup.Name = 4, "4", "v4 copy"
+	fs := runRule(t, rs, "policy-shadowed", testSite("pfsense", []model.Policy{all, v6, dual, v4dup}))
+	if len(fs) != 1 || fs[0].Ref != "policy:4" {
+		t.Errorf("an IPv4 rule must shadow only IPv4 rules, got %v", keysOf(fs))
+	}
+}

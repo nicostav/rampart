@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 
 ## [Unreleased]
 
+### Changed
+- pfSense/OPNsense: `ipprotocol` inet6/inet46 rules now carry a `family` field (`ipv6`/`dual`) in the JSON instead of the `ipprotocol=inet6` condition. The Policies table no longer lists that condition under the rule name. Analysis is unchanged: IPv6-only rules are still left out.
+
 ### Added
 - Parse warnings for objects that were silently ignored: disabled pfSense/OPNsense aliases, disabled MikroTik address-list entries and disabled PAN-OS IPsec tunnels.
 

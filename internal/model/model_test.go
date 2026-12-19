@@ -36,3 +36,25 @@ func TestGoldenFixturesUnmarshal(t *testing.T) {
 		})
 	}
 }
+
+func TestPolicyFamily(t *testing.T) {
+	v4, v6, dual := Policy{}, Policy{Family: FamilyIPv6}, Policy{Family: FamilyDual}
+	for _, c := range []struct {
+		p               Policy
+		is4, is6, only6 bool
+	}{{v4, true, false, false}, {v6, false, true, true}, {dual, true, true, false}} {
+		if c.p.MatchesIPv4() != c.is4 || c.p.MatchesIPv6() != c.is6 || c.p.IPv6Only() != c.only6 {
+			t.Errorf("%q: v4=%v v6=%v only6=%v", c.p.Family, c.p.MatchesIPv4(), c.p.MatchesIPv6(), c.p.IPv6Only())
+		}
+	}
+	// a rule covers another only if it matches all of its families
+	for _, c := range []struct {
+		a, b Policy
+		want bool
+	}{{v4, v4, true}, {v4, v6, false}, {v4, dual, false}, {v6, v4, false}, {v6, v6, true},
+		{dual, v4, true}, {dual, v6, true}, {dual, dual, true}} {
+		if got := c.a.FamilyCovers(c.b); got != c.want {
+			t.Errorf("%q covers %q = %v, want %v", c.a.Family, c.b.Family, got, c.want)
+		}
+	}
+}

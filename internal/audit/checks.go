@@ -187,6 +187,9 @@ func (c *policyInfo) covers(s *policyInfo) bool {
 	}
 	// a rule limited to same-zone or cross-zone traffic only covers rules with
 	// the same limit (its interface lists alone would over-cover)
+	if !c.pol.FamilyCovers(s.pol) {
+		return false
+	}
 	if c.pol.ZoneScope != "" && c.pol.ZoneScope != s.pol.ZoneScope {
 		return false
 	}
