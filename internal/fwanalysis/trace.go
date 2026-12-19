@@ -177,7 +177,7 @@ func Trace(sites []SiteCtx, q TraceQuery) (*TraceResult, error) {
 		if last.Verdict != "accept" {
 			by := "the implicit default"
 			if d := last.Decisive; d != nil && !d.Implicit {
-				by = fmt.Sprintf("policy #%s %q", d.ID, d.Name)
+				by = fmt.Sprintf("policy #%s %q", strings.TrimPrefix(d.ID, "v6-"), d.Name)
 			}
 			res.finish(VerdictDenied, fmt.Sprintf("denied at %s by %s (%s → %s)", siteID, by, ingress, eg.zone))
 			return res, nil
@@ -422,7 +422,7 @@ func findPeer(sites []SiteCtx, from string, t *Tunnel, f traceFlow) (string, *Tu
 		}
 		for i := range s.Ctx.Tunnels {
 			pt := &s.Ctx.Tunnels[i]
-			if len(Intersect(t.Local, pt.Remote)) == 0 || len(Intersect(t.Remote, pt.Local)) == 0 {
+			if len(IntersectAll(t.Local, pt.Remote)) == 0 || len(IntersectAll(t.Remote, pt.Local)) == 0 {
 				continue
 			}
 			if containsAddr(pt.Remote, f.src) && containsAddr(pt.Local, f.dst) {

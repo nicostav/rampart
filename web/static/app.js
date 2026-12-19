@@ -1311,7 +1311,9 @@ function renderPolicies(highlightId) {
     tr.dataset.pid = p.id;
 
     tr.append(el("td", "num", String(p.seq)));
-    tr.append(el("td", "pid", p.id));
+    const pidTd = el("td", "pid", polNum(p.id));
+    if (p.family) pidTd.append(el("div", "fam-tag", p.family === "ipv6" ? "IPv6" : "IPv4+6"));
+    tr.append(pidTd);
     const nameTd = el("td");
     nameTd.append(el("div", "pname", p.name || (p.chain ? `${p.chain} rule` : "(no name)")));
     if (p.comments && p.comments !== p.name) nameTd.append(el("div", "pcomment", p.comments));
@@ -1395,7 +1397,7 @@ function shadowIndex() {
   return val;
 }
 function shadowChip(f) {
-  const label = `shadowed by #${f.by} · ${ruleLabel(f.by)}`;
+  const label = `shadowed by #${polNum(f.by)} · ${ruleLabel(f.by)}`;
   const s = el("span", `flag link sev-${f.severity}`, label);
   s.dataset.flag = "policy-shadowed";
   s.tabIndex = 0;
@@ -1887,7 +1889,7 @@ function jumpToPolicy(siteId, id) {
 }
 
 function tracePolicyName(p) {
-  return (p.id ? `#${p.id} ` : "") + p.name;
+  return (p.id ? `#${polNum(p.id)} ` : "") + p.name;
 }
 
 function drawTrace() {
@@ -2153,9 +2155,9 @@ function buildFlows(paths) {
 }
 
 function polLink(ref) {
-  const a = el("a", "polref", ref.name || `#${ref.id}`);
+  const a = el("a", "polref", ref.name || `#${polNum(ref.id)}`);
   a.href = "#";
-  a.title = `#${ref.id} · services: ${ref.services.join(", ")} · log: ${ref.log}`;
+  a.title = `#${polNum(ref.id)} · services: ${ref.services.join(", ")} · log: ${ref.log}`;
   a.addEventListener("click", e => {
     e.preventDefault();
     selectView(ref.site);
@@ -2379,8 +2381,10 @@ function shortMember(line, group) {
 // readable rule label: its name, else "<chain> rule" / "(no name)"; id as fallback
 function ruleLabel(id) {
   const p = DATA && DATA.policies.find(p => p.id === id);
-  return p ? (p.name || (p.chain ? `${p.chain} rule` : "(no name)")) : `#${id}`;
+  return p ? (p.name || (p.chain ? `${p.chain} rule` : "(no name)")) : `#${polNum(id)}`;
 }
+// Rampart prefixes FortiGate policy6 ids with "v6-" (ids are unique per table in the export); show the number as the config has it
+function polNum(id) { return String(id).replace(/^v6-/, ""); }
 // tooltip block "used in rules": one rule name per line, same cap as the
 // Objects table (up to 5, else first 4 + "+N more")
 function tipRules(ids) {
@@ -2480,10 +2484,10 @@ function buildTip(t) {
         const dsts = [...new Set(ps.flatMap(p => p.dstaddr || []))];
         if (srcs.length) out.push(el("div", "tt-note", `src: ${capList(srcs.map(addrLabel), 5)}`));
         if (dsts.length) out.push(el("div", "tt-note", `dst: ${capList(dsts.map(addrLabel), 5)}`));
-        out.push(el("div", "tt-note", `rules: ${ps.map(p => "#" + p.id).join(", ")}`));
+        out.push(el("div", "tt-note", `rules: ${ps.map(p => "#" + polNum(p.id)).join(", ")}`));
       }
       if (actions.length > 1)
-        out.push(el("div", "tt-note", `rule order: ${pols.map(p => `#${p.id} ${p.action === "accept" ? "allow" : p.action}`).join(" → ")}`));
+        out.push(el("div", "tt-note", `rule order: ${pols.map(p => `#${polNum(p.id)} ${p.action === "accept" ? "allow" : p.action}`).join(" → ")}`));
       out.push(el("div", "tt-note", `traffic: ${fmtBytes(flowBytes(f))}`));
       idx.tips.set(tipKey, out.map(n => n.cloneNode(true)));
       return out;

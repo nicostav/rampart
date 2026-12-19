@@ -1015,6 +1015,12 @@ func fgPhase2Type(s map[string]any, side string) string {
 		return t
 	}
 	switch {
+	case fgFirstAny(s, side+"-name6") != "":
+		return "name6"
+	case fgFirstAny(s, side+"-subnet6") != "":
+		return "subnet6"
+	case fgFirstAny(s, side+"-start-ip6") != "":
+		return "range6"
 	case fgFirstAny(s, side+"-name") != "":
 		return "name"
 	case fgFirstAny(s, side+"-start-ip") != "":
@@ -1030,6 +1036,16 @@ func fgPhase2Label(s map[string]any, side string) string {
 	switch fgPhase2Type(s, side) {
 	case "name":
 		return fgFirstAny(s, side+"-name")
+	case "name6":
+		return fgFirstAny(s, side+"-name6")
+	case "subnet6":
+		return fgFirstAny(s, side+"-subnet6")
+	case "range6", "ip6":
+		a, b := fgFirstAny(s, side+"-start-ip6"), fgFirstAny(s, side+"-end-ip6")
+		if b == "" || b == a {
+			return a
+		}
+		return a + "-" + b
 	case "subnet":
 		return strings.Join(fgAnyList(s[side+"-subnet"]), " ")
 	case "range", "ip":
@@ -1047,10 +1063,33 @@ func fgPhase2Label(s map[string]any, side string) string {
 func fgPhase2Side(obj *fgObjects, s map[string]any, side string) []fgSelAddr {
 	var out []fgSelAddr
 	switch fgPhase2Type(s, side) {
-	case "name":
-		for _, r := range obj.Resolve(fgFirstAny(s, side+"-name")) {
+	case "name", "name6":
+		suffix := "-name"
+		if fgPhase2Type(s, side) == "name6" {
+			suffix = "-name6"
+		}
+		for _, r := range obj.Resolve(fgFirstAny(s, side+suffix)) {
 			if d, ok := r.Data.(*addrDesc); ok && len(d.Nets) > 0 {
 				out = append(out, fgSelAddr{r.Name, d.Values, d.Nets})
+			}
+		}
+	case "subnet6":
+		if pf, err := netip.ParsePrefix(fgFirstAny(s, side+"-subnet6")); err == nil {
+			pf = pf.Masked()
+			out = append(out, fgSelAddr{pf.String(), []string{pf.String()}, []netip.Prefix{pf}})
+		}
+	case "range6", "ip6":
+		a, errA := netip.ParseAddr(fgFirstAny(s, side+"-start-ip6"))
+		b := a
+		if e := fgFirstAny(s, side+"-end-ip6"); e != "" {
+			var errB error
+			if b, errB = netip.ParseAddr(e); errB != nil {
+				return nil
+			}
+		}
+		if errA == nil {
+			if nets, ok := fwanalysis.RangeNetsAll(a, b); ok && !a.Unmap().Is4() {
+				out = append(out, fgSelAddr{fgPhase2Label(s, side), []string{fgPhase2Label(s, side)}, nets})
 			}
 		}
 	case "subnet":

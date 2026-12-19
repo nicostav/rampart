@@ -97,7 +97,7 @@ overridden at runtime; see [docs/audit.md](docs/audit.md).
 Rampart is a heuristic aid for reading configs, not a compliance certification
 or a substitute for testing on the device. Know what it does not model:
 
-- **IPv6 is partial.** The flow tester takes IPv6 flows within one firewall (FortiGate only so far); site-to-site paths, tunnels and the zone map are IPv4 only, and IPv6-only rules are left out of them.
+- **IPv6 is partial.** FortiGate only so far: IPv6 rules, objects, zone subnets, IPsec IPv6 selectors, site-to-site paths and the flow tester work. The other vendors still leave IPv6 rules out of the analysis.
 - **No NAT simulation.** Source and destination NAT are shown where the config
   states them, but the tracer does not rewrite addresses between hops.
 - **Negated matches** (`!`, `<not/>`) are kept as conditions; paths skip such

@@ -143,3 +143,57 @@ func TestFortiGateIPv6Trace(t *testing.T) {
 		t.Error("a flow mixing IPv4 and IPv6 must be rejected")
 	}
 }
+
+// Two dual-stack FortiGates: the tunnel links in both families, and the paths
+// are computed once per family. The IPv4 paths are the same as without IPv6.
+func TestFortiGateDualStackPaths(t *testing.T) {
+	v, _ := Get("fortigate")
+	_, hq, err := v.Build([]string{fgtV6Sample}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, br, err := v.Build([]string{"../../testdata/samples/fgt_branch_v6.txt"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	links, paths, _, err := fwanalysis.LinkSites([]fwanalysis.SiteCtx{{ID: "HQ", Ctx: hq}, {ID: "BR", Ctx: br}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(links) != 1 || !links[0].SelectorsMatch {
+		t.Fatalf("links = %+v, want one with mirrored selectors", links)
+	}
+	var v4, v6 int
+	for _, p := range paths {
+		switch p.Family {
+		case "":
+			v4++
+			for _, s := range append(p.Src, p.Dst...) {
+				if strings.Contains(s.CIDR, ":") {
+					t.Errorf("IPv6 network %s in an IPv4 path", s.CIDR)
+				}
+			}
+		case "ipv6":
+			v6++
+			for _, s := range append(p.Src, p.Dst...) {
+				if !strings.Contains(s.CIDR, ":") {
+					t.Errorf("IPv4 network %s in an IPv6 path", s.CIDR)
+				}
+			}
+		}
+	}
+	if v4 != 2 || v6 == 0 {
+		t.Errorf("paths: %d IPv4, %d IPv6; want 2 and some", v4, v6)
+	}
+	// the flow tester follows an IPv6 flow through the tunnel
+	res, err := fwanalysis.Trace([]fwanalysis.SiteCtx{{ID: "HQ", Ctx: hq}, {ID: "BR", Ctx: br}},
+		fwanalysis.TraceQuery{FromSite: "HQ", Src: "2001:db8:10::5", Dst: "2001:db8:20:1::9", Proto: "tcp", Port: 443})
+	if err != nil || res.Verdict != "reachable" || len(res.Hops) != 2 {
+		t.Errorf("trace = %+v, %v", res, err)
+	}
+	res, _ = fwanalysis.Trace([]fwanalysis.SiteCtx{{ID: "HQ", Ctx: hq}, {ID: "BR", Ctx: br}},
+		fwanalysis.TraceQuery{FromSite: "HQ", Src: "2001:db8:10::5", Dst: "2001:db8:20:1::9", Proto: "tcp", Port: 22})
+	if res == nil || res.Verdict != "denied" {
+		t.Errorf("ssh over the tunnel should be denied at BR (https only): %+v", res)
+	}
+}

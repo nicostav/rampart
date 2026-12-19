@@ -302,6 +302,7 @@ th.sorted-asc::after { content: " ↑"; color: var(--brand); }
 th.sorted-desc::after { content: " ↓"; color: var(--brand); }
 th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 td.pid { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fam-tag { font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted, #8a8f98); }
 tr.implicit td { color: var(--text-light); font-style: italic; }
 /* disabled rules: diagonal hatching (as in PAN-OS) plus dimmed content; the "disabled" note stays */
 tr.disabled td {

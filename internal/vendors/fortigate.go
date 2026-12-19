@@ -526,10 +526,10 @@ func (o *fgObjects) describeService(name string) model.Service {
 
 func (o *fgObjects) Addr() fwanalysis.AddrCatalog {
 	m := map[string]model.Address{}
-	for _, n := range o.addrO {
+	for _, n := range slices.Concat(o.addrO, o.addr6O) {
 		m[n] = o.describeAddress(n).toModel()
 	}
-	return fwanalysis.AddrCatalog{Order: o.addrO, M: m}
+	return fwanalysis.AddrCatalog{Order: slices.Concat(o.addrO, o.addr6O), M: m}
 }
 
 func ptrStr(s string) *string { return &s }

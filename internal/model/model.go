@@ -397,6 +397,7 @@ type Path struct {
 	ToSite   string     `json:"to_site"`
 	ToZone   string     `json:"to_zone"`
 	Tunnel   string     `json:"tunnel"`
+	Family   string     `json:"family,omitempty"` // "" = IPv4, "ipv6"
 	Src      []NetLabel `json:"src"`
 	Dst      []NetLabel `json:"dst"`
 	Services []string   `json:"services"`
