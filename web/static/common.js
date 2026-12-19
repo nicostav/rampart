@@ -100,7 +100,15 @@ function toast(msg, kind = "ok") {
   toast._t = setTimeout(() => { t.hidden = true; }, 5000);
 }
 
-const fmtTime = s => (s || "").slice(0, 19).replace("T", " ");
+// Timestamps come from the server as RFC 3339 (UTC "Z" or with an offset); show
+// them in the browser's own time zone. Anything that does not parse is shown as is.
+const fmtTime = s => {
+  if (!s) return "";
+  const d = new Date(s);
+  if (isNaN(d)) return String(s).slice(0, 19).replace("T", " ");
+  const p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+};
 
 function badge(text, tone, title) {
   const b = el("span", "badge" + (tone ? " " + tone : ""), text);

@@ -130,7 +130,7 @@ function renderTable() {
 
     tr.append(el("td", null, fw.owner));
     tr.append(el("td", "num", String(fw.file_count))); // number only — stable column width
-    tr.append(el("td", "c-created", (fw.created || "").slice(0, 19).replace("T", " ")));
+    tr.append(el("td", "c-created", fmtTime(fw.created)));
 
     const act = el("td");
     const actions = el("span", "row-actions");
@@ -308,10 +308,10 @@ function fileRow(fw, f) {
   useTd.append(use);
 
   const nameTd = el("td", "name", f.name);
-  nameTd.title = `${f.name} — ${fmtBytes(f.size)}, uploaded by ${f.uploaded_by || "?"} at ${(f.uploaded_at || "").slice(0, 19).replace("T", " ")}`;
+  nameTd.title = `${f.name} — ${fmtBytes(f.size)}, uploaded by ${f.uploaded_by || "?"} at ${fmtTime(f.uploaded_at)}`;
   const sizeTd = el("td", "num", fmtBytes(f.size));
   const byTd = el("td", null, f.uploaded_by || "—");
-  const atTd = el("td", null, (f.uploaded_at || "").slice(0, 19).replace("T", " "));
+  const atTd = el("td", null, fmtTime(f.uploaded_at));
 
   const actTd = el("td");
   if (canWrite) {
