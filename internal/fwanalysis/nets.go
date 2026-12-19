@@ -58,36 +58,13 @@ func Overlaps(a, b []netip.Prefix) bool {
 // Collapse is base.py collapse(): keep IPv4 only, sort, merge adjacent/sibling
 // prefixes (and dedupe), like ipaddress.collapse_addresses.
 func Collapse(ps []netip.Prefix) []netip.Prefix {
-	var v4 []netip.Prefix
+	v4 := make([]netip.Prefix, 0, len(ps))
 	for _, p := range ps {
 		if p.Addr().BitLen() == 32 {
-			v4 = append(v4, p.Masked())
+			v4 = append(v4, p)
 		}
 	}
-	sort.Slice(v4, func(i, j int) bool {
-		a, b := v4[i].Addr(), v4[j].Addr()
-		if c := a.Compare(b); c != 0 {
-			return c < 0
-		}
-		return v4[i].Bits() < v4[j].Bits()
-	})
-	var out []netip.Prefix
-	for _, p := range v4 {
-		if len(out) > 0 && out[len(out)-1].Bits() <= p.Bits() && out[len(out)-1].Contains(p.Addr()) {
-			continue // duplicate of, or contained in, the previous prefix
-		}
-		for len(out) > 0 {
-			last := out[len(out)-1]
-			if parent, ok := mergeable(last, p); ok {
-				out = out[:len(out)-1]
-				p = parent
-			} else {
-				break
-			}
-		}
-		out = append(out, p)
-	}
-	return out
+	return CollapseAll(v4)
 }
 
 // mergeable reports whether a and b are the two halves of one supernet.
@@ -305,40 +282,48 @@ func SummarizeRange(lo, hi uint32) []netip.Prefix {
 // instead of re-collapsing every address object for every label call.
 type Labeler struct {
 	ctx   *Ctx
-	exact map[[2]uint32][]string
+	exact map[AddrRange][]string
 	built bool
 }
 
 // NewLabeler returns a Labeler for ctx (the index is built lazily).
 func NewLabeler(ctx *Ctx) *Labeler { return &Labeler{ctx: ctx} }
 
+// wholeSpace reports whether r is the complete IPv4 or IPv6 address space.
+func wholeSpace(r AddrRange) bool {
+	if r.Lo.Is4() {
+		return r.Lo == netip.AddrFrom4([4]byte{}) && r.Hi == netip.AddrFrom4([4]byte{255, 255, 255, 255})
+	}
+	return r.Lo == netip.IPv6Unspecified() && r.Hi == netip.AddrFrom16([16]byte{255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255})
+}
+
 func (l *Labeler) index() {
 	if l.built {
 		return
 	}
 	l.built = true
-	l.exact = map[[2]uint32][]string{}
+	l.exact = map[AddrRange][]string{}
 	for _, name := range l.ctx.Obj.Addr().Order {
-		r := ToRanges(l.ctx.Obj.Nets(name))
-		if len(r) == 1 && r[0] != [2]uint32{0, 0xFFFFFFFF} {
+		r := ToAddrRanges(l.ctx.Obj.Nets(name))
+		if len(r) == 1 && !wholeSpace(r[0]) {
 			l.exact[r[0]] = append(l.exact[r[0]], name)
 		}
 	}
 }
 
-// Label is base.py label_nets().
+// Label is base.py label_nets(), for both address families.
 func (l *Labeler) Label(nets []netip.Prefix) []model.NetLabel {
 	l.index()
 	out := []model.NetLabel{}
-	for _, rng := range ToRanges(nets) {
-		cidrs := SummarizeRange(rng[0], rng[1])
+	for _, rng := range ToAddrRanges(nets) {
+		cidrs, _ := SummarizeAddrRange(rng.Lo, rng.Hi)
 		var text string
 		if len(cidrs) == 1 {
 			text = cidrs[0].String()
 		} else {
-			text = u32ToAddr(rng[0]).String() + " – " + u32ToAddr(rng[1]).String()
+			text = rng.Lo.String() + " – " + rng.Hi.String()
 		}
-		text = strings.TrimSuffix(text, "/32")
+		text = strings.TrimSuffix(strings.TrimSuffix(text, "/32"), "/128")
 		names := append([]string{}, l.exact[rng]...)
 		sort.SliceStable(names, func(i, j int) bool {
 			ci, cj := strings.Contains(names[i], "address"), strings.Contains(names[j], "address")
