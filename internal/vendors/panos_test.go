@@ -460,3 +460,24 @@ func TestPanosConditionsAndIgnoredTables(t *testing.T) {
 		}
 	}
 }
+
+// A static route may name an address object as destination; the route-based
+// tunnel must still get its remote selector from it.
+func TestPanosStaticRouteWithAddressObject(t *testing.T) {
+	raw, err := os.ReadFile(panHQ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	txt := strings.Replace(string(raw), "<destination>10.99.0.0/16</destination>", "<destination>Net-DC</destination>", 1)
+	if txt == string(raw) {
+		t.Fatal("sample changed: route destination not found")
+	}
+	path := t.TempDir() + "/hq.xml"
+	if err := os.WriteFile(path, []byte(txt), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, ctx := panBuildFile(t, path)
+	if td := ctx.TunnelByName("ipsec:tun-dc"); td == nil || len(td.Remote) != 1 || td.Remote[0].String() != "10.99.0.0/16" {
+		t.Errorf("tun-dc selectors = %+v", td)
+	}
+}
