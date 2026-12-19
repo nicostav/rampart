@@ -97,7 +97,7 @@ overridden at runtime; see [docs/audit.md](docs/audit.md).
 Rampart is a heuristic aid for reading configs, not a compliance certification
 or a substitute for testing on the device. Know what it does not model:
 
-- **IPv4 only.** Paths and the flow tester ignore IPv6; IPv6-only rules are marked.
+- **IPv4 only.** Paths and the flow tester ignore IPv6; IPv6-only rules are left out of the analysis.
 - **No NAT simulation.** Source and destination NAT are shown where the config
   states them, but the tracer does not rewrite addresses between hops.
 - **Negated matches** (`!`, `<not/>`) are kept as conditions; paths skip such

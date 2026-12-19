@@ -153,6 +153,9 @@ type Policy struct {
 	// packet-mark, …), as "key=value". Such a rule matches a subset of what its
 	// normalized fields say, so it must not be treated as covering other rules.
 	Conditions []string `json:"conditions,omitempty"`
+	// Family is the IP family the rule matches: empty = IPv4 (the default),
+	// FamilyIPv6 = IPv6 only, FamilyDual = both (pfSense/OPNsense inet46).
+	Family string `json:"family,omitempty"`
 	// JumpTarget is the chain a RouterOS raw `jump` rule sends matching packets to.
 	JumpTarget string `json:"jump_target,omitempty"`
 }
@@ -201,10 +204,28 @@ func (p Policy) NewConnections() bool {
 	return true
 }
 
-// IPv6Only reports whether the rule matches IPv6 traffic only (pfSense/OPNsense
-// ipprotocol=inet6). The analysis (paths, trace, audit) is IPv4 only, so such a
-// rule must not be counted as an IPv4 allow.
-func (p Policy) IPv6Only() bool { return slices.Contains(p.Conditions, "ipprotocol=inet6") }
+// Values of Policy.Family (empty means IPv4).
+const (
+	FamilyIPv6 = "ipv6"
+	FamilyDual = "dual"
+)
+
+// IPv6Only reports whether the rule matches IPv6 traffic only. The analysis
+// (paths, trace, audit) is IPv4 only, so such a rule must not be counted as an
+// IPv4 allow.
+func (p Policy) IPv6Only() bool { return p.Family == FamilyIPv6 }
+
+// MatchesIPv4 reports whether the rule can match IPv4 traffic.
+func (p Policy) MatchesIPv4() bool { return p.Family != FamilyIPv6 }
+
+// MatchesIPv6 reports whether the rule can match IPv6 traffic.
+func (p Policy) MatchesIPv6() bool { return p.Family == FamilyIPv6 || p.Family == FamilyDual }
+
+// FamilyCovers reports whether p's families include all families of o: a rule
+// only shadows rules whose traffic families it matches as well.
+func (p Policy) FamilyCovers(o Policy) bool {
+	return (p.MatchesIPv4() || !o.MatchesIPv4()) && (p.MatchesIPv6() || !o.MatchesIPv6())
+}
 
 // Terminal reports whether the rule's action decides the packet (accept or
 // deny). RouterOS jump, passthrough, log, fasttrack-connection, ... do not.

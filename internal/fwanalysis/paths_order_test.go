@@ -49,3 +49,25 @@ func TestCatchAllSelectorDoesNotLink(t *testing.T) {
 		t.Errorf("%d links, want 1", len(links))
 	}
 }
+
+// An earlier IPv6-only deny says nothing about IPv4 traffic: the path stays.
+func TestEarlierIPv6DenyDoesNotBlockIPv4Path(t *testing.T) {
+	hq, br := twoSiteCtx()
+	deny := model.Policy{
+		Seq: 1, ID: "1", Name: "deny v6", Srcintf: []string{"LAN"}, Dstintf: []string{"ipsec:branch"},
+		Srcaddr: []string{"all"}, Dstaddr: []string{"all"}, Service: []string{"ALL"},
+		Action: "deny", Status: "enable", Family: model.FamilyIPv6,
+	}
+	hq.Policies = append([]model.Policy{deny}, hq.Policies...)
+	_, paths, _, err := LinkSites([]SiteCtx{{"HQ", hq}, {"BR", br}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, p := range paths {
+		found = found || p.FromSite == "HQ"
+	}
+	if !found {
+		t.Error("IPv4 path removed by an IPv6-only deny")
+	}
+}

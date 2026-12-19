@@ -2,13 +2,14 @@ package fwanalysis
 
 import (
 	"net/netip"
+	"rampart/internal/model"
 	"testing"
 )
 
 // An IPv6-only rule is not an IPv4 allow: it must not create a path.
 func TestIPv6OnlyRuleCreatesNoPath(t *testing.T) {
 	hq, br := twoSiteCtx()
-	hq.Policies[0].Conditions = []string{"ipprotocol=inet6"}
+	hq.Policies[0].Family = model.FamilyIPv6
 	_, paths, _, err := LinkSites([]SiteCtx{{"HQ", hq}, {"BR", br}})
 	if err != nil {
 		t.Fatal(err)

@@ -463,8 +463,11 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 			Logtraffic: logtraffic, Comments: r.descr,
 		}
 		p.Conditions = append(p.Conditions, r.extra...)
-		if r.ipproto == "inet6" {
-			p.Conditions = append(p.Conditions, "ipprotocol=inet6")
+		switch r.ipproto {
+		case "inet6":
+			p.Family = model.FamilyIPv6
+		case "inet46":
+			p.Family = model.FamilyDual
 		}
 		if r.notSrc {
 			p.Conditions = append(p.Conditions, model.NegatedCond("source"))
