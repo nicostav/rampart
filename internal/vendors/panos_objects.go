@@ -144,6 +144,12 @@ func panAddrValue(name, v string) *addrDesc {
 			return &addrDesc{Name: name, Kind: "address", Type: "iprange",
 				Values: []string{fmt.Sprintf("%s-%s", a, b)}, Nets: panRangeNets(a, b)}
 		}
+		if err1 == nil && err2 == nil && a.Is6() && b.Is6() && !a.Is4In6() && a.Compare(b) <= 0 {
+			if nets, ok := fwanalysis.RangeNetsAll(a, b); ok {
+				return &addrDesc{Name: name, Kind: "address", Type: "iprange",
+					Values: []string{fmt.Sprintf("%s-%s", a, b)}, Nets: nets}
+			}
+		}
 	}
 	return &addrDesc{Name: name, Kind: "address", Type: "unknown", Values: []string{v}}
 }

@@ -97,7 +97,7 @@ overridden at runtime; see [docs/audit.md](docs/audit.md).
 Rampart is a heuristic aid for reading configs, not a compliance certification
 or a substitute for testing on the device. Know what it does not model:
 
-- **IPv6 is partial.** FortiGate, MikroTik, pfSense and OPNsense so far: IPv6 rules, objects, zone subnets, IPsec IPv6 selectors, site-to-site paths and the flow tester work. PAN-OS still leaves IPv6 rules out of the analysis.
+- **IPv6 is partial.** FortiGate, MikroTik, pfSense, OPNsense and PAN-OS: IPv6 rules, objects, zone subnets, IPsec IPv6 selectors, site-to-site paths and the flow tester work.
 - **No NAT simulation.** Source and destination NAT are shown where the config
   states them, but the tracer does not rewrite addresses between hops.
 - **Negated matches** (`!`, `<not/>`) are kept as conditions; paths skip such
