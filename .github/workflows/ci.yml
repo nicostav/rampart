@@ -102,6 +102,23 @@ jobs:
             node --check "$f"
           done
 
+  # Browser tests (Playwright in its official container) against the image built from this
+  # commit and the demo tenant; scripts/e2e.sh prints the time of every phase and the total
+  # goes to the job summary.
+  e2e:
+    name: e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Browser tests
+        run: |
+          start=$SECONDS
+          scripts/e2e.sh
+          echo "e2e: $((SECONDS - start))s in total (image build, Playwright pull, tests)" | tee -a "$GITHUB_STEP_SUMMARY"
+
   docker:
     name: docker
     runs-on: ubuntu-24.04

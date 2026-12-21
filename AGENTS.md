@@ -32,7 +32,7 @@ The image ships no sample *files*; real configs are uploaded per firewall via UI
 Frontend is vanilla JS/CSS in `web/` with **no build step** — edit files directly.
 
 Layout: `cmd/rampart` (CLI: `parse`/`audit`/`serve`/`init-admin` + recovery `list-users`/`reset-password`/`set-system-admin`), `internal/{model,fwanalysis,vendors,project,server}`,
-`web/` (login.html, dashboard.html, admin.html, index.html + static/), `data/` runtime (gitignored),
+`e2e/` (browser tests: `*.test.mjs` with `node:test` + Playwright, run by `scripts/e2e.sh` against the demo tenant; helpers in `helpers.mjs`; a test that follows the UI by selector must be updated together with `web/`), `web/` (login.html, dashboard.html, admin.html, index.html + static/), `data/` runtime (gitignored),
 `samples/`, `testdata/golden/` (Python-reference fixtures).
 
 ## Run / verify
@@ -44,6 +44,7 @@ The image defaults to `FW_ADDR=0.0.0.0:8000`, has its own `HEALTHCHECK`, and set
 
 ```bash
 scripts/screenshots.sh                                          # regenerate assets/*.png (README screenshots) from the demo tenant: app image + Playwright container, host net; what is shot is listed in scripts/screenshots/shoot.mjs (UI selectors and the trace query depend on the demo data: update both together)
+scripts/e2e.sh                                                  # browser tests (e2e/*.test.mjs: Playwright + node:test) against the image and the demo tenant, in Docker; E2E_IMAGE=<image> skips the build, E2E_ONLY=<name> runs matching files
 scripts/smoke.sh                                                # build rampart:smoke + end-to-end check via docker run (host net default; SMOKE_NETWORK=bridge)
 cp .env.example .env && vim .env                                # set FW_ADMIN_PASSWORD (first start auto-creates admin)
 docker compose -f docker-compose.yml -f compose.dev.yaml up -d --build   # dev: builds here, host networking (sandbox has no bridge/veth)
@@ -64,7 +65,7 @@ node --check web/static/app.js web/static/dashboard.js web/static/login.js web/s
 go run ./cmd/rampart parse -s HQ samples/mt_hq.rsc -s BR samples/mt_branch.rsc   # CLI parse (no server)
 ```
 
-CI: GitHub Actions in `.github/workflows/` (`ci.yml` = jobs `fmt-vet` (gofmt/vet), `test` (`go test -race`), `static-analysis` (staticcheck/govulncheck), `docs` (`scripts/check-docs.py`), `js` (`node --check` on all of `web/static/*.js`) and `docker` (image build + Trivy scan); `release.yml` = tag-triggered: build amd64+arm64 without secrets (buildx, arm64 cross-compiled via `TARGETARCH`), Trivy-scan the tarballs, then after approval of the `release` environment push exactly those bytes with crane to Docker Hub and GHCR and merge them into one multi-arch tag; `scheduled-scan.yml` = weekly scan of `latest`). Actions are pinned to commit SHAs and updated by Dependabot (`.github/dependabot.yml`); the Dockerfile only runs `go test` with `--build-arg RUN_TESTS=1`, and base images are pinned by digest. Protect `main` with a ruleset requiring the checks `fmt-vet`, `test`, `static-analysis`, `docs`, `js` and `docker`. Keep `gofmt -l .` empty — it is enforced in CI.
+CI: GitHub Actions in `.github/workflows/` (`ci.yml` = jobs `fmt-vet` (gofmt/vet), `test` (`go test -race`), `static-analysis` (staticcheck/govulncheck), `docs` (`scripts/check-docs.py`), `js` (`node --check` on all of `web/static/*.js`), `e2e` (`scripts/e2e.sh`: builds the image, loads the demo tenant and runs the Playwright tests in `e2e/`; the total time goes to the job summary) and `docker` (image build + Trivy scan); `release.yml` = tag-triggered: build amd64+arm64 without secrets (buildx, arm64 cross-compiled via `TARGETARCH`), Trivy-scan the tarballs, then after approval of the `release` environment push exactly those bytes with crane to Docker Hub and GHCR and merge them into one multi-arch tag; `scheduled-scan.yml` = weekly scan of `latest`). Actions are pinned to commit SHAs and updated by Dependabot (`.github/dependabot.yml`); the Dockerfile only runs `go test` with `--build-arg RUN_TESTS=1`, and base images are pinned by digest. Protect `main` with a ruleset requiring the checks `fmt-vet`, `test`, `static-analysis`, `docs`, `js`, `e2e` and `docker`. Keep `gofmt -l .` empty — it is enforced in CI.
 
 Golden fixtures (`testdata/golden/*.json`, captured from the Python app) are the frozen
 reference — re-baseline only deliberately via the Go CLI, see `testdata/golden/README.md`.
