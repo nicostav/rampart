@@ -33,6 +33,7 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 	}
 
 	obj := newMtObjects(tree)
+	warnings = append(warnings, obj.poolNotes...)
 	offEntries := map[string]int{}
 	for _, e := range append(slices.Clone(mtSec(tree, "ip", "firewall", "address-list").Entries), mtSec(tree, "ipv6", "firewall", "address-list").Entries...) {
 		if e["disabled"] == "yes" && e["dynamic"] != "yes" {
