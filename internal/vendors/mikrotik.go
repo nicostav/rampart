@@ -44,6 +44,27 @@ func (mikrotikVendorImpl) Build(configFiles []string, countersFile string) (*mod
 	return mtBuild(configFiles, countersFile)
 }
 
+// mtEndpointAddrs reads an IPsec endpoint ("203.0.113.20/32", "203.0.113.20",
+// or a comma list) as IP addresses. Subnets and hostnames are not concrete
+// endpoints (dynamic or dial-in peers) and yield nothing: unknown to the tunnel
+// matching.
+func mtEndpointAddrs(s string) []netip.Addr {
+	var out []netip.Addr
+	for _, f := range strings.Split(s, ",") {
+		f = strings.TrimSpace(f)
+		if p, err := netip.ParsePrefix(f); err == nil {
+			if p.Bits() == p.Addr().BitLen() {
+				out = append(out, p.Addr().Unmap())
+			}
+			continue
+		}
+		if a, err := netip.ParseAddr(f); err == nil {
+			out = append(out, a.Unmap())
+		}
+	}
+	return out
+}
+
 func toNet(cidr string) (netip.Prefix, bool) {
 	if p, err := netip.ParsePrefix(cidr); err == nil {
 		return p.Masked(), true
