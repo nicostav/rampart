@@ -8,9 +8,12 @@ element (`<pfsense>` vs `<opnsense>`) drives auto-detection. OpenVPN servers
 render under the SSL-VPN card, OPNsense WireGuard under WireGuard. OPNsense IPsec
 is read from both the legacy `<ipsec>` section and the 26.x `OPNsense/Swanctl`
 model (connections, children and their traffic selectors; PFS is on when a
-child's `esp_proposals` ends with a DH group). Not read: pools (mobile
-clients), VTIs, SPDs, certificate and EAP authentication, and non-tunnel
-children.
+child's `esp_proposals` ends with a DH group). Connections with a client pool
+(remote access) show under the dial-up list with the pool as their network;
+VTI (route-based) tunnels are analysed under their interface's zone, with the
+static routes behind it as the zone's networks; transport-mode children are
+listed and audited but give no selectors. Not read: SPDs and certificate
+authentication.
 
 **MikroTik**: parse a RouterOS `/export` (Winbox/WebFig "Download", or
 `/export file=…`). Zones are interface/interface-list names plus one
