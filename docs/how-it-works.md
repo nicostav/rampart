@@ -5,7 +5,12 @@
 `pfsense` and `opnsense` share one parser (`internal/vendors/bsd*.go`; both use
 the same XML config schema) and are registered as two vendors. The XML root
 element (`<pfsense>` vs `<opnsense>`) drives auto-detection. OpenVPN servers
-render under the SSL-VPN card, OPNsense WireGuard under WireGuard.
+render under the SSL-VPN card, OPNsense WireGuard under WireGuard. OPNsense IPsec
+is read from both the legacy `<ipsec>` section and the 26.x `OPNsense/Swanctl`
+model (connections, children and their traffic selectors; PFS is on when a
+child's `esp_proposals` ends with a DH group). Not read: pools (mobile
+clients), VTIs, SPDs, certificate and EAP authentication, and non-tunnel
+children.
 
 **MikroTik**: parse a RouterOS `/export` (Winbox/WebFig "Download", or
 `/export file=…`). Zones are interface/interface-list names plus one

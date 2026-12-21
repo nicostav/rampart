@@ -223,6 +223,8 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 		entry.Remote = t.RemoteNames
 		vpnIPsec = append(vpnIPsec, entry)
 	}
+	// OPNsense 26.x: IPsec lives in OPNsense/Swanctl (read next to the legacy section)
+	bsReadSwanctl(tree, &tunnels, tunnelIdx, &vpnIPsec, &ipsecZoneNames, ipsecGW, &warnings)
 
 	// ---- WireGuard (OPNsense <wireguard>; pfSense package not covered) ----
 	var wireguard []model.Wireguard
