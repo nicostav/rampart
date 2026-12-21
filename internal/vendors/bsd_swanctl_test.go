@@ -76,8 +76,8 @@ func TestSwanctlConnectionsAndChildren(t *testing.T) {
 	for _, p2 := range e.Phase2 {
 		names = append(names, p2.Name)
 	}
-	if strings.Join(names, ",") != "v4,v6" {
-		t.Errorf("phase 2 = %v, want v4,v6 (disabled child, transport child and other connection's child left out)", names)
+	if strings.Join(names, ",") != "v4,v6,transport" {
+		t.Errorf("phase 2 = %v, want v4,v6,transport (a transport child is listed, so its crypto is audited; the disabled child and the other connection's child are left out)", names)
 	}
 	// PFS: only a proposal that ends with a DH group has it
 	if _, has := e.Phase2[0].Settings["pfs_group"]; has {

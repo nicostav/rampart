@@ -104,8 +104,8 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 
 	kindOf := func(z string) string {
 		lz := strings.ToLower(z)
-		if strings.HasPrefix(z, "ipsec:") || lz == "ipsec" || lz == "enc0" {
-			return "ipsec"
+		if strings.HasPrefix(z, "ipsec:") || lz == "ipsec" || lz == "enc0" || bsVTIDev.MatchString(lz) {
+			return "ipsec" // bsVTIDev: the interface of a VTI (route-based tunnel)
 		}
 		if wgIfaces[z] {
 			return "wireguard"
@@ -225,7 +225,16 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 		vpnIPsec = append(vpnIPsec, entry)
 	}
 	// OPNsense 26.x: IPsec lives in OPNsense/Swanctl (read next to the legacy section)
-	bsReadSwanctl(tree, &tunnels, tunnelIdx, &vpnIPsec, &ipsecZoneNames, ipsecGW, &warnings)
+	vtiIface := map[string]string{} // VTI reqid -> key of the assigned interface (device ipsec<reqid>)
+	for _, c := range tree.at("interfaces").kids("") {
+		if m := bsVTIDev.FindStringSubmatch(c.val("if")); m != nil && bsIsTrue(c, "enable") {
+			vtiIface[m[1]] = c.Name
+		}
+	}
+	var vpnDialup []model.IPsec
+	swan := &bsSwanctl{Tunnels: &tunnels, TunnelIdx: tunnelIdx, VPNIPsec: &vpnIPsec, Dialup: &vpnDialup,
+		ZoneNames: &ipsecZoneNames, GW: ipsecGW, Warnings: &warnings, VTIIface: vtiIface}
+	bsReadSwanctl(tree, swan)
 
 	// ---- WireGuard (OPNsense <wireguard>; pfSense package not covered) ----
 	var wireguard []model.Wireguard
@@ -566,7 +575,29 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 				zb.z.SubnetSource = "interface address on " + z
 			}
 		}
-		if ti, ok := tunnelIdx[z]; ok {
+		if pool, ok := swan.PoolZones[z]; ok { // remote access: the clients' addresses are the zone
+			var vals []string
+			for _, n := range pool.Nets {
+				vals = append(vals, n.String())
+			}
+			if len(pool.Nets) > 0 {
+				zb.subnets = []fwanalysis.SubnetNets{{Name: "pool " + pool.Name, Values: vals, Nets: pool.Nets}}
+				zb.z.SubnetSource = "IPsec client pool " + pool.Name
+			}
+			zb.z.Info = append(zb.z.Info, "IPsec remote access (mobile clients, pool "+pool.Name+")")
+		} else if ti, ok := tunnelIdx[z]; ok && swan.VTITunnel[z] {
+			// route-based tunnel: the selectors are catch-all, the networks behind it are the
+			// static routes whose gateway is on the VTI interface
+			if nets := bsRoutesVia(tree, z); len(nets) > 0 {
+				var vals []string
+				for _, n := range nets {
+					vals = append(vals, n.String())
+				}
+				zb.subnets = []fwanalysis.SubnetNets{{Name: "routes via " + z, Values: vals, Nets: nets}}
+				zb.z.SubnetSource = "static routes via the VTI"
+			}
+			zb.z.Info = append(zb.z.Info, "IPsec VTI to "+ipsecGW[z]+" (route-based tunnel)", "Peer phase 1: "+strings.TrimPrefix(tunnels[ti].Phase1, "ipsec:"))
+		} else if ti, ok := tunnelIdx[z]; ok {
 			t := tunnels[ti]
 			zb.subnets = nil
 			for _, n := range t.RemoteNames {
@@ -712,6 +743,14 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 				zoneIdx[l] = zb
 				zb.z.Name = l
 			}
+		}
+	}
+	// a VTI tunnel is named after its interface: follow the interface's rename
+	for i := range tunnels {
+		if l, ok := ifaceLabel[tunnels[i].Name]; ok && swan.VTITunnel[tunnels[i].Name] {
+			tunnelIdx[l] = tunnelIdx[tunnels[i].Name]
+			delete(tunnelIdx, tunnels[i].Name)
+			tunnels[i].Name = l
 		}
 	}
 	for _, k := range ifaceOrder {
@@ -1081,6 +1120,9 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 	}
 	if len(wireguard) > 0 {
 		vpn.Wireguard = wireguard
+	}
+	if len(vpnDialup) > 0 {
+		vpn.Dialup = vpnDialup
 	}
 
 	countersAttached := false
