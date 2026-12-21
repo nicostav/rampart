@@ -37,6 +37,9 @@ for f in web/static/*.js; do node --check "$f"; done
 # end-to-end check: builds an image and exercises it with docker run
 scripts/smoke.sh
 
+# browser tests: Playwright against the image and the demo data (Docker only)
+scripts/e2e.sh                       # E2E_IMAGE=rampart:dev skips the build, E2E_ONLY=audit runs one file
+
 # regenerate the README screenshots in assets/ from the demo data (Docker + Playwright)
 scripts/screenshots.sh
 
