@@ -2014,16 +2014,29 @@ function renderTopology() {
   root.replaceChildren();
   const sites = RAW.sites, N = sites.length;
   const W = 900, NW = 210, NH = 76, GROW = 46; // GROW = most a selected card gets taller
-  const H = N <= 2 ? 200 : 372 + Math.max(0, N - 8) * 30;
+  const baseH = N <= 2 ? 200 : 372 + Math.max(0, N - 8) * 30;
   const sel = RAW.links[xstate.link];
+  // A selected card lists its networks one per line, and below them what the peer expects when
+  // that differs. It grows with the number of lines; the drawing only gets taller when that is
+  // more than GROW, so the positions of the cards stay fixed.
+  const ROW = 18, MAXROWS = 8;
+  const shownRows = list => Math.min(list.length || 1, MAXROWS) + (list.length > MAXROWS ? 1 : 0);
+  const growFor = tv => 29 + ROW * (1 + shownRows(tv.own) + (tv.differs ? 1 + shownRows(tv.expected) : 0) - 1);
+  const selGrow = sel ? Math.max(growFor(tunnelView(sel, sel.a.site)), growFor(tunnelView(sel, sel.b.site))) : 0;
+  const H = baseH + Math.max(0, selGrow - GROW);
   const pos = {};
   sites.forEach((s, i) => {
     if (N === 1) pos[s.id] = { x: W / 2, y: 70 };
     else if (N === 2) pos[s.id] = { x: i ? W - NW / 2 - 20 : NW / 2 + 20, y: 70 };
     else {
-      const ry = (H - NH - GROW - 20) / 2, a = -Math.PI / 2 + (2 * Math.PI * i) / N;
+      const ry = (baseH - NH - GROW - 20) / 2, a = -Math.PI / 2 + (2 * Math.PI * i) / N;
       pos[s.id] = { x: W / 2 + ((W - NW) / 2 - 20) * Math.cos(a), y: 10 + NH / 2 + ry + ry * Math.sin(a) };
     }
+  });
+
+  const cardRects = sites.map(s => {
+    const p = pos[s.id], inSel = sel && (s.id === sel.a.site || s.id === sel.b.site);
+    return { x0: p.x - NW / 2, x1: p.x + NW / 2, y0: p.y - NH / 2, y1: p.y + NH / 2 + (inSel ? growFor(tunnelView(sel, s.id)) : 0) };
   });
 
   const svg = svgEl("svg", { class: "topo-svg", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Sites and the tunnels between them" });
@@ -2044,7 +2057,6 @@ function renderTopology() {
     const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy) || 1;
     const C = { x: (A.x + B.x) / 2 - (dy / len) * off * 2, y: (A.y + B.y) / 2 + (dx / len) * off * 2 };
     const d = `M${A.x},${A.y} Q${C.x},${C.y} ${B.x},${B.y}`;
-    const mid = { x: A.x / 4 + C.x / 2 + B.x / 4, y: A.y / 4 + C.y / 2 + B.y / 4 };
     const cls = "topo-edge " + (l.selectors_match ? "ok" : "bad") + (xstate.link === i ? " sel" : "") +
       (xstate.link >= 0 && xstate.link !== i ? " dim" : "");
     const nConn = buildFlows(linkPaths(l)).length;
@@ -2054,6 +2066,15 @@ function renderTopology() {
     const pill = svgEl("g", { class: "topo-pill" + (xstate.link === i ? " sel" : "") + (l.selectors_match ? "" : " bad") });
     const label = nConn ? `${nConn} ${nConn === 1 ? "connection" : "connections"}` : "no connections";
     const pw = Math.round(label.length * 7.4 + 22); // 12px monospace is ~7.2 units per character
+    // the pill sits at the middle of the line, moved along it until it is clear of every card (a
+    // selected card grows downwards and would otherwise be covered by it)
+    const at = t => ({ x: (1 - t) ** 2 * A.x + 2 * (1 - t) * t * C.x + t * t * B.x, y: (1 - t) ** 2 * A.y + 2 * (1 - t) * t * C.y + t * t * B.y });
+    const clear = m => !cardRects.some(r => m.x + pw / 2 + 4 > r.x0 && m.x - pw / 2 - 4 < r.x1 && m.y + 15 > r.y0 && m.y - 15 < r.y1);
+    let mid = at(0.5);
+    for (const t of [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65, 0.3, 0.7, 0.25, 0.75]) {
+      const m = at(t);
+      if (clear(m)) { mid = m; break; }
+    }
     pill.append(svgEl("rect", { x: mid.x - pw / 2, y: mid.y - 11, width: pw, height: 22, rx: 0 }),
       svgEl("text", { x: mid.x, y: mid.y + 4, "text-anchor": "middle" }, label));
     for (const t of [hit, pill]) {
@@ -2069,7 +2090,7 @@ function renderTopology() {
     const p = pos[s.id], f = siteFindings(s.id);
     const inSel = sel && (s.id === sel.a.site || s.id === sel.b.site);
     const tv = inSel ? tunnelView(sel, s.id) : null;
-    const grow = tv ? (tv.differs ? GROW : 28) : 0;
+    const grow = tv ? growFor(tv) : 0;
     const off = tv && (tv.differs || !sel.selectors_match); // something is wrong with this tunnel: red border instead of green
     const g = svgEl("g", { class: "topo-node" + (linked.has(s.id) ? "" : " alone") + (inSel ? " sel" : "") + (off ? " bad" : "") + (sel && !inSel ? " dim" : ""),
       tabindex: 0, role: "link" });
@@ -2082,17 +2103,26 @@ function renderTopology() {
       svgEl("text", { x: x0, y: p.y + 24, class: "n-meta" + (f.critical ? " crit" : "") },
         f.total ? `${f.total} findings${f.critical ? ` · ${f.critical} critical` : ""}` : "no findings"));
     if (tv) {
-      const line = (y, cls, label, value) => {
-        const t = svgEl("text", { x: x0, y, class: cls }, label);
-        t.append(svgEl("tspan", { class: "n-mono" }, trunc(value, 18)));
-        return t;
+      // one network per line: the card's own networks, and below them what the peer expects when it differs
+      let y = p.y + 55;
+      const label = (cls, text) => { g.append(svgEl("text", { x: x0, y, class: cls }, text)); y += ROW; };
+      const values = (list, none) => {
+        const shown = list.length > MAXROWS ? list.slice(0, MAXROWS) : list;
+        for (const v of shown.length ? shown : [none]) {
+          g.append(svgEl("text", { x: x0 + 10, y, class: "n-meta n-mono" }, trunc(v, 24)));
+          y += ROW;
+        }
+        if (list.length > MAXROWS) {
+          g.append(svgEl("text", { x: x0 + 10, y, class: "n-meta" }, `+${list.length - MAXROWS} more`));
+          y += ROW;
+        }
       };
-      g.append(svgEl("line", { x1: x0, x2: p.x + NW / 2 - 14, y1: p.y + 36, y2: p.y + 36, class: "n-sep" }),
-        line(p.y + 55, "n-meta", "Network ", tv.own.join(", ") || "none"));
+      g.append(svgEl("line", { x1: x0, x2: p.x + NW / 2 - 14, y1: p.y + 36, y2: p.y + 36, class: "n-sep" }));
+      label("n-meta", "Network");
+      values(tv.own, "none");
       if (tv.differs) {
-        const exp = line(p.y + 73, "n-meta n-strong", "peer expects ", tv.expected.join(", ") || "nothing");
-        exp.append(svgEl("title", {}, `${tv.peer} expects ${tv.expected.join(", ") || "nothing"} for this network`));
-        g.append(exp);
+        label("n-meta n-strong", `${tv.peer} expects`);
+        values(tv.expected, "nothing");
       }
     }
     const open = () => selectView(s.id);

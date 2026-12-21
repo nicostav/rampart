@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 ## [Unreleased]
 
 ### Changed
+- Overview: a selected tunnel link lists the networks in each site card one per line (they were cut off after 18 characters, which hid the very network a red link complains about), and below them what the peer expects, also one per line. The card grows with the number of lines (long lists end in `+N more`), and the connection pill moves along its line so it never covers a card.
 - The `mt_anon` golden fixture now includes the 23 IPv6 filter rules of that export.
 - pfSense/OPNsense: `ipprotocol` inet6/inet46 rules now carry a `family` field (`ipv6`/`dual`) in the JSON instead of the `ipprotocol=inet6` condition. The Policies table no longer lists that condition under the rule name. Analysis is unchanged: IPv6-only rules are still left out.
 
