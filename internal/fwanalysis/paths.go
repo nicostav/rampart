@@ -49,6 +49,42 @@ func except(s []string, v string) []string {
 
 func equalPrefixes(a, b []netip.Prefix) bool { return slices.Equal(a, b) }
 
+// selectorMismatch names, in one line, what the two ends of a link disagree on:
+// the networks one side protects that the other side's matching selector does
+// not contain.
+func selectorMismatch(idA string, a *Tunnel, idB string, b *Tunnel) string {
+	list := func(ps []netip.Prefix) string {
+		const max = 4
+		var s []string
+		for i, p := range ps {
+			if i == max {
+				s = append(s, fmt.Sprintf("+%d more", len(ps)-max))
+				break
+			}
+			s = append(s, p.String())
+		}
+		return strings.Join(s, ", ")
+	}
+	var parts []string
+	for _, d := range []struct {
+		own, peer, what, otherWhat string
+		have, expected             []netip.Prefix
+	}{
+		{idA, idB, "local", "remote", a.Local, b.Remote},
+		{idB, idA, "remote", "local", b.Remote, a.Local},
+		{idB, idA, "local", "remote", b.Local, a.Remote},
+		{idA, idB, "remote", "local", a.Remote, b.Local},
+	} {
+		if only := SubtractAll(d.have, d.expected); len(only) > 0 {
+			parts = append(parts, fmt.Sprintf("%s %s %s has no match in %s %s", d.own, d.what, list(only), d.peer, d.otherWhat))
+		}
+	}
+	if len(parts) == 0 {
+		return "selectors are not identical on both sides"
+	}
+	return strings.Join(parts, "; ")
+}
+
 // LinkSites is base.py link_sites().
 func LinkSites(sites []SiteCtx) (links []model.Link, paths []model.Path, oneSided []model.OneSided, err error) {
 	links, paths, oneSided, _, err = LinkSitesCross(sites)
@@ -88,10 +124,15 @@ func LinkSitesCross(sites []SiteCtx) (links []model.Link, paths []model.Path, on
 					}
 					exact := equalPrefixes(CollapseAll(sa.Local), CollapseAll(sb.Remote)) &&
 						equalPrefixes(CollapseAll(sa.Remote), CollapseAll(sb.Local))
+					mismatch := ""
+					if !exact {
+						mismatch = selectorMismatch(xa.ID, sa, xb.ID, sb)
+					}
 					links = append(links, model.Link{
 						A:              model.LinkEnd{Site: xa.ID, Tunnel: sa.Name, Local: nz(sa.LocalNames), Remote: nz(sa.RemoteNames)},
 						B:              model.LinkEnd{Site: xb.ID, Tunnel: sb.Name, Local: nz(sb.LocalNames), Remote: nz(sb.RemoteNames)},
 						SelectorsMatch: exact,
+						Mismatch:       mismatch,
 					})
 					cross.Links = append(cross.Links, CrossLink{SiteA: xa.ID, SiteB: xb.ID, TunnelA: sa.Name, TunnelB: sb.Name,
 						Phase1A: sa.Phase1, Phase1B: sb.Phase1, SelectorsMatchExact: exact})
