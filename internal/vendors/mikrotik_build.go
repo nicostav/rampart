@@ -347,6 +347,20 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		}
 	}
 
+	// A peer without local-address answers from any address the router owns: those are
+	// its possible local IKE endpoints (a peer may name an address on another router only
+	// if that one is not this router).
+	var ownAddrs []netip.Addr
+	for _, e := range slices.Concat(mtSec(tree, "ip", "address").Entries, mtSec(tree, "ipv6", "address").Entries) {
+		if e["disabled"] == "yes" {
+			continue
+		}
+		if p, err := netip.ParsePrefix(e["address"]); err == nil {
+			ownAddrs = append(ownAddrs, p.Addr().Unmap())
+		} else if a, err := netip.ParseAddr(e["address"]); err == nil {
+			ownAddrs = append(ownAddrs, a.Unmap())
+		}
+	}
 	for _, e := range ipsecPolicies {
 		if e["disabled"] == "yes" || e["tunnel"] != "yes" {
 			continue
@@ -370,6 +384,17 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 			Phase1:      e["peer"],
 			LocalNames:  []model.Selector{{Name: src, Values: []string{src}}},
 			RemoteNames: []model.Selector{{Name: dst, Values: []string{dst}}},
+		}
+		// IKE endpoints: the peer's address, and local-address when the peer sets one
+		for _, pe := range ipsecPeers {
+			if pe["name"] != "" && pe["name"] == e["peer"] {
+				t.RemoteAddrs = mtEndpointAddrs(pe["address"])
+				t.LocalAddrs = mtEndpointAddrs(pe["local-address"])
+				if len(t.LocalAddrs) == 0 {
+					t.LocalAddrs = ownAddrs
+				}
+				break
+			}
 		}
 		if srcOK {
 			t.Local = []netip.Prefix{srcNet}
