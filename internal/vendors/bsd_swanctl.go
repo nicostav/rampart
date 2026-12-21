@@ -32,6 +32,19 @@ func bsSwanctlHasDH(proposals string) bool {
 	return false
 }
 
+// bsEndpointAddrs reads the IP addresses of an endpoint list ("a, b"). Hostnames,
+// ranges, subnets and "%any" are skipped: an endpoint without concrete addresses
+// is unknown to the tunnel matching.
+func bsEndpointAddrs(s string) []netip.Addr {
+	var out []netip.Addr
+	for _, f := range strings.Split(s, ",") {
+		if a, err := netip.ParseAddr(strings.TrimSpace(f)); err == nil {
+			out = append(out, a.Unmap())
+		}
+	}
+	return out
+}
+
 // bsReadSwanctl adds one vpn.ipsec entry, one tunnel and one zone name per
 // enabled Connection, next to what the legacy section produced.
 func bsReadSwanctl(tree *bsNode, tunnels *[]fwanalysis.Tunnel, tunnelIdx map[string]int,
@@ -104,6 +117,8 @@ func bsReadSwanctl(tree *bsNode, tunnels *[]fwanalysis.Tunnel, tunnelIdx map[str
 		tunnelIdx[tname] = ti
 		*tunnels = append(*tunnels, fwanalysis.Tunnel{Name: tname, Phase1: tname, LocalNames: []model.Selector{}, RemoteNames: []model.Selector{}})
 		t := &(*tunnels)[ti]
+		t.LocalAddrs = bsEndpointAddrs(c.val("local_addrs"))
+		t.RemoteAddrs = bsEndpointAddrs(c.val("remote_addrs"))
 
 		n := 0
 		for _, ch := range sw.at("children").kids("child") {

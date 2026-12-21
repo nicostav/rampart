@@ -67,6 +67,13 @@ type Tunnel struct {
 	Remote      []netip.Prefix
 	LocalNames  []model.Selector
 	RemoteNames []model.Selector
+	// LocalAddrs / RemoteAddrs are the IKE endpoint addresses of this
+	// firewall and of its peer, when the config states them as IP addresses
+	// (hostnames, "any" and dynamic peers leave them empty = unknown). The
+	// linker uses them only to reject pairs whose selectors do not mirror
+	// each other and whose endpoints disagree (see endpointsConflict).
+	LocalAddrs  []netip.Addr
+	RemoteAddrs []netip.Addr
 }
 
 // Ctx is the per-site internal context returned by a vendor's Build.

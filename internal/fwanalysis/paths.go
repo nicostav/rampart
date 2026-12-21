@@ -49,6 +49,28 @@ func except(s []string, v string) []string {
 
 func equalPrefixes(a, b []netip.Prefix) bool { return slices.Equal(a, b) }
 
+// endpointsConflict reports whether the IKE endpoints of two tunnels rule out
+// that they are the two ends of one tunnel: what one side calls its peer must
+// share an address with what the other side calls itself, wherever both state
+// concrete addresses. Unknown endpoints (hostnames, dynamic peers, vendors that
+// do not fill them) never conflict. The caller applies this only when the
+// selectors do not mirror each other, so a firewall behind NAT (its own
+// address differs from the one its peer dials) still links by selectors.
+func endpointsConflict(a, b *Tunnel) bool {
+	disjoint := func(x, y []netip.Addr) bool {
+		if len(x) == 0 || len(y) == 0 {
+			return false
+		}
+		for _, p := range x {
+			if slices.Contains(y, p) {
+				return false
+			}
+		}
+		return true
+	}
+	return disjoint(a.RemoteAddrs, b.LocalAddrs) || disjoint(b.RemoteAddrs, a.LocalAddrs)
+}
+
 // LinkSites is base.py link_sites().
 func LinkSites(sites []SiteCtx) (links []model.Link, paths []model.Path, oneSided []model.OneSided, err error) {
 	links, paths, oneSided, _, err = LinkSitesCross(sites)
@@ -88,6 +110,9 @@ func LinkSitesCross(sites []SiteCtx) (links []model.Link, paths []model.Path, on
 					}
 					exact := equalPrefixes(CollapseAll(sa.Local), CollapseAll(sb.Remote)) &&
 						equalPrefixes(CollapseAll(sa.Remote), CollapseAll(sb.Local))
+					if !exact && endpointsConflict(sa, sb) {
+						continue // overlapping selectors only, and the peers are not each other
+					}
 					links = append(links, model.Link{
 						A:              model.LinkEnd{Site: xa.ID, Tunnel: sa.Name, Local: nz(sa.LocalNames), Remote: nz(sa.RemoteNames)},
 						B:              model.LinkEnd{Site: xb.ID, Tunnel: sb.Name, Local: nz(sb.LocalNames), Remote: nz(sb.RemoteNames)},
