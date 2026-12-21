@@ -163,6 +163,7 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 			tunnels = append(tunnels, fwanalysis.Tunnel{Name: tname, Phase1: tname, LocalNames: []model.Selector{}, RemoteNames: []model.Selector{}})
 		}
 		t := &tunnels[ti]
+		t.RemoteAddrs = bsEndpointAddrs(gw)
 
 		seenP2 := map[string]bool{}
 		p2s := p1.kids("phase2")

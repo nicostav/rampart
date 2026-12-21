@@ -201,9 +201,7 @@ func TestSwanctlPairLinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// site-b mirrors on both ends (both families). site-c-weak shares its
-	// selectors with site-b but its peer is not in the review, so it only
-	// overlaps (selectors_match false).
+	// site-b mirrors on both ends (both families).
 	matched := 0
 	for _, l := range links {
 		if l.A.Tunnel == "ipsec:site-b" && l.B.Tunnel == "ipsec:site-b" {
@@ -218,6 +216,11 @@ func TestSwanctlPairLinks(t *testing.T) {
 	}
 	if matched != 1 {
 		t.Fatalf("matched site-b links = %d, want 1 (links: %d)", matched, len(links))
+	}
+	// site-c-weak points at 203.0.113.20, not at B (198.51.100.3): its overlap with
+	// site-b's selectors must not make a link.
+	if len(links) != 1 {
+		t.Errorf("links = %d, want only the site-b link (site-c-weak has another peer)", len(links))
 	}
 	var v4, v6 int
 	for _, p := range paths {
