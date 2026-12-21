@@ -185,3 +185,47 @@ func TestSwanctlRealExport(t *testing.T) {
 		t.Error("raw key element in output")
 	}
 }
+
+// The two lab firewalls link through the Swanctl tunnel: one link, paths in
+// both families.
+func TestSwanctlPairLinks(t *testing.T) {
+	_, a, err := mustVendor(t, "opnsense").Build([]string{swanctlSample}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, b, err := mustVendor(t, "opnsense").Build([]string{"../../testdata/samples/opnsense_swanctl_peer.xml"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	links, paths, _, err := fwanalysis.LinkSites([]fwanalysis.SiteCtx{{ID: "A", Ctx: a}, {ID: "B", Ctx: b}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// site-b mirrors on both ends (both families). site-c-weak shares its
+	// selectors with site-b but its peer is not in the review, so it only
+	// overlaps (selectors_match false).
+	matched := 0
+	for _, l := range links {
+		if l.A.Tunnel == "ipsec:site-b" && l.B.Tunnel == "ipsec:site-b" {
+			matched++
+			if !l.SelectorsMatch {
+				t.Error("site-b selectors mirror each other but selectors_match is false")
+			}
+			if len(l.A.Local) != 2 || len(l.A.Remote) != 2 {
+				t.Errorf("site-b link carries %d local / %d remote selectors, want 2 and 2 (IPv4 and IPv6)", len(l.A.Local), len(l.A.Remote))
+			}
+		}
+	}
+	if matched != 1 {
+		t.Fatalf("matched site-b links = %d, want 1 (links: %d)", matched, len(links))
+	}
+	var v4, v6 int
+	for _, p := range paths {
+		if p.Family == "ipv6" {
+			v6++
+		} else {
+			v4++
+		}
+	}
+	t.Logf("paths: IPv4 %d, IPv6 %d", v4, v6)
+}
