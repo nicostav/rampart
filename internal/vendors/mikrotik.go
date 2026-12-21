@@ -88,6 +88,9 @@ type mtObjects struct {
 	addr   map[string]*addrDesc
 	svc    map[string]map[string]string // service name -> first rule fragment
 	svcO   []string
+	// poolNotes are warnings about /ipv6 address entries taken from a pool whose prefix is not in
+	// the export (DHCPv6 prefix delegation)
+	poolNotes []string
 }
 
 func newMtObjects(tree *mtNode) *mtObjects {
@@ -96,7 +99,7 @@ func newMtObjects(tree *mtNode) *mtObjects {
 	// interface subnets: /ip address
 	addrEntries := append(slices.Clone(mtSec(tree, "ip", "address").Entries), mtSec(tree, "ipv6", "address").Entries...)
 	for _, e := range addrEntries {
-		if e["disabled"] == "yes" {
+		if e["disabled"] == "yes" || e["from-pool"] != "" { // from-pool: handled below
 			continue
 		}
 		net, ok := toNet(e["address"])
@@ -126,6 +129,45 @@ func newMtObjects(tree *mtNode) *mtObjects {
 		}
 		o.setAddr(name, &addrDesc{Name: name, Kind: "address", Type: typ,
 			Values: []string{val}, Nets: nets, Interface: ptrStr(iface), Comment: ptrStr(e["comment"])})
+	}
+
+	// from-pool addresses (DHCPv6 prefix delegation): the export names the pool, not the address.
+	// A pool with a prefix in the export gives the interface that prefix as its subnet (the
+	// interface address is a sub-prefix of it); a pool filled by a DHCPv6 client has no prefix in
+	// the export, so the interface subnet is unknown and a warning says so.
+	pools := map[string]netip.Prefix{}
+	for _, e := range mtSec(tree, "ipv6", "pool").Entries {
+		if p, err := netip.ParsePrefix(e["prefix"]); err == nil && e["name"] != "" && e["disabled"] != "yes" {
+			pools[e["name"]] = p.Masked()
+		}
+	}
+	clientOf := map[string]string{} // pool name -> interface of the DHCPv6 client that fills it
+	for _, e := range mtSec(tree, "ipv6", "dhcp-client").Entries {
+		if e["pool-name"] != "" && e["disabled"] != "yes" {
+			clientOf[e["pool-name"]] = e["interface"]
+		}
+	}
+	for _, e := range addrEntries {
+		pool, iface := e["from-pool"], e["interface"]
+		if pool == "" || e["disabled"] == "yes" {
+			continue
+		}
+		pfx, known := pools[pool]
+		if !known {
+			src := "a pool that is not defined in the export"
+			if c, ok := clientOf[pool]; ok {
+				src = "a DHCPv6 prefix delegation on " + c
+			}
+			o.poolNotes = append(o.poolNotes, fmt.Sprintf("IPv6 address of interface %s comes from pool %q (%s): its prefix is not in the export, so the interface subnet is unknown.", iface, pool, src))
+			continue
+		}
+		name := iface + "-subnet"
+		if _, taken := o.addr[name]; taken {
+			name = iface + "-subnet-pool-" + pool
+		}
+		o.setAddr(name, &addrDesc{Name: name, Kind: "address", Type: "interface-subnet",
+			Values: []string{fmt.Sprintf("%s (pool %s: the address of interface %s is taken from this prefix)", pfx, pool, iface)},
+			Nets:   []netip.Prefix{pfx}, Interface: ptrStr(iface), Comment: ptrStr(e["comment"])})
 	}
 
 	// address lists: list name = group, "list/address" = member
