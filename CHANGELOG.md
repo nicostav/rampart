@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 ## [Unreleased]
 
 ### Changed
+- The remaining parser warnings are reworded the same way: sections that are in the export but not read (local-in, mangle, PAN-OS rulebases, SPDs) now say they are not part of paths, the flow tester or the audit; counter-file problems say that the file does not belong to the config and no counters are shown; missing PAN-OS profiles say which crypto cannot be audited; and the pfSense/OPNsense WAN guess, the root-element mismatch, the MikroTik built-in lists and jump-only chains, and the FortiGate mixed zone explain what they mean for the review.
+- Warnings about delegated IPv6 prefixes (MikroTik `from-pool`, OPNsense/pfSense `track6`) and about Swanctl transport-mode children, client pools and SPDs are reworded to say what the situation is, why the export lacks the information, and what it means for the review.
 - Overview: a selected tunnel link lists the networks in each site card one per line (they were cut off after 18 characters, which hid the very network a red link complains about), and below them what the peer expects, also one per line. The card grows with the number of lines (long lists end in `+N more`), and the connection pill moves along its line so it never covers a card.
 - The `mt_anon` golden fixture now includes the 23 IPv6 filter rules of that export.
 - pfSense/OPNsense: `ipprotocol` inet6/inet46 rules now carry a `family` field (`ipv6`/`dual`) in the JSON instead of the `ipprotocol=inet6` condition. The Policies table no longer lists that condition under the rule name. Analysis is unchanged: IPv6-only rules are still left out.

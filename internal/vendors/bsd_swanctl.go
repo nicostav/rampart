@@ -88,7 +88,7 @@ func bsReadSwanctl(tree *bsNode, o *bsSwanctl) {
 	}
 	o.VTITunnel, o.PoolZones = map[string]bool{}, map[string]bsPool{}
 	if n := sw.child("SPDs"); n != nil && len(n.Children) > 0 {
-		*o.Warnings = append(*o.Warnings, "IPsec (Swanctl) SPDs are not analysed.")
+		*o.Warnings = append(*o.Warnings, "IPsec (Swanctl) SPDs (custom security policy entries) are in the export but not read, so they are not part of the paths, the flow tester or the audit.")
 	}
 
 	// identities and auth type per connection uuid (secrets and eap ids are left out)
@@ -185,7 +185,7 @@ func bsReadSwanctl(tree *bsNode, o *bsSwanctl) {
 			mode := ch.val("mode")
 			isTunnel := mode == "" || mode == "tunnel"
 			if !isTunnel {
-				*o.Warnings = append(*o.Warnings, fmt.Sprintf("IPsec child %q of %q uses %s mode: it protects traffic between the two hosts, not forwarded traffic, so it gives no selectors for paths or the flow tester.", name, descr, mode))
+				*o.Warnings = append(*o.Warnings, fmt.Sprintf("IPsec child %q of %q uses %s mode: it protects traffic between the two firewalls themselves (host to host), not traffic forwarded between networks. It is listed and its crypto is audited, but it gives no selectors for paths or the flow tester.", name, descr, mode))
 			}
 			cs := scalars(ch)
 			// swanctl has no PFS switch: it is on when the proposal ends with a DH group
@@ -214,7 +214,7 @@ func bsReadSwanctl(tree *bsNode, o *bsSwanctl) {
 			pool := pools[poolName]
 			if pool.Name == "" {
 				pool.Name = poolName
-				*o.Warnings = append(*o.Warnings, fmt.Sprintf("IPsec connection %q uses pool %q, which is not defined or disabled: its client network is unknown.", descr, poolName))
+				*o.Warnings = append(*o.Warnings, fmt.Sprintf("IPsec connection %q uses the client pool %q, which is not defined or is disabled in the export, so the addresses of its clients are unknown.", descr, poolName))
 			}
 			o.GW[zone] = "mobile clients (pool " + pool.Name + ")"
 			o.PoolZones[zone] = pool

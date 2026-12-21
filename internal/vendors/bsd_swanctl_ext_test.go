@@ -18,7 +18,7 @@ func TestSwanctlLabVTIPoolTransport(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, w := range site.Meta.Warnings {
-		if strings.Contains(w, "Pools are not analysed") || strings.Contains(w, "VTIs are not analysed") {
+		if strings.Contains(w, "Swanctl) Pools") || strings.Contains(w, "Swanctl) VTIs") {
 			t.Errorf("stale warning: %s", w)
 		}
 	}

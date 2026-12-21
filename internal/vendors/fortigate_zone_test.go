@@ -235,7 +235,7 @@ config firewall policy`, 1)
 	}
 	found := false
 	for _, w := range data.Meta.Warnings {
-		if strings.Contains(w, "Z_VPN_BR") && strings.Contains(w, "mixes") {
+		if strings.Contains(w, "Z_VPN_BR") && strings.Contains(w, "together with other interfaces") {
 			found = true
 		}
 	}

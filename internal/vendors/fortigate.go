@@ -542,7 +542,7 @@ func ptrBool(b bool) *bool    { return &b }
 func fgMatchCounters(policies []model.Policy, rows []map[string]any, warnings *[]string) []map[string]any {
 	logMap := map[string]string{"all": "All", "utm": "UTM", "disable": "Disabled"}
 	if len(rows) < len(policies) {
-		*warnings = append(*warnings, fmt.Sprintf("Counter export has %d rows but the config has %d policies – counters not attached.", len(rows), len(policies)))
+		*warnings = append(*warnings, fmt.Sprintf("The counter file has %d rows but the config has %d policies, so it does not belong to this config and no counters are shown.", len(rows), len(policies)))
 		return nil
 	}
 	var mism []string
@@ -559,7 +559,7 @@ func fgMatchCounters(policies []model.Policy, rows []map[string]any, warnings *[
 		}
 	}
 	if len(mism) > 0 {
-		*warnings = append(*warnings, fmt.Sprintf("Counter export does not line up with the policy order (mismatch at policy IDs %s) – counters not attached.", strings.Join(mism[:min(5, len(mism))], ", ")))
+		*warnings = append(*warnings, fmt.Sprintf("The counter file does not match this config: its rows do not follow the order of the policies (first differences at policy IDs %s), so no counters are shown.", strings.Join(mism[:min(5, len(mism))], ", ")))
 		return nil
 	}
 	for i := range policies {

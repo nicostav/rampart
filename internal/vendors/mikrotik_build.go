@@ -88,7 +88,7 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 				if _, ok := ifLists[i]; ok {
 					out = append(out, resolve(i, seen)...)
 				} else if i != "" {
-					warnings = append(warnings, fmt.Sprintf("interface list %q includes built-in list %q, whose members are not in the export", name, i))
+					warnings = append(warnings, fmt.Sprintf("Interface list %q includes the built-in list %q. RouterOS fills built-in lists itself and the export does not show their members, so the interfaces in it are unknown.", name, i))
 				}
 			}
 			for _, x := range excl[name] {
@@ -609,7 +609,7 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		}
 	}
 	for _, c := range rawOrder {
-		warnings = append(warnings, fmt.Sprintf("Raw chain %q (%d rules) is reached only via jump rules; the flow tester follows the jumps, paths and audit checks do not.", c, rawUser[c]))
+		warnings = append(warnings, fmt.Sprintf("Raw chain %q (%d rules) is only entered through jump rules. The flow tester follows the jumps, but paths and the audit checks do not look at its rules.", c, rawUser[c]))
 	}
 
 	userChains := map[string]int{}
@@ -623,7 +623,7 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		}
 	}
 	for _, c := range chainOrder {
-		warnings = append(warnings, fmt.Sprintf("Filter chain %q (%d rules) is reached only via jump rules; its rules are listed but not included in paths, trace or accept-based audit checks.", c, userChains[c]))
+		warnings = append(warnings, fmt.Sprintf("Filter chain %q (%d rules) is only entered through jump rules. Its rules are listed, but they are not part of paths, the flow tester or the audit checks that look at accepting rules.", c, userChains[c]))
 	}
 
 	// tables the analysis does not read: say so instead of silently dropping them
@@ -636,7 +636,7 @@ func mtBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		{[]string{"ipv6", "firewall", "nat"}, "/ipv6 firewall nat rules"},
 	} {
 		if n := len(mtSec(tree, t.path...).Entries); n > 0 {
-			warnings = append(warnings, fmt.Sprintf("%d %s are not analysed.", n, t.what))
+			warnings = append(warnings, fmt.Sprintf("%d %s are in the export but not read, so they are not part of the paths, the flow tester or the audit.", n, t.what))
 		}
 	}
 

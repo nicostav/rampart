@@ -41,7 +41,7 @@ test("MikroTik: the pool prefix is the network of the delegated interface", asyn
 test("OPNsense: a tracked interface warns, and the WAN shows what it requests", async () => {
   await openReview(env.page, env.ctx, [OPN[0]]);
   const warnings = (await env.page.locator("#warnings .warn-box").allTextContents()).join(" | ");
-  assert.match(warnings, /Interface pdlan tracks the IPv6 prefix of wan/);
+  assert.match(warnings, /Interface pdlan tracks the IPv6 prefix delegated to wan/);
   const site = await siteData(OPN[0]);
   const info = n => (site.zones.find(z => z.name === n)?.info ?? []).join(" | ");
   assert.match(info("wan"), /DHCPv6.*\/56/);

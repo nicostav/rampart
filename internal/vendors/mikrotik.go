@@ -154,11 +154,11 @@ func newMtObjects(tree *mtNode) *mtObjects {
 		}
 		pfx, known := pools[pool]
 		if !known {
-			src := "a pool that is not defined in the export"
 			if c, ok := clientOf[pool]; ok {
-				src = "a DHCPv6 prefix delegation on " + c
+				o.poolNotes = append(o.poolNotes, fmt.Sprintf("Interface %s takes its IPv6 address from pool %q, which is filled at runtime by a DHCPv6 prefix delegation on %s: the export names no prefix, so the IPv6 subnet of %s is unknown.", iface, pool, c, iface))
+			} else {
+				o.poolNotes = append(o.poolNotes, fmt.Sprintf("Interface %s takes its IPv6 address from pool %q, which is not defined in the export, so the IPv6 subnet of %s is unknown.", iface, pool, iface))
 			}
-			o.poolNotes = append(o.poolNotes, fmt.Sprintf("IPv6 address of interface %s comes from pool %q (%s): its prefix is not in the export, so the interface subnet is unknown.", iface, pool, src))
 			continue
 		}
 		name := iface + "-subnet"
@@ -485,7 +485,7 @@ func (o *mtObjects) Addr() fwanalysis.AddrCatalog {
 
 func mtMatchCounters(policies []model.Policy, rows []map[string]any, warnings *[]string) {
 	if len(rows) < len(policies) {
-		*warnings = append(*warnings, fmt.Sprintf("Counter export has %d rows but the config has %d filter rules – counters not attached.", len(rows), len(policies)))
+		*warnings = append(*warnings, fmt.Sprintf("The counter file has %d rows but the config has %d filter rules, so it does not belong to this config and no counters are shown.", len(rows), len(policies)))
 		return
 	}
 	byComment := map[string]map[string]any{}
@@ -519,7 +519,7 @@ func mtMatchCounters(policies []model.Policy, rows []map[string]any, warnings *[
 		}
 	}
 	if len(mism) > 0 {
-		*warnings = append(*warnings, fmt.Sprintf("Counter export does not line up with the rule order (mismatch at rule IDs %s) – counters not attached.", strings.Join(mism[:min(5, len(mism))], ", ")))
+		*warnings = append(*warnings, fmt.Sprintf("The counter file does not match this config: its rows do not follow the order of the rules (first differences at rule IDs %s), so no counters are shown.", strings.Join(mism[:min(5, len(mism))], ", ")))
 		return
 	}
 	for i := range policies {

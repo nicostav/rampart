@@ -46,7 +46,7 @@ func TestOPNsenseDelegatedPrefixInfo(t *testing.T) {
 	}
 	var warned bool
 	for _, w := range site.Meta.Warnings {
-		if strings.Contains(w, "Interface pdlan tracks the IPv6 prefix of wan") {
+		if strings.Contains(w, "Interface pdlan tracks the IPv6 prefix delegated to wan") {
 			warned = true
 		}
 	}
