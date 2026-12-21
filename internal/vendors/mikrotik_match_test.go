@@ -247,7 +247,7 @@ func TestMikrotikRawPolicies(t *testing.T) {
 // The raw table is no longer reported as unanalysed, and a custom raw chain gets its own warning.
 func TestMikrotikRawWarnings(t *testing.T) {
 	w := strings.Join(rawSite(t).Meta.Warnings, "|")
-	if strings.Contains(w, "firewall raw rules are not analysed") {
+	if strings.Contains(w, "firewall raw rules are in the export but not read") {
 		t.Errorf("raw still reported as not analysed: %s", w)
 	}
 	if !strings.Contains(w, `Raw chain "bl"`) {

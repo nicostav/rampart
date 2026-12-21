@@ -76,7 +76,7 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		{"firewall DoS-policy", "DoS policies"},
 	} {
 		if n := len(tree.section(t.path).entryOrder); n > 0 {
-			warnings = append(warnings, fmt.Sprintf("%d %s (config %s) are not analysed.", n, t.what, t.path))
+			warnings = append(warnings, fmt.Sprintf("%d %s (config %s) are in the export but not read, so they are not part of the paths, the flow tester or the audit.", n, t.what, t.path))
 		}
 	}
 	obj := newFgObjects(tree)
@@ -271,7 +271,7 @@ func fgBuild(configFiles []string, countersFile string) (*model.Site, *fwanalysi
 		switch {
 		case len(tun) == 0:
 		case len(other) > 0:
-			warnings = append(warnings, fmt.Sprintf("zone %s mixes IPsec tunnel interfaces (%s) with other interfaces; its tunnels are not linked to the policies that use the zone",
+			warnings = append(warnings, fmt.Sprintf("Zone %s contains IPsec tunnel interfaces (%s) together with other interfaces, so a policy that uses the zone cannot be tied to one tunnel: the tunnels are not linked to those policies.",
 				e.Name, strings.Join(tun, ", ")))
 		case len(tun) == 1:
 			ipsecZone[e.Name] = true

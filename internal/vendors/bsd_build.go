@@ -32,7 +32,7 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 		}
 		if r.Name != flavor {
 			if r.Name == pfsenseVendor || r.Name == opnsenseVendor {
-				warnings = append(warnings, fmt.Sprintf("%s: root element <%s> does not match vendor %q (parsed anyway)", filepath.Base(f), r.Name, flavor))
+				warnings = append(warnings, fmt.Sprintf("%s: the root element <%s> does not match the firewall type %q, so this may be an export of another product. It was read anyway.", filepath.Base(f), r.Name, flavor))
 			}
 		}
 		if tree == nil {
@@ -690,7 +690,7 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 	}
 
 	if len(wanGuess) > 0 {
-		warnings = append(warnings, fmt.Sprintf("%d rule side(s) name addresses that match no interface subnet and were assumed to be on the WAN side: %s",
+		warnings = append(warnings, fmt.Sprintf("%d rule side(s) use addresses that are in none of the interface subnets, so they were assumed to be on the internet (WAN) side: %s",
 			len(wanGuess), strings.Join(wanGuess[:min(5, len(wanGuess))], "; ")))
 	}
 
@@ -768,7 +768,7 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 				lines, tracked := bsIPv6ModeInfo(c)
 				zb.z.Info = append(zb.z.Info, lines...)
 				if tracked != "" {
-					warnings = append(warnings, fmt.Sprintf("Interface %s tracks the IPv6 prefix of %s: its IPv6 subnet is delegated and not in the export, so IPv6 rules on it are not matched against a subnet and the flow tester cannot place IPv6 sources there by address.", name, tracked))
+					warnings = append(warnings, fmt.Sprintf("Interface %s tracks the IPv6 prefix delegated to %s: the provider hands out that network at runtime, so the export names no IPv6 subnet for it. IPv6 rules on this interface cannot be checked against a network, and the flow tester cannot tell by address that an IPv6 source belongs to it.", name, tracked))
 				}
 			}
 		}
@@ -1232,7 +1232,7 @@ func bsMatchCounters(policies []model.Policy, rows []map[string]any, warnings *[
 			}
 		}
 		if matched == 0 {
-			*warnings = append(*warnings, "Counter export uses tracker ids but none match the rules' <tracker> – counters not attached.")
+			*warnings = append(*warnings, "The counter file identifies rules by tracker id, but none of those ids is a rule of this config, so no counters are shown.")
 		}
 		return
 	}
@@ -1247,7 +1247,7 @@ func bsMatchCounters(policies []model.Policy, rows []map[string]any, warnings *[
 		}
 	}
 	if len(mism) > 0 {
-		*warnings = append(*warnings, fmt.Sprintf("Counter export does not line up with the rule order (mismatch at rule IDs %s) – counters not attached.", strings.Join(mism[:min(5, len(mism))], ", ")))
+		*warnings = append(*warnings, fmt.Sprintf("The counter file does not match this config: its rows do not follow the order of the rules (first differences at rule IDs %s), so no counters are shown.", strings.Join(mism[:min(5, len(mism))], ", ")))
 		return
 	}
 	for i := range policies {

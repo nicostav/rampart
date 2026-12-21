@@ -149,7 +149,7 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 		{"authentication", "authentication rules"}, {"tunnel-inspect", "tunnel inspection rules"},
 	} {
 		if n := len(panEntries(vs, "rulebase", t.name, "rules")); n > 0 {
-			warnings = append(warnings, fmt.Sprintf("%d %s are not analysed.", n, t.what))
+			warnings = append(warnings, fmt.Sprintf("%d %s are in the export but not read, so they are not part of the paths, the flow tester or the audit.", n, t.what))
 		}
 	}
 	if countersFile != "" {
@@ -338,7 +338,7 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 		default:
 			ip.peer = "dynamic peer"
 			if ip.gateway == "" || gw == nil {
-				warnings = append(warnings, fmt.Sprintf("IPsec tunnel %q: IKE gateway %q is not in the export, peer unknown.", name, ip.gateway))
+				warnings = append(warnings, fmt.Sprintf("IPsec tunnel %q: its IKE gateway %q is not in the export, so the peer of the tunnel is unknown.", name, ip.gateway))
 			}
 		}
 
@@ -369,7 +369,7 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 				s["ike-hash"] = join(p, "hash")
 				s["ike-dh-group"] = join(p, "dh-group")
 			} else {
-				warnings = append(warnings, fmt.Sprintf("IKE crypto profile %q (gateway %s) is not in the export.", profName, ip.gateway))
+				warnings = append(warnings, fmt.Sprintf("IKE crypto profile %q (gateway %s) is not in the export, so the IKE crypto of that gateway cannot be audited.", profName, ip.gateway))
 			}
 		}
 
@@ -393,7 +393,7 @@ func panBuild(configFiles []string, countersFile string) (*model.Site, *fwanalys
 					crypto["pfs-dh-group"] = dh
 				}
 			} else {
-				warnings = append(warnings, fmt.Sprintf("IPsec crypto profile %q (tunnel %s) is not in the export.", ipsecProf, name))
+				warnings = append(warnings, fmt.Sprintf("IPsec crypto profile %q (tunnel %s) is not in the export, so the IPsec crypto of that tunnel cannot be audited.", ipsecProf, name))
 			}
 		}
 

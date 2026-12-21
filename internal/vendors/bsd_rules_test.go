@@ -172,7 +172,7 @@ func TestBsUnknownDestinationWarns(t *testing.T) {
   <source><any/></source><destination><address>172.30.0.0/16</address></destination><descr>far</descr></rule>
 </filter></pfsense>`)
 	if !slices.ContainsFunc(site.Meta.Warnings, func(w string) bool {
-		return strings.Contains(w, "assumed to be on the WAN side") && strings.Contains(w, "far")
+		return strings.Contains(w, "assumed to be on the internet (WAN) side") && strings.Contains(w, "far")
 	}) {
 		t.Errorf("no WAN-guess warning: %v", site.Meta.Warnings)
 	}
