@@ -40,7 +40,7 @@ Open http://127.0.0.1:8000/ and log in as `admin` (or `FW_ADMIN_NAME`) with that
 password, which is only used on first start. Rampart speaks plain HTTP: keep the
 port on loopback, or put a reverse proxy in front for other devices.
 
-No exports at hand? Load a demo tenant with synthetic firewalls for each vendor.
+No exports at hand? Load a demo tenant with synthetic firewalls for each vendor, including exports of lab devices.
 They show up on the dashboard under the tenant "Demo":
 
 ```bash

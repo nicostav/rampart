@@ -1,6 +1,7 @@
 package demo
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
@@ -33,7 +34,7 @@ func TestDemoFilesParseAndDualStackPairLinks(t *testing.T) {
 		}
 		ctxs[fw.Name] = ctx
 	}
-	for _, pair := range [][2]string{{"FortiGate HQ (dual-stack)", "FortiGate Branch (dual-stack)"}, {"MikroTik HQ (dual-stack)", "MikroTik Branch (dual-stack)"}, {"pfSense HQ (dual-stack)", "OPNsense Branch (dual-stack)"}} {
+	for _, pair := range [][2]string{{"FortiGate HQ (dual-stack)", "FortiGate Branch (dual-stack)"}, {"MikroTik HQ (dual-stack)", "MikroTik Branch (dual-stack)"}, {"pfSense HQ (dual-stack)", "OPNsense Branch (dual-stack)"}, {"MikroTik Lab (prefix delegation)", "MikroTik Lab Peer"}, {"OPNsense Lab (VTI, client pool)", "OPNsense Lab Peer"}} {
 		checkDualStackPair(t, ctxs[pair[0]], ctxs[pair[1]])
 	}
 }
@@ -57,5 +58,28 @@ func checkDualStackPair(t *testing.T, hq, br *fwanalysis.Ctx) {
 	}
 	if len(links) != 1 || v4 == 0 || v6 == 0 {
 		t.Errorf("links=%d, IPv4 paths=%d, IPv6 paths=%d; want 1 link and paths in both families", len(links), v4, v6)
+	}
+}
+
+// A demo file that is a copy of a samples/ file (same name) must stay identical to it: the
+// copies exist only because samples/ is not part of the image.
+func TestDemoFilesMatchSamples(t *testing.T) {
+	set, err := Set()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var checked int
+	for _, fw := range set {
+		b, err := os.ReadFile(filepath.Join("..", "..", "samples", fw.File))
+		if err != nil {
+			continue // a demo-only file (renamed or not in samples/)
+		}
+		checked++
+		if !bytes.Equal(b, fw.Data) {
+			t.Errorf("internal/demo/files/%s differs from samples/%s: keep the copy in sync", fw.File, fw.File)
+		}
+	}
+	if checked == 0 {
+		t.Error("no demo file has a samples/ counterpart: the check is not running")
 	}
 }

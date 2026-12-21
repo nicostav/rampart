@@ -217,8 +217,20 @@ other firewall access). Later system admins are not added automatically: add the
 under **Tenants**. Running `load-demo` again changes nothing while the tenant
 exists. `load-demo` needs an existing system admin, so start the server once
 first. `remove-demo` refuses to delete firewalls someone added to the tenant
-themselves unless `-force` is given. All data is synthetic; the files live in
-`internal/demo/files/` (copies of samples).
+themselves unless `-force` is given. All data is synthetic or scrubbed; the files live in
+`internal/demo/files/` (copies of samples). `load-demo` does not add firewalls to a
+Demo tenant that already exists: after an upgrade that adds demo firewalls, run
+`remove-demo` and then `load-demo` again.
+
+Two pairs are exports of lab devices (MikroTik RouterOS and OPNsense 26.x, secrets
+and public addresses scrubbed) and show what the parsers read from a real device:
+"MikroTik Lab (prefix delegation)" with its peer has a DHCPv6-delegated prefix
+(`from-pool`) and a deliberately weak IPsec tunnel; "OPNsense Lab (VTI, client
+pool)" with its peer has a delegated IPv6 prefix (DHCPv6 and a tracked interface), a
+route-based tunnel (VTI), a remote-access connection with a client pool and
+EAP, a transport-mode connection and a weak tunnel. Review each pair together to
+see the connection, or open the lab firewall alone to see the warnings, the VPN
+tab and the audit findings.
 
 ## Limits
 

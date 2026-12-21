@@ -25,7 +25,9 @@ type Firewall struct {
 type entry struct{ name, vendor, file string }
 
 // The sets that belong together (and link into end-to-end VPN paths) when
-// reviewed together: Valdoran HQ/BR1/BR2, Bern/Zurich, PAN-OS HQ/Branch, the dual-stack FortiGate, MikroTik and pfSense/OPNsense and PAN-OS pairs.
+// reviewed together: Valdoran HQ/BR1/BR2, Bern/Zurich, PAN-OS HQ/Branch, the dual-stack FortiGate, MikroTik and pfSense/OPNsense and PAN-OS pairs,
+// and the two lab pairs exported from real MikroTik and OPNsense lab devices (the OPNsense lab shows a VTI, a client
+// pool, a transport-mode child and a delegated IPv6 prefix; both labs have a deliberately weak tunnel).
 var set = []entry{
 	{"Valdoran HQ", "fortigate", "valdoran_hq_fortigate.conf"},
 	{"Valdoran Branch 1", "opnsense", "valdoran_br1_opnsense.xml"},
@@ -42,6 +44,10 @@ var set = []entry{
 	{"OPNsense Branch (dual-stack)", "opnsense", "opnsense_branch_dualstack.xml"},
 	{"PAN-OS HQ (dual-stack, experimental)", "panos", "panos_hq_dualstack.xml"},
 	{"PAN-OS Branch (dual-stack, experimental)", "panos", "panos_branch_dualstack.xml"},
+	{"MikroTik Lab (prefix delegation)", "mikrotik", "mikrotik_lab_pd.rsc"},
+	{"MikroTik Lab Peer", "mikrotik", "mikrotik_lab_peer.rsc"},
+	{"OPNsense Lab (VTI, client pool)", "opnsense", "opnsense_lab_ext.xml"},
+	{"OPNsense Lab Peer", "opnsense", "opnsense_swanctl_peer.xml"},
 }
 
 // Set returns the demo firewalls with their file contents.
