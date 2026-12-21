@@ -383,6 +383,9 @@ type Link struct {
 	A              LinkEnd `json:"a"`
 	B              LinkEnd `json:"b"`
 	SelectorsMatch bool    `json:"selectors_match"`
+	// Mismatch says in one line what differs when the selectors do not mirror
+	// each other (empty when they do).
+	Mismatch string `json:"mismatch,omitempty"`
 }
 
 type NetLabel struct {

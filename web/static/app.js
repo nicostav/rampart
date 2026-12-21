@@ -2048,7 +2048,7 @@ function renderTopology() {
     const cls = "topo-edge " + (l.selectors_match ? "ok" : "bad") + (xstate.link === i ? " sel" : "") +
       (xstate.link >= 0 && xstate.link !== i ? " dim" : "");
     const nConn = buildFlows(linkPaths(l)).length;
-    const tip = `${l.a.site} ${l.a.tunnel} ⇄ ${l.b.site} ${l.b.tunnel}`;
+    const tip = `${l.a.site} ${l.a.tunnel} ⇄ ${l.b.site} ${l.b.tunnel}` + (l.mismatch ? `\n${l.mismatch}` : "");
     const line = svgEl("path", { d, class: cls });
     const hit = svgEl("path", { d, class: "topo-hit" });
     const pill = svgEl("g", { class: "topo-pill" + (xstate.link === i ? " sel" : "") + (l.selectors_match ? "" : " bad") });
@@ -2103,6 +2103,7 @@ function renderTopology() {
 
   if (!RAW.links.length) root.append(el("p", "muted", "No IPsec tunnel between the loaded sites could be matched via the selectors."));
   root.append(svg);
+  if (sel && sel.mismatch) root.append(el("p", "muted", `Selectors differ: ${sel.mismatch}.`));
 }
 
 function setupPathFilters() {
