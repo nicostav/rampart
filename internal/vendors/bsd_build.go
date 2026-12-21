@@ -725,6 +725,13 @@ func bsBuild(flavor string, configFiles []string, countersFile string) (*model.S
 				info += " (" + dev + ")"
 			}
 			zb.z.Info = append(zb.z.Info, info)
+			if c := tree.at("interfaces", k); c != nil {
+				lines, tracked := bsIPv6ModeInfo(c)
+				zb.z.Info = append(zb.z.Info, lines...)
+				if tracked != "" {
+					warnings = append(warnings, fmt.Sprintf("Interface %s tracks the IPv6 prefix of %s: its IPv6 subnet is delegated and not in the export, so IPv6 rules on it are not matched against a subnet and the flow tester cannot place IPv6 sources there by address.", name, tracked))
+				}
+			}
 		}
 	}
 

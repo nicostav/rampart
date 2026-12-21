@@ -595,3 +595,41 @@ func bsNetworkRef(nw string, o *bsObjects) string {
 	o.describeAddress(name)
 	return name
 }
+
+// bsIPv6ModeInfo describes how an interface gets its IPv6 configuration when
+// it is not a static address (DHCPv6, SLAAC, "track interface"): the export then
+// holds no prefix for it. It returns the zone info lines and, for a tracked
+// interface, the interface whose prefix it tracks.
+func bsIPv6ModeInfo(c *bsNode) (lines []string, tracked string) {
+	mode := c.val("ipaddrv6")
+	if mode == "" {
+		return nil, ""
+	}
+	if _, err := netip.ParseAddr(mode); err == nil {
+		return nil, "" // a static address: already a subnet
+	}
+	switch mode {
+	case "dhcp6":
+		s := "IPv6 address by DHCPv6"
+		// the delegation size is stored as the number of bits taken off a /64 (8 = /56)
+		if n, err := strconv.Atoi(c.val("dhcp6-ia-pd-len")); err == nil && n >= 0 && n <= 16 {
+			s += fmt.Sprintf(", requests a /%d prefix", 64-n)
+		}
+		lines = append(lines, s)
+	case "slaac":
+		lines = append(lines, "IPv6 address by SLAAC")
+	case "track6":
+		tracked = c.val("track6-interface")
+		id := c.val("track6-prefix-id")
+		if id == "" {
+			id = "0"
+		}
+		if tracked == "" {
+			tracked = "an unnamed interface"
+		}
+		lines = append(lines, fmt.Sprintf("IPv6 prefix tracked from interface %s (prefix id %s): the subnet is delegated and not in the export", tracked, id))
+	default:
+		lines = append(lines, "IPv6 address mode "+mode)
+	}
+	return lines, tracked
+}
