@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-23
+
 ### Changed
 - The remaining parser warnings are reworded the same way: sections that are in the export but not read (local-in, mangle, PAN-OS rulebases, SPDs) now say they are not part of paths, the flow tester or the audit; counter-file problems say that the file does not belong to the config and no counters are shown; missing PAN-OS profiles say which crypto cannot be audited; and the pfSense/OPNsense WAN guess, the root-element mismatch, the MikroTik built-in lists and jump-only chains, and the FortiGate mixed zone explain what they mean for the review.
 - Warnings about delegated IPv6 prefixes (MikroTik `from-pool`, OPNsense/pfSense `track6`) and about Swanctl transport-mode children, client pools and SPDs are reworded to say what the situation is, why the export lacks the information, and what it means for the review.
@@ -13,6 +15,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 
 ### Fixed
 - Site linking: two tunnels whose selectors only overlap are no longer linked when their IKE endpoints contradict each other (a tunnel to peer X is not paired with a tunnel of a firewall that is not X). Exactly mirrored selectors still always link, so NAT does not break a pair. Endpoints are read for OPNsense (Swanctl and the legacy phase 1); other vendors link by selectors as before.
+- FortiGate: IP pools (`ippool`, `ippool6`) named by a policy now count as used, so `object-unused` no longer reports them.
+- PAN-OS: a static route whose destination is an address object (not a prefix) now counts for the default-route interface and route-based tunnel selectors.
 
 ### Added
 - Demo tenant: two more pairs, exports of MikroTik and OPNsense lab devices, show what the parsers read from real devices: delegated IPv6 prefixes, a VTI, a remote-access connection with a client pool, a transport-mode connection and a deliberately weak tunnel. An existing Demo tenant needs `remove-demo` then `load-demo` to get them. A new test keeps demo files identical to their `samples/` twins, and six browser tests cover the lab firewalls.
@@ -36,10 +40,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 - The flow tester (`POST /api/trace`, `rampart trace`, Trace section) accepts IPv6 addresses (both ends the same family) and evaluates IPv6 and dual-stack rules. FortiGate zones now also get the IPv6 interface addresses (`ip6-address`) and `router static6` routes. 
 - FortiGate: `config firewall policy6` rules are parsed (ids `v6-<id>`, `family` `ipv6`) and show up in the Policies table and the audit (shadowing, ALL services, disabled, unused objects). `address6` prefixes and ranges, `addrgrp6` and `ippool6` are read as objects. IPv6 rules are not yet part of the zone graphs, paths or the flow tester, and local-in-policy6 is still only a warning.
 - Parse warnings for objects that were silently ignored: disabled pfSense/OPNsense aliases, disabled MikroTik address-list entries and disabled PAN-OS IPsec tunnels.
-
-### Fixed
-- FortiGate: IP pools (`ippool`, `ippool6`) named by a policy now count as used, so `object-unused` no longer reports them.
-- PAN-OS: a static route whose destination is an address object (not a prefix) now counts for the default-route interface and route-based tunnel selectors.
 
 ## [0.3.0] 2026-12-19
 
