@@ -19,6 +19,17 @@ const VIEWPORT = { width: 1395, height: 777 };
 // What to capture. `hash` is the app's URL hash; `site` (optional) is a site
 // tab to open inside a multi-site review; `prep` runs before the screenshot.
 const SHOTS = [
+  // the firewall list (dashboard.html): no review, so `page` replaces fw/hash
+  { file: "rampart-firewalls.png", theme: "dark", page: "dashboard.html",
+    // the list scrolls inside .table-wrap: cap it at whole rows so no row is cut off at the bottom
+    prep: async p => {
+      await p.waitForSelector("#fw-table tbody tr");
+      await p.evaluate(() => {
+        const head = document.querySelector("#fw-table thead").offsetHeight;
+        const row = document.querySelector("#fw-table tbody tr").offsetHeight;
+        document.querySelector(".table-wrap").style.maxHeight = `${head + 11 * row}px`;
+      });
+    } },
   { file: "rampart-flow-view.png", theme: "dark", fw: ["Valdoran HQ"], section: "map",
     prep: async p => { await p.click("#mv-sankey"); } },
   { file: "rampart-zone-view.png", theme: "dark", fw: ["Valdoran HQ"], section: "map",
@@ -62,14 +73,15 @@ const idOf = Object.fromEntries(rows.map(f => [f.name, f.id]));
 await probe.close();
 
 for (const s of SHOTS) {
-  const ids = s.fw.map(n => {
+  const ids = (s.fw ?? []).map(n => {
     if (!idOf[n]) throw new Error(`demo firewall "${n}" not found; is the demo loaded?`);
     return idOf[n];
   });
   const ctx = await newContext(s.theme);
   const page = await ctx.newPage();
   const mode = ids.length > 1 ? "review" : "fw";
-  await page.goto(`${BASE}/index.html#${mode}=${ids.join(",")}${s.section && !s.site ? "/" + s.section : ""}`);
+  if (s.page) await page.goto(`${BASE}/${s.page}`);
+  else await page.goto(`${BASE}/index.html#${mode}=${ids.join(",")}${s.section && !s.site ? "/" + s.section : ""}`);
   await page.waitForLoadState("networkidle");
   if (s.site) {
     await page.getByRole("tab", { name: s.site }).click();

@@ -52,6 +52,8 @@ recovery are in [docs/operations.md](docs/operations.md).
 
 ## Usage
 
+![The firewall list with each firewall's type, config files and Review button](assets/rampart-firewalls.png)
+
 1. Click **Add firewall**, pick the vendor, name it.
 2. Open **⋯ → Manage configs** and upload the export (one file is active at a time;
    an uploaded `.json` is read as the counters file).

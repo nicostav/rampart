@@ -70,6 +70,7 @@ func (s *Server) Handler() http.Handler {
 	authed := http.NewServeMux()
 	authed.HandleFunc("GET /api/me", s.handleMe)
 	authed.HandleFunc("GET /api/about", s.handleAbout)
+	authed.HandleFunc("GET /api/vendors", s.handleVendors)
 	authed.HandleFunc("POST /api/me/password", s.handleChangePassword)
 	authed.HandleFunc("GET /api/audit", s.handleAuditLog)
 

@@ -7,7 +7,8 @@ let SELECTED = new Set();
 let UPLOAD_FW = null;  // firewall currently shown in the upload card
 let TENANT_FILTER = localStorage.getItem("rampart.tenant") || ""; // "" = all tenants
 
-const VENDOR_TYPES = ["fortigate", "mikrotik", "opnsense", "panos", "pfsense"]; // no "auto": the type is always fixed
+let VENDORS = [];      // [{name,label}] from GET /api/vendors, sorted by label; no "auto": the type is always fixed
+const vendorLabel = name => (VENDORS.find(v => v.name === name) || {}).label || name;
 
 
 async function refresh() {
@@ -103,25 +104,26 @@ function renderTable() {
       tr.append(tTd);
     }
 
-    const vTd = el("td");
+    const vTd = el("td", "c-vendor");
     const sel = el("select");
     sel.setAttribute("aria-label", "Vendor type");
     sel.disabled = !canWrite; // viewers read only (set before the dropdown is upgraded)
     const cur = fw.vendor || "";
-    if (cur && !VENDOR_TYPES.includes(cur)) {
+    const known = VENDORS.some(v => v.name === cur);
+    if (cur && !known) {
       // legacy rows only: shown disabled, the server fixes it to the detected
       // vendor on the next parse — it can no longer be chosen
       sel.append(new Option(cur + " (fixed on parse)", cur, true, true));
     }
-    for (const v of VENDOR_TYPES) sel.append(new Option(v, v));
-    if (VENDOR_TYPES.includes(cur)) sel.value = cur;
+    for (const v of VENDORS) sel.append(new Option(v.label, v.name));
+    if (known) sel.value = cur;
     sel.addEventListener("change", async () => {
       try {
         await apiJSON(`/api/firewalls/${fw.id}`, {
           method: "PATCH", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ vendor: sel.value }),
         });
-        toast(`vendor set to ${sel.value} for ${fw.name}`);
+        toast(`type set to ${vendorLabel(sel.value)} for ${fw.name}`);
       } catch (e) { toast(e.message, "err"); }
     });
     vTd.append(sel);
@@ -370,7 +372,7 @@ async function uploadFiles(files) {
     const p = body.parse || {};
     status.replaceChildren();
     if (p.ok) {
-      status.append(el("span", "ok", `parsed: ${p.site} (${p.vendor}) — ${p.policies} policies, ${p.zones} zones, ${p.objects} objects`));
+      status.append(el("span", "ok", `parsed: ${p.site} (${vendorLabel(p.vendor)}) — ${p.policies} policies, ${p.zones} zones, ${p.objects} objects`));
       (p.warnings || []).forEach(w => status.append(el("div", "err", "warning: " + w)));
     } else {
       status.append(el("span", "err", "parse error: " + (p.error || "?") + " — files saved, fix the export and re-upload"));
@@ -388,6 +390,11 @@ async function uploadFiles(files) {
     return; // api() already redirected to login
   }
   initTopbar("firewalls");
+  try {
+    VENDORS = (await apiJSON("/api/vendors")).vendors;
+  } catch (e) { toast(e.message, "err"); }
+  const nv = $("#new-vendor");
+  for (const v of VENDORS) nv.append(new Option(v.label, v.name));
   $("#add-btn").hidden = creatableTenants().length === 0; // viewers (and tenant-less users) cannot add
 
   $("#tenant-filter").addEventListener("change", e => {

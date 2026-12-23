@@ -16,7 +16,7 @@ import (
 
 const fortigateVendor = "fortigate"
 
-func init() { Register(fortigateVendor, fortigateVendorImpl{}) }
+func init() { Register(fortigateVendor, "Fortinet FortiGate (FortiOS)", fortigateVendorImpl{}) }
 
 type fortigateVendorImpl struct{}
 
