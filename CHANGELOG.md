@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 
 ## [Unreleased]
 
+### Changed
+- The firewall type is now shown by a readable label that leads with the company or product and puts the OS in brackets (for example "Fortinet FortiGate (FortiOS)", "MikroTik (RouterOS)", "Palo Alto (PAN-OS)", "Netgate pfSense") in the Add firewall dialog and the dashboard. The list is built from the registered parsers (`GET /api/vendors`), so a new vendor appears without editing the UI. The stored type names are unchanged.
+
 ## [0.3.1] - 2026-12-23
 
 ### Changed

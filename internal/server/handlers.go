@@ -202,6 +202,12 @@ func (s *Server) handleAbout(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleVendors lists the registered vendors (stable key + display label) so
+// the UI builds its type selector from the parsers that exist.
+func (s *Server) handleVendors(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"vendors": vendors.List()})
+}
+
 // ---- firewalls ----
 
 type firewallJSON struct {

@@ -23,7 +23,7 @@ import (
 
 const panosVendor = "panos"
 
-func init() { Register(panosVendor, panosVendorImpl{}) }
+func init() { Register(panosVendor, "Palo Alto (PAN-OS)", panosVendorImpl{}) }
 
 type panosVendorImpl struct{}
 

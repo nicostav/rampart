@@ -20,12 +20,53 @@ type Vendor interface {
 
 var registry = map[string]Vendor{}
 
+// labels holds the display label per registered vendor name.
+var labels = map[string]string{}
+
+// Info is what a person sees for a vendor. The registered name is the stable
+// key (database, API, rule YAML, CLI); the label is only for display and
+// leads with the company or product a user knows, the OS in brackets.
+type Info struct {
+	Name  string `json:"name"`
+	Label string `json:"label"`
+}
+
 // Register adds a vendor parser; called from each vendor package's init().
-func Register(name string, v Vendor) {
+// label is the display text, e.g. "Fortinet FortiGate (FortiOS)".
+func Register(name, label string, v Vendor) {
 	if _, dup := registry[name]; dup {
 		panic("vendors: duplicate registration of " + name)
 	}
+	if label == "" {
+		panic("vendors: empty label for " + name)
+	}
 	registry[name] = v
+	labels[name] = label
+}
+
+// Label returns the display label of a vendor, or the name itself when the
+// vendor is not registered (legacy rows).
+func Label(name string) string {
+	if l, ok := labels[name]; ok {
+		return l
+	}
+	return name
+}
+
+// List returns every registered vendor with its label, sorted by label.
+func List() []Info {
+	out := make([]Info, 0, len(registry))
+	for n := range registry {
+		out = append(out, Info{Name: n, Label: labels[n]})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := strings.ToLower(out[i].Label), strings.ToLower(out[j].Label)
+		if a != b {
+			return a < b
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out
 }
 
 // Names returns the sorted registered vendor names.

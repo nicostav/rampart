@@ -19,8 +19,8 @@ const (
 )
 
 func init() {
-	Register(pfsenseVendor, bsVendorImpl{flavor: pfsenseVendor})
-	Register(opnsenseVendor, bsVendorImpl{flavor: opnsenseVendor})
+	Register(pfsenseVendor, "Netgate pfSense", bsVendorImpl{flavor: pfsenseVendor})
+	Register(opnsenseVendor, "OPNsense", bsVendorImpl{flavor: opnsenseVendor})
 }
 
 type bsVendorImpl struct{ flavor string }

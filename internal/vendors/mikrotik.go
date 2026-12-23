@@ -19,7 +19,7 @@ const mikrotikVendor = "mikrotik"
 var actionMap = map[string]string{"accept": "accept", "pass": "accept", "drop": "deny",
 	"reject": "deny", "tarpit": "deny"}
 
-func init() { Register(mikrotikVendor, mikrotikVendorImpl{}) }
+func init() { Register(mikrotikVendor, "MikroTik (RouterOS)", mikrotikVendorImpl{}) }
 
 type mikrotikVendorImpl struct{}
 

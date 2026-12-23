@@ -47,14 +47,17 @@ test("the dashboard lists the demo firewalls and selecting enables the review", 
   assert.match(await page.textContent("#review-btn"), /\(2\)/);
 });
 
-test("the Add firewall dialog offers the five vendors and closes on Escape", async () => {
+test("the Add firewall dialog offers every vendor by its label and closes on Escape", async () => {
   const { page } = env;
   await page.goto(`${BASE}/dashboard.html`);
   await page.waitForSelector("#add-btn:not([hidden])");
   await page.click("#add-btn");
   await page.waitForSelector("#add-dialog:not([hidden])");
-  const vendors = await page.locator("#new-vendor option").evaluateAll(os => os.map(o => o.value).filter(Boolean).sort());
-  assert.deepEqual(vendors, ["fortigate", "mikrotik", "opnsense", "panos", "pfsense"]);
+  const opts = await page.locator("#new-vendor option").evaluateAll(os => os.map(o => [o.value, o.textContent]).filter(o => o[0]));
+  assert.deepEqual(opts, [
+    ["fortigate", "Fortinet FortiGate (FortiOS)"], ["mikrotik", "MikroTik (RouterOS)"], ["pfsense", "Netgate pfSense"],
+    ["opnsense", "OPNsense"], ["panos", "Palo Alto (PAN-OS)"],
+  ]);
   await page.keyboard.press("Escape");
   await page.waitForSelector("#add-dialog", { state: "hidden" });
 });
