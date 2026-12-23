@@ -104,7 +104,7 @@ function renderTable() {
       tr.append(tTd);
     }
 
-    const vTd = el("td");
+    const vTd = el("td", "c-vendor");
     const sel = el("select");
     sel.setAttribute("aria-label", "Vendor type");
     sel.disabled = !canWrite; // viewers read only (set before the dropdown is upgraded)

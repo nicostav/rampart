@@ -511,6 +511,7 @@ main:has(> .dash-toolbar) { gap: var(--space-3); } /* title row sits close to it
 #fw-table td:has(.select-btn) { padding-right: 16px; }
 .dash-count { margin-left: 8px; font: 400 13px/18px var(--font-sans); color: var(--text-muted); }
 #fw-table th.c-created, #fw-table td.c-created { width: 170px; }
+#fw-table th.c-vendor, #fw-table td.c-vendor { width: 270px; } /* longest label: "Fortinet FortiGate (FortiOS)" */
 #fw-table td.c-created { font: 400 13px/18px var(--font-mono); white-space: nowrap; }
 
 /* ---------- dialog (design system v2: scrim, surface panel, square, strong edge, no shadow) ---------- */
