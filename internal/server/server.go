@@ -108,6 +108,7 @@ func (s *Server) Handler() http.Handler {
 	authed.HandleFunc("DELETE /api/firewalls/{id}/files/{name}", s.handleDeleteFile)
 	authed.HandleFunc("GET /api/firewalls/{id}/data", s.handleFirewallData)
 	authed.HandleFunc("GET /api/firewalls/{id}/audit", s.handleFirewallAudit)
+	authed.HandleFunc("GET /api/firewalls/{id}/diff", s.handleFirewallDiff)
 	authed.HandleFunc("POST /api/review", s.handleReview)
 	authed.HandleFunc("POST /api/audit/export", s.handleAuditExport)
 	authed.HandleFunc("POST /api/trace", s.handleTrace)

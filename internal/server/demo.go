@@ -19,10 +19,13 @@ var (
 	ErrDemoNotEmpty  = errors.New("the Demo tenant contains firewalls that were not loaded by load-demo (use -force to delete them too)")
 )
 
-// DemoFirewall is one firewall to load: its name, vendor and single config file.
+// DemoFirewall is one firewall to load: its name, vendor and active config
+// file, plus optionally an older version of it (uploaded, not active).
 type DemoFirewall struct {
 	Name, Vendor, File string
 	Data               []byte
+	PrevFile           string
+	PrevData           []byte
 }
 
 func (s *Store) demoTenant() (*Tenant, error) {
@@ -85,14 +88,23 @@ func (s *Store) LoadDemo(set []DemoFirewall) (created bool, err error) {
 			return false, err
 		}
 		made = append(made, fw.ID)
-		name := sanitizeName(d.File)
-		if name == "" {
-			return false, fmt.Errorf("bad demo file name %q", d.File)
+		store := func(file string, data []byte) (string, error) {
+			name := sanitizeName(file)
+			if name == "" {
+				return "", fmt.Errorf("bad demo file name %q", file)
+			}
+			if _, code, msg := saveUpload(s.uploadDir(fw.ID), name, bytes.NewReader(data), int64(maxFileBytes)); msg != "" {
+				return "", fmt.Errorf("storing %s: %s (%d)", file, msg, code)
+			}
+			return name, s.AddFile(fw.ID, name, int64(len(data)), demoOwner)
 		}
-		if _, code, msg := saveUpload(s.uploadDir(fw.ID), name, bytes.NewReader(d.Data), int64(maxFileBytes)); msg != "" {
-			return false, fmt.Errorf("storing %s: %s (%d)", d.File, msg, code)
+		if d.PrevFile != "" { // the older version first; the main file stays the active one
+			if _, err = store(d.PrevFile, d.PrevData); err != nil {
+				return false, err
+			}
 		}
-		if err = s.AddFile(fw.ID, name, int64(len(d.Data)), demoOwner); err != nil {
+		var name string
+		if name, err = store(d.File, d.Data); err != nil {
 			return false, err
 		}
 		if err = s.UpdateFirewall(fw.ID, fw.Name, fw.Vendor, name); err != nil {

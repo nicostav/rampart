@@ -76,6 +76,16 @@ depend on users, schedules or unknown services are shown as "maybe".
 
 ![Flow tester following a packet from a branch through the tunnel to the HQ file server](assets/rampart-flow-tester.png)
 
+The **Compare** section shows what changed between two uploaded versions of a
+firewall's config (**⋯ → Manage configs → Compare versions** also opens it). It
+compares the parsed model, not the text, so reordered lines and renumbered rule
+ids are not changes: policies (added, removed, edited, moved), address objects,
+services, zones and VPN settings, plus the audit findings that are new or
+resolved. In a review of several firewalls it also lists end-to-end paths and
+tunnel links with the other firewalls that appeared or disappeared. The result
+can be downloaded as PDF, CSV or JSON. Secret values are redacted in the model,
+so a changed key is not visible.
+
 ### CLI
 
 The CLI parses and audits exports without the server:
@@ -89,6 +99,11 @@ go run ./cmd/rampart audit -c samples/fgt_hq.txt --pdf -o audit.pdf      # also 
 ```bash
 go run ./cmd/rampart trace -s HQ samples/mt_hq.rsc -s BR samples/mt_branch.rsc \
   --src 10.10.0.5 --dst 10.20.0.9 --proto tcp --port 443   # exit 3 if denied
+```
+
+```bash
+go run ./cmd/rampart diff old.rsc new.rsc                       # exit 3 if the versions differ
+go run ./cmd/rampart diff old.rsc new.rsc --peer BR br.rsc --pdf -o change.pdf   # with paths and links to a peer
 ```
 
 `rampart` without arguments lists all flags. Audit rules are YAML and can be

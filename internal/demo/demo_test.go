@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"rampart/internal/diff"
 	"rampart/internal/fwanalysis"
 	"rampart/internal/vendors"
 )
@@ -81,5 +82,44 @@ func TestDemoFilesMatchSamples(t *testing.T) {
 	}
 	if checked == 0 {
 		t.Error("no demo file has a samples/ counterpart: the check is not running")
+	}
+}
+
+// A firewall with an older version has two parseable versions that differ, so
+// the config compare has something to show in the demo.
+func TestDemoOlderVersionsParseAndDiffer(t *testing.T) {
+	set, err := Set()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	var checked int
+	for _, fw := range set {
+		if fw.PrevFile == "" {
+			continue
+		}
+		checked++
+		v, _ := vendors.Get(fw.Vendor)
+		var sides [2]diff.Side
+		for i, f := range []struct {
+			name string
+			data []byte
+		}{{fw.PrevFile, fw.PrevData}, {fw.File, fw.Data}} {
+			p := filepath.Join(dir, f.name)
+			if err := os.WriteFile(p, f.data, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			site, _, err := v.Build([]string{p}, "")
+			if err != nil {
+				t.Fatalf("%s: %v", f.name, err)
+			}
+			sides[i] = diff.Side{Label: f.name, Site: *site}
+		}
+		if r := diff.Compare(sides[0], sides[1]); r.Identical() || len(r.Policies) == 0 {
+			t.Errorf("%s: the older version should differ from the current one: %+v", fw.Name, r.Summary())
+		}
+	}
+	if checked == 0 {
+		t.Error("no demo firewall has an older version: the check is not running")
 	}
 }
