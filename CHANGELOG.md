@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-25
+
 ### Added
 - Config compare: shows what changed between two uploaded versions of one firewall's config, in the new Compare section of a site view (also reachable from Manage configs → Compare versions). It compares the parsed model, not the text, so reordered lines and renumbered rule ids are not changes: policies (added, removed, edited, moved), address objects, services, zones and VPN settings, and the audit findings that are new or resolved. In a review of several firewalls it also lists end-to-end paths and tunnel links with the other firewalls that appeared, disappeared or changed. Result as PDF, CSV or JSON. API `GET /api/firewalls/{id}/diff?from=&to=[&peers=][&format=]` (read access; nothing is stored and the active config does not change).
 - CLI `rampart diff OLD NEW [--peer NAME FILE...] [--json|--csv|--pdf -o FILE]`; exit code 3 when the versions differ, so it can gate a change review.
