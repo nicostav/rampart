@@ -145,3 +145,44 @@ func TestFirewallDiffValidation(t *testing.T) {
 		t.Errorf("anonymous = %d", code)
 	}
 }
+
+// Peers go through the review authorization: a peer the caller cannot read is
+// the same 404 as a missing one, and a readable peer of another tenant is
+// refused (a comparison, like a review, never mixes tenants).
+func TestFirewallDiffPeerAuthorization(t *testing.T) {
+	f := newAuthzFixture(t)
+	hq, _ := os.ReadFile("../../testdata/samples/mt_hq.rsc")
+	fwID := f.firewall(t, f.t1)
+	admin := f.clients["t1admin"]
+	for _, name := range []string{"a.rsc", "b.rsc"} {
+		if code, raw := admin.upload(t, fwID, "files", name, string(hq)+"\n# "+name+"\n"); code != 200 {
+			t.Fatalf("upload %s = %d %s", name, code, raw)
+		}
+	}
+	q := func(peer string) url.Values { return url.Values{"from": {"a.rsc"}, "to": {"b.rsc"}, "peers": {peer}} }
+	foreign := f.firewall(t, f.t2)
+
+	// a viewer may compare (read access)
+	if code, raw, _ := getDiff(f.clients["t1viewer"], fwID, url.Values{"from": {"a.rsc"}, "to": {"b.rsc"}}); code != 200 {
+		t.Errorf("viewer compare = %d %s", code, raw)
+	}
+	// a peer of a tenant the caller is not in: 404, indistinguishable from a missing peer
+	if code, _, _ := getDiff(admin, fwID, q(foreign)); code != http.StatusNotFound {
+		t.Errorf("unreadable peer = %d, want 404", code)
+	}
+	if code, _, _ := getDiff(admin, fwID, q("0123456789abcdef")); code != http.StatusNotFound {
+		t.Errorf("missing peer = %d, want 404", code)
+	}
+	// readable, but in another tenant: refused
+	if code, _, _ := getDiff(f.clients["multi"], fwID, q(foreign)); code != http.StatusBadRequest {
+		t.Errorf("readable peer of another tenant = %d, want 400", code)
+	}
+	// a peer of the same tenant works
+	same := f.firewall(t, f.t1)
+	if code, raw := admin.upload(t, same, "files", "p.rsc", string(hq)); code != 200 {
+		t.Fatalf("upload peer = %d %s", code, raw)
+	}
+	if code, raw, _ := getDiff(admin, fwID, q(same)); code != 200 {
+		t.Errorf("same-tenant peer = %d %s", code, raw)
+	}
+}
