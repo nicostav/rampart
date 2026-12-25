@@ -7,6 +7,8 @@
 //	rampart audit [-s Name files...] [-c files...] [-j counters.json]
 //	               [-v auto|<vendor>] [-rules FILE] [--json|--csv|--pdf] [-o FILE]
 //	               [--fail-on critical|high|medium|low|info]
+//	rampart diff OLD NEW [-n NAME] [-v auto|<vendor>] [-rules FILE]
+//	               [--peer NAME FILE...] [--json|--csv|--pdf] [-o FILE]
 //	rampart trace -s Name files... [-s Name files...] --src IP --dst IP --proto tcp --port N
 //	               [--from SITE] [--src-zone Z] [--dst-zone Z] [--all] [--json]
 //	rampart serve [-addr 127.0.0.1:8000] [-data data/]
@@ -38,6 +40,8 @@ func main() {
 		code = runParse(os.Args[2:])
 	case "audit":
 		code = runAudit(os.Args[2:])
+	case "diff":
+		code = runDiff(os.Args[2:])
 	case "trace":
 		code = runTrace(os.Args[2:])
 	case "serve":
@@ -75,6 +79,7 @@ func usage() {
 Usage:
   rampart parse [flags]   parse export files, print the data.json payload
   rampart audit [flags]   run the YAML-configured config audit over export files
+  rampart diff OLD NEW    compare two versions of one config (policies, objects, VPN, findings, paths)
   rampart trace [flags]   follow one flow (src, dst, proto, port) through the sites
   rampart serve [flags]   run the HTTP server (phase 3)
   rampart init-admin      create the first admin user (phase 3)
@@ -106,6 +111,16 @@ audit flags: same as parse, plus:
       --family ipv4|ipv6       export only findings on IPv4 / IPv6 (or dual-stack) policies
       --search TEXT            export only findings containing TEXT
       --fail-on SEVERITY       exit 3 if a finding of that severity or worse exists
+
+diff flags: rampart diff OLD NEW, plus:
+  -n, --name NAME              site name used on both sides (default: site)
+  -v, --vendor auto|<vendor>   force vendor (default: auto-detect)
+  -rules, --rules FILE         audit rules YAML (default: embedded rules only)
+      --peer NAME FILE...      a peer site added to both sides, so end-to-end paths and
+                               tunnel links with the compared site are compared too (repeatable)
+      --json | --csv | --pdf   export the comparison (pdf needs -o)
+  -o, --output FILE            write the export to FILE (default: stdout)
+  exit 0 = no differences, 3 = the versions differ
 
 trace flags: -s/-c/-j/-v as for parse, plus:
       --src IP --dst IP        the flow (IPv4 or IPv6, same family)

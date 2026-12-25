@@ -356,6 +356,11 @@ async function renderUploadCard() {
   const canWrite = roleAtLeast(fw.role, "editor");
   $("#upload-title").textContent = `${canWrite ? "Manage configs" : "Configs"} — ${fw.name}`;
   $("#dropzone").hidden = !canWrite; // read-only for viewers
+  // two or more config versions can be compared (counters .json files are not configs)
+  const versions = (fw.files || []).filter(f => !f.name.toLowerCase().endsWith(".json")).length;
+  const cmp = $("#compare-link");
+  cmp.hidden = versions < 2;
+  cmp.href = `/index.html#fw=${fw.id}/compare`;
   renderFileTable(fw);
 }
 

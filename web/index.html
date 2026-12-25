@@ -50,6 +50,7 @@
           <a href="#vpn" data-section="vpn">VPN</a>
           <a href="#audit" data-section="audit">Audit</a>
           <a href="#trace" data-section="trace">Trace</a>
+          <a href="#compare" data-section="compare">Compare</a>
         </nav>
       </aside>
 
@@ -275,6 +276,26 @@
           </form>
           <p id="trace-error" class="trace-error" role="alert" hidden></p>
           <div id="trace-result"></div>
+        </section>
+
+        <section id="compare" class="card site-view">
+          <div class="section-head">
+            <h2>Compare configs</h2>
+            <span id="compare-note" class="muted"></span>
+          </div>
+          <form id="compare-form" class="trace-form" autocomplete="off">
+            <label>Old version <select id="c-from"></select></label>
+            <label>New version <select id="c-to"></select></label>
+            <button id="c-go" class="primary" type="submit">Compare</button>
+            <label>Export <select id="c-fmt" aria-label="Export format">
+              <option value="pdf">PDF</option>
+              <option value="csv">CSV</option>
+              <option value="json">JSON</option>
+            </select></label>
+            <button id="c-export" type="button">Download</button>
+          </form>
+          <p id="compare-error" class="trace-error" role="alert" hidden></p>
+          <div id="compare-result"></div>
         </section>
       </main>
       </div>

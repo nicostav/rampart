@@ -85,3 +85,34 @@ against a real export before relying on them.
     reachability.
 - Values not in the export (e.g. VIPs, service groups) are marked as "not
   contained in the export".
+
+## Comparing two versions
+
+`internal/diff` compares two parses of one firewall (`rampart diff OLD NEW`,
+`GET /api/firewalls/{id}/diff?from=&to=`, the Compare section). It never looks at
+text. Both files must parse with the firewall's vendor; nothing is stored and the
+active config does not change.
+
+- **Policies** are matched in three passes: identical content, then same chain
+  and name, then same id when at least three of interfaces, addresses, services
+  and action still agree (FortiGate ids are stable, so an edited and renamed rule
+  is still found). Everything left is added or removed. Order matters for a
+  firewall, so a rule that left its relative place is reported as moved (the
+  longest run of rules that kept their order stays put, so one inserted rule does
+  not make all the others look moved). Lists inside a rule (addresses, services)
+  are compared without regard to their order. Counters, summaries, flags and the
+  positional ids are not compared.
+- **Objects, services, zones and VPN entries** are matched by name and compared
+  field by field. `used_in`, resolved members and zone links written by the
+  cross-site linking are derived, so they are left out. VPN settings are flattened
+  to dotted keys, phase 2, identities and peers included under their tunnel.
+- **Findings** are keyed by rule, reference and related object, not by text. A
+  policy reference of the old version is first mapped to the id of the same rule
+  in the new version, so a rule that only moved keeps its finding. Only the
+  single-site audit is compared; cross-site findings (they exist only in a
+  multi-site review) are not.
+- **Paths and links** need peer firewalls (`--peer` on the CLI, the other firewalls
+  of the review in the UI). A path is identified by its zones, tunnel and source
+  and destination networks; the same path with other services is a change. A link
+  counts as changed when its selectors started or stopped mirroring each other.
+  The peers are taken as they are (their active config) on both sides.

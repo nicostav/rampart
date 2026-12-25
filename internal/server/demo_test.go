@@ -16,7 +16,7 @@ func demoSet(t *testing.T) []DemoFirewall {
 	}
 	out := make([]DemoFirewall, len(set))
 	for i, d := range set {
-		out[i] = DemoFirewall{Name: d.Name, Vendor: d.Vendor, File: d.File, Data: d.Data}
+		out[i] = DemoFirewall{Name: d.Name, Vendor: d.Vendor, File: d.File, Data: d.Data, PrevFile: d.PrevFile, PrevData: d.PrevData}
 	}
 	return out
 }
@@ -125,5 +125,37 @@ func TestRemoveDemoKeepsForeignFirewalls(t *testing.T) {
 	}
 	if fws, _ := st.ListFirewalls(); len(fws) != 0 {
 		t.Errorf("%d firewalls left after forced remove", len(fws))
+	}
+}
+
+// A demo firewall with an older version gets both files, and the current one stays active.
+func TestLoadDemoStoresOlderVersion(t *testing.T) {
+	st, _ := demoStoreWithAdmin(t)
+	set := demoSet(t)
+	if _, err := st.LoadDemo(set); err != nil {
+		t.Fatal(err)
+	}
+	fws, err := st.ListFirewalls()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found int
+	for _, d := range set {
+		if d.PrevFile == "" {
+			continue
+		}
+		for _, f := range fws {
+			if f.Name != d.Name {
+				continue
+			}
+			found++
+			files, _ := st.ListFiles(f.ID)
+			if len(files) != 2 || f.ActiveFile != d.File {
+				t.Errorf("%s: files=%d active=%q, want 2 files and %q active", d.Name, len(files), f.ActiveFile, d.File)
+			}
+		}
+	}
+	if found == 0 {
+		t.Error("no demo firewall with an older version")
 	}
 }

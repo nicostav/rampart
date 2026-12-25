@@ -672,6 +672,18 @@ a.btn-primary, a.btn-primary:hover { color: var(--text-on-brand); text-decoratio
 .trace-why { color: var(--text-light); font-size: 13px; }
 .trace-why div + div { margin-top: 3px; }
 
+/* ---------- config compare ---------- */
+.flag.d-added { --tone: var(--success); --word: var(--success); }
+.flag.d-removed { --tone: var(--error); --word: var(--error); }
+.flag.d-changed { --tone: var(--warning); --word: var(--warning); }
+.flag.d-moved { --tone: var(--text-muted); --word: var(--text-light); }
+.diff-block { margin-top: var(--space-4); }
+.diff-block h3 { font-size: 14px; margin: 0 0 6px; }
+.diff-block td { vertical-align: top; }
+.diff-field { font-size: 13px; overflow-wrap: anywhere; }
+.diff-old { color: var(--text-muted); text-decoration: line-through; }
+.diff-new { color: var(--text-strong); }
+
 /* backups (admin) */
 .backup-alerts { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: var(--space-3); }
 .backup-alerts:empty { display: none; }

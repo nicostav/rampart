@@ -29,7 +29,7 @@ func runLoadDemo(args []string) int {
 	}
 	fws := make([]server.DemoFirewall, len(set))
 	for i, d := range set {
-		fws[i] = server.DemoFirewall{Name: d.Name, Vendor: d.Vendor, File: d.File, Data: d.Data}
+		fws[i] = server.DemoFirewall{Name: d.Name, Vendor: d.Vendor, File: d.File, Data: d.Data, PrevFile: d.PrevFile, PrevData: d.PrevData}
 	}
 	created, err := st.LoadDemo(fws)
 	if err != nil {

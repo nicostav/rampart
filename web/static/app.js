@@ -53,10 +53,10 @@ const rstate = { search: "", site: "", sev: "", cat: "", fam: "" }; // review-wi
 
 // ---------- boot ----------
 // Data source: server mode via URL hash — #fw=<id>[/section] for one firewall,
-// #review=<id,id,...> for a cross-site review; sections: map|policies|objects|vpn|audit|trace.
+// #review=<id,id,...> for a cross-site review; sections: map|policies|objects|vpn|audit|trace|compare.
 // Falls back to static/data.json for the local CLI build (parse --build-only).
 let LOADED_TARGET = "";
-const SECTIONS = ["map", "policies", "objects", "vpn", "audit", "trace"];
+const SECTIONS = ["map", "policies", "objects", "vpn", "audit", "trace", "compare"];
 
 function parseHash() {
   const m = location.hash.match(/^#(fw|review)=([^/#]+)(?:\/(\w+))?/);
@@ -222,6 +222,7 @@ function init() {
   setupPathFilters();
   setupAuditFilters();
   setupTrace();
+  setupCompare();
   $("#map-router").addEventListener("change", e => { state.mapRouter = e.target.checked; renderMap(); });
   $("#map-nodeny").addEventListener("change", e => setNoDeny(e.target.checked));
   for (const [id, mode] of [["#mv-sankey", "sankey"], ["#mv-boxes", "boxes"], ["#mv-matrix", "matrix"]]) {
@@ -304,6 +305,7 @@ function selectSection(sec) {
     else if (state.section === "vpn") renderVpn();
     else if (state.section === "audit") renderAudit();
     else if (state.section === "trace") renderTraceForm();
+    else if (state.section === "compare") renderCompareForm();
     window.dispatchEvent(new Event("resize"));
   }
 }
@@ -1960,6 +1962,222 @@ function traceHop(h, policies) {
   wrap.append(t);
   card.append(wrap);
   return card;
+}
+
+// ---------- compare ----------
+// GET /api/firewalls/<id>/diff between two uploaded config files of the viewed
+// firewall. In a review (#review=...) the other firewalls are sent as peers, so
+// the end-to-end paths and tunnel links with the viewed site are compared too.
+// Server mode only: the hash carries the firewall ids.
+const cstate = { fw: "", loading: false, busy: false, result: null };
+
+function compareTarget() {
+  const ids = traceIds();
+  const i = RAW.sites.findIndex(s => s.id === (DATA && DATA.id));
+  if (i < 0 || !ids[i]) return null;
+  return { id: ids[i], peers: ids.filter((_, k) => k !== i) };
+}
+
+function setupCompare() {
+  if (!parseHash()) $("#section-nav a[data-section=compare]").hidden = true; // static data.json: no server
+  $("#compare-form").addEventListener("submit", e => { e.preventDefault(); runCompare(); });
+  $("#c-export").addEventListener("click", () => runCompare($("#c-fmt").value));
+}
+
+async function renderCompareForm() {
+  const note = $("#compare-note"), form = $("#compare-form");
+  const target = compareTarget();
+  note.textContent = "";
+  form.hidden = true;
+  if (!target) {
+    note.textContent = "Comparing configs needs the server (open a firewall from the dashboard).";
+    return;
+  }
+  if (cstate.fw !== target.id) {
+    if (cstate.loading) return;
+    cstate.loading = true;
+    cstate.result = null;
+    $("#compare-result").replaceChildren();
+    try {
+      const r = await api(`/api/firewalls/${encodeURIComponent(target.id)}`);
+      const fw = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(fw.error || `HTTP ${r.status}`);
+      // newest upload first; counters (.json) are not configs
+      const files = (fw.files || []).filter(f => !f.name.toLowerCase().endsWith(".json"))
+        .sort((a, b) => (a.uploaded_at < b.uploaded_at ? 1 : a.uploaded_at > b.uploaded_at ? -1 : 0));
+      const label = f => `${f.name} (${(f.uploaded_at || "").slice(0, 10)})${f.name === fw.active_file ? " · active" : ""}`;
+      for (const id of ["#c-from", "#c-to"]) $(id).replaceChildren(...files.map(f => new Option(label(f), f.name)));
+      const active = files.find(f => f.name === fw.active_file) || files[0];
+      const other = files.find(f => f !== active);
+      if (active) $("#c-to").value = active.name;
+      if (other) $("#c-from").value = other.name;
+      cstate.fw = target.id;
+      cstate.files = files.length;
+    } catch (e) {
+      note.textContent = "Could not load the config files: " + e.message;
+      return;
+    } finally {
+      cstate.loading = false;
+    }
+  }
+  if (cstate.files < 2) {
+    note.textContent = "Upload a second version of this config (Manage configs on the dashboard) to compare.";
+    return;
+  }
+  form.hidden = false;
+  if (cstate.result) drawCompare(cstate.result);
+}
+
+function compareUrl(target, format) {
+  const q = new URLSearchParams({ from: $("#c-from").value, to: $("#c-to").value });
+  if (target.peers.length) q.set("peers", target.peers.join(","));
+  if (format) q.set("format", format);
+  return `/api/firewalls/${encodeURIComponent(target.id)}/diff?${q}`;
+}
+
+async function runCompare(format) {
+  const target = compareTarget();
+  const err = $("#compare-error");
+  err.hidden = true;
+  if (!target || cstate.busy) return;
+  if ($("#c-from").value === $("#c-to").value) {
+    err.textContent = "Pick two different config files.";
+    err.hidden = false;
+    return;
+  }
+  cstate.busy = true;
+  $("#c-go").disabled = true; $("#c-export").disabled = true;
+  try {
+    const r = await api(compareUrl(target, format));
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      err.textContent = d.error || `HTTP ${r.status}`;
+      err.hidden = false;
+      return;
+    }
+    if (format) { // download: the server rendered it, the browser only saves the bytes
+      const name = (r.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/)?.[1] || `rampart-compare.${format}`;
+      const url = URL.createObjectURL(await r.blob());
+      const a = el("a");
+      a.href = url; a.download = name;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      return;
+    }
+    cstate.result = await r.json();
+    drawCompare(cstate.result);
+  } catch (e) {
+    if (!/unauthorized/.test(String(e))) { err.textContent = "Compare failed: " + e; err.hidden = false; }
+  } finally {
+    cstate.busy = false;
+    $("#c-go").disabled = false; $("#c-export").disabled = false;
+  }
+}
+
+// "field: old → new" lines of one changed item
+function diffFields(fields) {
+  const box = el("div", "diff-fields");
+  for (const f of fields || []) {
+    const row = el("div", "diff-field");
+    row.append(el("span", "mono", f.field + ": "));
+    row.append(el("span", "diff-old", f.old === "" ? "(none)" : f.old), el("span", "arrow", " → "), el("span", "diff-new", f.new === "" ? "(none)" : f.new));
+    box.append(row);
+  }
+  return box;
+}
+
+function diffKind(kind) {
+  const k = el("span", `flag d-${kind}`, kind);
+  return k;
+}
+
+// one table: columns = header names, rows = arrays of cells (string or Node)
+function diffTable(title, heads, rows) {
+  const card = el("div", "diff-block");
+  card.append(el("h3", null, `${title} (${rows.length})`));
+  const wrap = el("div", "table-wrap");
+  const tbl = el("table");
+  const hr = el("tr");
+  heads.forEach(h => hr.append(el("th", null, h)));
+  const thead = el("thead");
+  thead.append(hr);
+  tbl.append(thead);
+  const tb = el("tbody");
+  for (const cells of rows) {
+    const tr = el("tr");
+    cells.forEach(c => { const td = el("td"); td.append(c instanceof Node ? c : document.createTextNode(c)); tr.append(td); });
+    tb.append(tr);
+  }
+  tbl.append(tb);
+  wrap.append(tbl);
+  card.append(wrap);
+  return card;
+}
+
+function drawCompare(res) {
+  const box = $("#compare-result");
+  box.replaceChildren();
+  const m = res.meta, s = res.summary;
+  const ver = (l, d) => d ? `${l} (config from ${d})` : l;
+  box.append(el("p", "muted", `${ver(m.old_label, m.old_date)} → ${ver(m.new_label, m.new_date)}`));
+
+  const total = res.policies.length + res.addresses.length + res.services.length + res.zones.length + res.vpn.length +
+    res.paths.length + res.links.length + res.findings.new.length + res.findings.resolved.length;
+  if (!total) {
+    box.append(el("p", "note", "The two versions do not differ."));
+    return;
+  }
+
+  // overview: what changed per section, and the net effect on the findings
+  const sum = [["Policies", s.policies], ["Address objects", s.addresses], ["Services", s.services], ["Zones", s.zones],
+    ["VPN", s.vpn], ["End-to-end paths", s.paths], ["Tunnel links", s.links]]
+    .filter(([, c]) => c.added + c.removed + c.changed > 0)
+    .map(([n, c]) => [n, String(c.added), String(c.removed), String(c.changed) + (n === "Policies" && s.moved ? ` (${s.moved} moved)` : "")]);
+  if (sum.length) box.append(diffTable("Overview", ["Section", "Added", "Removed", "Changed"], sum));
+
+  const fd = res.findings;
+  const fsum = ["critical", "high", "medium", "low", "info"].filter(v => (fd.before[v] || 0) + (fd.after[v] || 0) > 0)
+    .map(v => [el("span", `flag sev-${v}`, v), `${fd.before[v] || 0} → ${fd.after[v] || 0}`]);
+  if (fsum.length) box.append(diffTable("Findings per severity", ["Severity", "Before → after"], fsum));
+
+  // findings first: they say whether the change made the firewall better or worse
+  const frow = (kind, f) => [
+    kind === "new" ? el("span", "flag deny", "new") : el("span", "flag ok", "resolved"),
+    el("span", `flag sev-${f.severity}`, f.severity),
+    (() => { const d = el("div"); d.append(el("div", "pname", f.title || f.key), el("div", "psum", f.text)); return d; })(),
+    el("span", "mono", f.ref && f.ref.startsWith("policy:") ? `policy:${polNum(f.ref.slice(7))}` : f.ref || ""),
+  ];
+  const frows = [...fd.new.map(f => frow("new", f)), ...fd.resolved.map(f => frow("resolved", f))];
+  if (frows.length) box.append(diffTable("Findings", ["Change", "Severity", "Finding", "Reference"], frows));
+
+  if (res.paths.length) {
+    box.append(diffTable("End-to-end paths", ["Change", "Path", "Networks", "Services"], res.paths.map(p => [
+      diffKind(p.kind),
+      `${p.from_site}/${p.from_zone} → ${p.to_site}/${p.to_zone} via ${p.tunnel}${p.family ? " (IPv6)" : ""}`,
+      `${p.src.join(", ")} → ${p.dst.join(", ")}`,
+      p.kind === "changed" ? `${p.old_services || "(none)"} → ${p.new_services || "(none)"}` : (p.new_services || p.old_services || ""),
+    ])));
+  }
+  if (res.links.length) {
+    box.append(diffTable("Tunnel links", ["Change", "Link", "Details"], res.links.map(l => [
+      diffKind(l.kind), `${l.a} ↔ ${l.b}`,
+      l.old_match !== undefined && l.new_match !== undefined ? `selectors match: ${l.old_match} → ${l.new_match}${l.mismatch ? " — " + l.mismatch : ""}` : (l.mismatch || ""),
+    ])));
+  }
+  if (res.policies.length) {
+    box.append(diffTable("Policies", ["Change", "Policy", "Details"], res.policies.map(p => {
+      const name = el("div");
+      name.append(el("div", "pname", `#${polNum(p.new_id || p.old_id)}${p.name ? " " + p.name : ""}`));
+      const det = el("div");
+      if (p.moved) det.append(el("div", "psum", `moved from position ${p.old_pos} to ${p.new_pos}`));
+      det.append(diffFields(p.fields));
+      return [diffKind(p.kind === "changed" && p.moved && !(p.fields || []).length ? "moved" : p.kind), name, det];
+    })));
+  }
+  for (const [title, list] of [["Address objects", res.addresses], ["Services", res.services], ["Zones", res.zones], ["VPN", res.vpn]]) {
+    if (!list.length) continue;
+    box.append(diffTable(title, ["Change", "Name", "Details"], list.map(c => [diffKind(c.kind), c.name, diffFields(c.fields)])));
+  }
 }
 
 // ---------- overview ----------

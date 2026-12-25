@@ -4,6 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow semanti
 
 ## [Unreleased]
 
+### Added
+- Config compare: shows what changed between two uploaded versions of one firewall's config, in the new Compare section of a site view (also reachable from Manage configs → Compare versions). It compares the parsed model, not the text, so reordered lines and renumbered rule ids are not changes: policies (added, removed, edited, moved), address objects, services, zones and VPN settings, and the audit findings that are new or resolved. In a review of several firewalls it also lists end-to-end paths and tunnel links with the other firewalls that appeared, disappeared or changed. Result as PDF, CSV or JSON. API `GET /api/firewalls/{id}/diff?from=&to=[&peers=][&format=]` (read access; nothing is stored and the active config does not change).
+- CLI `rampart diff OLD NEW [--peer NAME FILE...] [--json|--csv|--pdf -o FILE]`; exit code 3 when the versions differ, so it can gate a change review.
+- Demo tenant: "MikroTik HQ (dual-stack)" also holds an older version of its config (not active), so the compare has something to show. An existing Demo tenant needs `remove-demo` then `load-demo` to get it.
+
 ### Changed
 - The firewall type is now shown by a readable label that leads with the company or product and puts the OS in brackets (for example "Fortinet FortiGate (FortiOS)", "MikroTik (RouterOS)", "Palo Alto (PAN-OS)", "Netgate pfSense") in the Add firewall dialog and the dashboard. The list is built from the registered parsers (`GET /api/vendors`), so a new vendor appears without editing the UI. The stored type names are unchanged.
 

@@ -163,6 +163,22 @@ var parseSlots = make(chan struct{}, max(2, min(4, runtime.NumCPU())))
 
 // parse runs parseNow under parseBudget.
 func (c *parseCache) parse(s *Store, fw *Firewall) *parseResult {
+	return c.parseMode(s, fw, true)
+}
+
+// parseFile parses one named config file of a firewall without caching the
+// result and without writing anything back to the firewall row (a comparison
+// must never change which file is active or fix the vendor). It still uses the
+// parse slots and the time budget.
+func (c *parseCache) parseFile(s *Store, fw *Firewall, file string) *parseResult {
+	cp := *fw
+	cp.ActiveFile = file
+	return c.parseMode(s, &cp, false)
+}
+
+// parseMode is parse; persist says whether the parse may write the detected
+// vendor and the legacy active file back to the firewall row.
+func (c *parseCache) parseMode(s *Store, fw *Firewall, persist bool) *parseResult {
 	local := *fw        // the background parse may outlive this request: never share fw with it
 	slots := parseSlots // the goroutine releases on the channel it acquired from
 	select {
@@ -173,7 +189,7 @@ func (c *parseCache) parse(s *Store, fw *Firewall) *parseResult {
 	done := make(chan *parseResult, 1)
 	go func() {
 		defer func() { <-slots }()
-		done <- c.parseNow(s, &local)
+		done <- c.parseNow(s, &local, persist)
 	}()
 	select {
 	case r := <-done:
@@ -186,7 +202,7 @@ func (c *parseCache) parse(s *Store, fw *Firewall) *parseResult {
 }
 
 // parseNow does the actual work; a parser panic becomes an error result.
-func (c *parseCache) parseNow(s *Store, fw *Firewall) (r *parseResult) {
+func (c *parseCache) parseNow(s *Store, fw *Firewall, persist bool) (r *parseResult) {
 	defer func() {
 		if p := recover(); p != nil {
 			log.Printf("[!] parser panic for firewall %s: %v\n%s", fw.ID, p, debug.Stack())
@@ -217,7 +233,7 @@ func (c *parseCache) parseNow(s *Store, fw *Firewall) (r *parseResult) {
 		// the vendor is always fixed: once auto-detection from the uploaded
 		// files succeeds, persist the detected vendor on the firewall row,
 		// so the entry is no longer "auto" afterwards
-		if r.err == nil && len(r.top.Sites) > 0 {
+		if persist && r.err == nil && len(r.top.Sites) > 0 {
 			detected := r.top.Sites[0].Meta.Vendor
 			if detected != "" && detected != "auto" && (fw.Vendor == "" || fw.Vendor == "auto") {
 				if uerr := s.UpdateFirewall(fw.ID, fw.Name, detected, fw.ActiveFile); uerr == nil {
@@ -227,7 +243,7 @@ func (c *parseCache) parseNow(s *Store, fw *Firewall) (r *parseResult) {
 		}
 		// legacy rows (pre single-active): while config files exist, exactly one
 		// is active — pick the first by name and persist it
-		if r.err == nil && fw.ActiveFile == "" {
+		if persist && r.err == nil && fw.ActiveFile == "" {
 			if files, ferr := s.ListFiles(fw.ID); ferr == nil {
 				for _, f := range files {
 					if !isCountersName(f.Name) {
